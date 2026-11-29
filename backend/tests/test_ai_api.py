@@ -139,3 +139,27 @@ def test_live_monitor_is_patient_specific_and_expires_stale_frames(client, fake_
     assert client.get(f"/api/patients/{b['patient']['id']}/ai-live", headers=auth).json()['measurement'] is None
     entry.last_frame -= 4
     assert client.get(f"/api/patients/{a['patient']['id']}/ai-live", headers=auth).json()['measurement'] is None
+
+
+def test_slow_startup_does_not_block_existing_session(fake_runtime, monkeypatch):
+    import threading
+    from concurrent.futures import ThreadPoolExecutor
+    prescription = dict(exercise='elbow_flexion', target_reps=3, target_rom=90)
+    first = adapter.start(1, prescription, 'right')['session_id']
+    entered, release = threading.Event(), threading.Event()
+    original = FixtureWorker.call
+    def slow_start(self, message):
+        if message['op'] == 'start':
+            entered.set()
+            assert release.wait(5)
+        return original(self, message)
+    monkeypatch.setattr(FixtureWorker, 'call', slow_start)
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        starting = pool.submit(adapter.start, 2, prescription, 'right')
+        try:
+            assert entered.wait(2)
+            other = pool.submit(adapter.frame, first, 1, b'fixture')
+            assert other.result(timeout=1)['tracking'] is False
+        finally:
+            release.set()
+        starting.result(timeout=2)

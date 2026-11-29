@@ -6,6 +6,42 @@ Implemented on `dev/prabash-physiotrack-web`, starting at `3135bef`, in an isola
 
 The shareable [technical report and walkthrough](../output/pdf/PhysioTrack_Technical_Progress_and_Walkthrough.pdf) records the pre-commit snapshot from 27 November 2026. Its statements about uncommitted changes describe that snapshot; use Git for the current commit and push status.
 
+## Camera and Windows debugging update
+
+The follow-up fixes replace Unix-only `select()` pipe handling with bounded,
+threaded pipe exchanges, use native virtual-environment paths on Windows, and
+launch Vite through Node directly. Worker stderr is drained into a bounded tail
+and logged on failure; credentials still never enter the worker environment.
+Model startup no longer holds the global session lock while another patient
+submits frames. The CLI diagnostic exercises the same transport as real sessions
+for both exercises, not just a direct model import.
+
+The standalone `/camera-test` page is available without login. The real session
+page also has a local-only preview, specific camera-permission/device errors,
+and cancellation of late permission requests. An AI startup failure leaves the
+preview visible. Dashboard access to this page is no longer blocked by a failed
+AI availability probe. Live monitoring selects a real roster patient rather
+than assuming database ID 1.
+
+See [Windows setup and troubleshooting](WINDOWS_SETUP.md) for direct PowerShell
+commands. Windows/Linux CI is configured in `.github/workflows/web-integration.yml`;
+its presence is not evidence of a passing run. Native Windows and physical-camera
+acceptance remain pending until those environments actually pass.
+
+Follow-up verification on 29 November 2026: **72 integration tests passed**:
+50 API/transport/launcher tests in a fresh Python 3.11 web environment, 4 research
+adapter unit tests, 3 actual worker runtime tests, and 15 browser tests using a
+synthetic camera. The production build passed; lint retains the four pre-existing
+warnings. The updated launcher also passed a smoke test with a disposable demo
+database: both logins, the camera-test page, AI availability, actual blank-frame
+inference, discard, empty history, and Ctrl-C shutdown of both services. Existing
+local configuration and demo database hashes were unchanged by that check.
+
+The original research suite was rerun: 151 passed and the same existing
+`n_people >= 3` template assertion failed. Research files were not changed to
+silence it. The historical test totals below describe the initial integration;
+the totals in this update describe the current camera/platform fixes.
+
 ## Quick isolated demo (no existing database required)
 
 ```sh
@@ -36,7 +72,7 @@ The launcher sets `AI_PYTHON` to the separate interpreter and starts **one** Uvi
 ## Demo
 
 1. Register a fictional patient and prescribe elbow flexion or shoulder abduction from the clinician portal.
-2. Reload the patient dashboard. **Open Real AI Session** becomes enabled after the runtime startup check.
+2. Reload the patient dashboard. **Open Real AI Session** opens the camera test even if the runtime check fails; actual analysis still requires a working runtime and prescription.
 3. Select left/right arm and explicitly agree to send camera frames to the configured AI server.
 4. Start real analysis. Frames are letterboxed to 640×480 JPEG without mirroring. The preview is not a recording.
 5. Observe READY → CALIB → COUNT. Calibration asks for comfortable movement through the prescribed range and return; it is bounded to 15 seconds after readiness. Failed calibration stops counting and cannot save results. Shoulder analysis requires a front view.
@@ -85,7 +121,7 @@ A private ignored `.local-ai-cache/` directory reuses library/font caches betwee
 
 ## Verification and limits
 
-Run independently:
+Run independently (macOS commands; use the Windows guide for PowerShell):
 
 ```sh
 .venv-web/bin/python -m pytest backend/tests/test_web_api.py backend/tests/test_ai_api.py -q

@@ -30,7 +30,7 @@ def load_research_pipeline():
     from angles_world import mask_world_like
     from calibration import apply_calibration
     from vision.gap_fill import fill_gaps
-    source = (ROOT / 'demo_cv.py').read_text()
+    source = (ROOT / 'demo_cv.py').read_text(encoding='utf-8')
     tree = ast.parse(source, filename=str(ROOT / 'demo_cv.py'))
     names = {'AnglePipeline', 'resolve_angle_method'}
     constants = {'WINDOW', 'SPIKE_WINDOW'}

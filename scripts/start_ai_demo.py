@@ -11,12 +11,13 @@ import secrets
 import subprocess
 import sys
 import time
+from web_runtime import venv_python, frontend_command, stop_process
 
 ROOT = Path(__file__).resolve().parents[1]
 
 
 def private_write(path, data):
-    with open(os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), 'w') as output:
+    with open(os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), 'w', encoding='utf-8') as output:
         output.write(data)
 
 
@@ -26,7 +27,7 @@ def configure():
     folder.mkdir(mode=0o700, exist_ok=True)
     config_path = folder / 'config.json'
     if config_path.exists():
-        config = json.loads(config_path.read_text())
+        config = json.loads(config_path.read_text(encoding='utf-8'))
     else:
         clinician_password, patient_password = secrets.token_urlsafe(18), secrets.token_urlsafe(18)
         config = {'PATIENT_JWT_SECRET': secrets.token_urlsafe(48),
@@ -43,8 +44,8 @@ def configure():
     env = {**os.environ, **{k: v for k, v in config.items() if not k.startswith('demo_')},
            'DATABASE_URL': f'sqlite:///{folder / "demo.sqlite"}',
            'CLINICIAN_ID': 'DRDEMO', 'CLINICIAN_NAME': 'Fictional Demo Clinician',
-           'AI_PYTHON': str(ROOT / '.venv-ai/bin/python'),
-           'CORS_ORIGINS': 'http://localhost:5180,http://127.0.0.1:5180', 'WEB_CONCURRENCY': '1'}
+           'AI_PYTHON': str(venv_python(ROOT / '.venv-ai')),
+           'CORS_ORIGINS': 'http://localhost:5180,http://127.0.0.1:5180', 'WEB_CONCURRENCY': '1', 'PYTHONUTF8': '1'}
     os.environ['DATABASE_URL'] = env['DATABASE_URL']
     sys.path.insert(0, str(ROOT / 'backend'))
     from database import engine, SessionLocal
@@ -66,6 +67,10 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('--configure-only', action='store_true')
     args = parser.parse_args()
+    if not args.configure_only:
+        if not venv_python(ROOT / '.venv-ai').is_file():
+            raise SystemExit('Run scripts/setup_web_ai.py first.')
+        frontend = frontend_command(5180)
     folder, env = configure()
     print(f'Private login details: {folder / "access.txt"}', flush=True)
     if args.configure_only:
@@ -78,9 +83,12 @@ def main():
     try:
         children.append(subprocess.Popen([sys.executable, '-m', 'uvicorn', 'main:app', '--app-dir', str(ROOT / 'backend'),
                                           '--host', '127.0.0.1', '--port', '8002', '--workers', '1'], cwd=ROOT, env=env))
-        children.append(subprocess.Popen(['npm', 'run', 'dev', '--', '--host', 'localhost', '--port', '5180', '--strictPort'],
+        children.append(subprocess.Popen(frontend,
                                           cwd=ROOT / 'dashboard', env={**{k: v for k, v in os.environ.items() if k not in ('DATABASE_URL', 'PATIENT_JWT_SECRET', 'CLINICIAN_JWT_SECRET', 'CLINICIAN_PASSWORD_HASH')}, 'VITE_API_URL': 'http://127.0.0.1:8002'}))
-        print('Isolated AI demo: http://localhost:5180 — Ctrl-C to stop both services.', flush=True)
+        print('Camera check (no login): http://localhost:5180/camera-test', flush=True)
+        print('Patient portal: http://localhost:5180/patient', flush=True)
+        print('Clinician portal: http://localhost:5180/login', flush=True)
+        print('Ctrl-C stops both demo services. Login details stay in the private access file.', flush=True)
         while all(child.poll() is None for child in children):
             time.sleep(.5)
         raise SystemExit('A demo service stopped. Check whether ports 8002/5180 are already occupied.')
@@ -88,11 +96,7 @@ def main():
         pass
     finally:
         for child in children:
-            if child.poll() is None:
-                child.terminate()
-        for child in children:
-            try: child.wait(timeout=5)
-            except subprocess.TimeoutExpired: child.kill(); child.wait()
+            stop_process(child)
 
 
 if __name__ == '__main__':

@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
 import { api } from '../api'
 
@@ -51,8 +51,8 @@ export default function Login() {
           <div className="mt-12 grid grid-cols-3 gap-6">
             {[
               { value: 'Prototype', label: 'Not clinically validated' },
-              { value: 'Simulated', label: 'Browser measurements' },
-              { value: 'No video', label: 'Privacy preserved' },
+              { value: 'Research AI', label: 'Camera analysis available' },
+              { value: 'No recording', label: 'Frames processed on server' },
             ].map(stat => (
               <div key={stat.label}>
                 <div className="text-2xl font-bold text-white mb-1">{stat.value}</div>
@@ -115,6 +115,10 @@ export default function Login() {
               {loading ? 'Signing in…' : 'Sign in'}
             </button>
           </form>
+          <nav className="mt-5 flex justify-between text-sm text-blue-300">
+            <Link to="/patient">Patient login</Link>
+            <Link to="/camera-test">Test camera</Link>
+          </nav>
 
           <div className="mt-8 p-4 bg-slate-900 rounded-lg border border-slate-800">
             <p className="text-slate-400 text-xs">Use the local clinician account configured by the demo operator. Fictional data only.</p>

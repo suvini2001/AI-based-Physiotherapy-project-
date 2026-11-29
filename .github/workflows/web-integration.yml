@@ -1,0 +1,71 @@
+name: Web and AI integration
+on:
+  workflow_dispatch:
+  push:
+    branches: [dev/prabash-physiotrack-web]
+  pull_request:
+    paths: ['backend/**', 'dashboard/**', 'scripts/**', '.github/workflows/web-integration.yml']
+permissions:
+  contents: read
+jobs:
+  integration:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Linux native libraries
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y libgl1 libegl1 libglib2.0-0 libgomp1 libportaudio2
+      - name: Isolated web environment
+        run: |
+          python -m venv .venv-web
+          python - <<'PY'
+          import os, pathlib, subprocess
+          web = pathlib.Path('.venv-web') / ('Scripts/python.exe' if os.name == 'nt' else 'bin/python')
+          subprocess.run([str(web), '-m', 'pip', 'install', '-r', 'backend/requirements-web.txt'], check=True)
+          with open(os.environ['GITHUB_ENV'], 'a', encoding='utf-8') as output:
+              output.write(f'WEB_PYTHON={web.resolve().as_posix()}\n')
+          PY
+      - name: AI environment
+        run: |
+          python scripts/setup_web_ai.py
+          python - <<'PY'
+          import os, pathlib
+          ai = pathlib.Path('.venv-ai') / ('Scripts/python.exe' if os.name == 'nt' else 'bin/python')
+          with open(os.environ['GITHUB_ENV'], 'a', encoding='utf-8') as output:
+              output.write(f'AI_PYTHON={ai.resolve().as_posix()}\n')
+          PY
+      - name: API, transport and launcher tests
+        run: '"$WEB_PYTHON" -m pytest backend/tests/test_web_api.py backend/tests/test_ai_api.py backend/tests/test_worker_transport.py backend/tests/test_launchers.py -q'
+      - name: Research adapter unit tests
+        run: '"$AI_PYTHON" -m pytest backend/tests/test_ai_worker.py -q'
+      - name: Real worker diagnostic and tests
+        env:
+          RUN_AI_RUNTIME_TESTS: '1'
+        run: |
+          "$WEB_PYTHON" scripts/run_web_ai.py --check
+          "$WEB_PYTHON" -m pytest backend/tests/test_ai_runtime.py -q
+      - name: Frontend dependencies
+        working-directory: dashboard
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+      - name: Browser tests and build
+        working-directory: dashboard
+        run: |
+          npm run test:e2e
+          npm run build
+          npm run lint

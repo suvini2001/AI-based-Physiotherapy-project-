@@ -9,16 +9,23 @@ export default function PatientSession() {
 
   const patient = usePatient()
   const [ai, setAI] = useState(null)
+  const [aiCheck, setAICheck] = useState(0)
   const [lastSession, setLastSession] = useState(null)
   const [error, setError] = useState('')
   useEffect(() => {
     let active = true
-    patientApi.aiStatus().then(({ data }) => { if (active) setAI(data) }).catch(() => { if (active) setAI({ available: false, reason: 'Could not check AI availability.' }) })
     patientApi.lastSession().then(({ data }) => {
       if (active) setLastSession(data)
     }).catch(() => { if (active) setError('Could not load session history.') })
     return () => { active = false }
   }, [])
+
+  useEffect(() => {
+    let active = true
+    patientApi.aiStatus().then(({ data }) => { if (active) setAI(data) })
+      .catch(() => { if (active) setAI({ available: false, reason: 'Could not check AI availability. Verify the backend is running, then retry.' }) })
+    return () => { active = false }
+  }, [aiCheck])
 
   function handleLogout() {
     clearPatientSession()
@@ -263,8 +270,10 @@ export default function PatientSession() {
           <section className="mt-6 rounded-xl border border-blue-800 p-5">
             <h2 className="font-semibold">Real camera analysis</h2>
             <p className="my-3 text-sm text-slate-300">{ai?.reason || 'Checking the AI runtime…'}</p>
-            <button disabled={!patient.has_prescription || !ai?.available} onClick={() => navigate('/patient/exercise-real')}
+            <button onClick={() => navigate('/patient/exercise-real')}
               className="rounded-lg bg-blue-600 px-5 py-3 disabled:opacity-50">Open Real AI Session</button>
+            <p className="mt-3 text-sm text-slate-400">You can test the camera locally even when AI is unavailable. Analysis requires a prescription and a working AI runtime.</p>
+            <button disabled={!ai} onClick={() => { setAI(null); setAICheck(value => value + 1) }} className="mt-3 text-blue-300 disabled:opacity-50">Recheck AI availability</button>
           </section>
         </main>
       </div>

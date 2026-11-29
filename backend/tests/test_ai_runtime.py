@@ -10,7 +10,7 @@ from ai_adapter import Worker, AIError
 
 pytestmark = pytest.mark.skipif(os.getenv('RUN_AI_RUNTIME_TESTS') != '1', reason='Real MediaPipe needs a compatible runtime and OS graphics access')
 ROOT = Path(__file__).resolve().parents[2]
-PYTHON = str(ROOT / '.venv-ai/bin/python')
+PYTHON = str(ROOT / '.venv-ai' / ('Scripts/python.exe' if os.name == 'nt' else 'bin/python'))
 
 
 @pytest.mark.parametrize('exercise,side', [('elbow_flexion', 'left'), ('shoulder_abduction', 'right')])

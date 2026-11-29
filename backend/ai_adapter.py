@@ -9,7 +9,8 @@ from dataclasses import dataclass, field
 import json
 import os
 from pathlib import Path
-import select
+import logging
+import queue
 import subprocess
 import tempfile
 import threading
@@ -29,51 +30,87 @@ class AIError(Exception):
 
 
 class Worker:
+    """Private JSON-lines transport using blocking pipes on both Windows and Unix.
+
+    A bounded exchange runs in a thread so the caller can enforce a deadline.
+    Killing the child on timeout releases blocked reads AND writes. No select()
+    or nonblocking file descriptors: Windows select only supports sockets.
+    """
+    START_TIMEOUT = 90
+    FRAME_TIMEOUT = 20
+    MAX_REPLY_BYTES = 2 * 1024 * 1024
+
     def __init__(self, python):
         self.temp = tempfile.TemporaryDirectory(prefix='physiotrack-worker-')
-        env = {key: os.environ[key] for key in ('PATH', 'SYSTEMROOT', 'TMPDIR') if key in os.environ}
-        env.update(HOME=self.temp.name, MPLCONFIGDIR=str(RUNTIME_CACHE), XDG_CACHE_HOME=str(RUNTIME_CACHE), PYTHONDONTWRITEBYTECODE='1',
+        env = {key: os.environ[key] for key in ('PATH', 'SYSTEMROOT', 'WINDIR', 'TMPDIR', 'TEMP', 'TMP') if key in os.environ}
+        env.update(HOME=self.temp.name, MPLCONFIGDIR=str(RUNTIME_CACHE), XDG_CACHE_HOME=str(RUNTIME_CACHE),
+                   PYTHONDONTWRITEBYTECODE='1', PYTHONUTF8='1',
                    OMP_NUM_THREADS='1', OPENBLAS_NUM_THREADS='1', TF_CPP_MIN_LOG_LEVEL='2')
         self.env = env
+        self.closed = False
+        self.call_lock = threading.Lock()
+        self.io_thread = None
+        self.stderr_tail = bytearray()
         try:
             self.process = subprocess.Popen([python, '-u', str(ROOT / 'backend/ai_worker.py')],
-                                            cwd=ROOT, env=env, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
-                                            stderr=subprocess.DEVNULL, bufsize=0)
-            os.set_blocking(self.process.stdin.fileno(), False)
-            os.set_blocking(self.process.stdout.fileno(), False)
+                                            cwd=ROOT, env=env, stdin=subprocess.PIPE,
+                                            stdout=subprocess.PIPE, stderr=subprocess.PIPE)
         except Exception:
             self.temp.cleanup()
             raise
-        self.closed = False
+        self.stderr_thread = threading.Thread(target=self._drain_stderr, daemon=True)
+        self.stderr_thread.start()
+
+    def _drain_stderr(self):
+        try:
+            while chunk := self.process.stderr.read1(1024):
+                self.stderr_tail.extend(chunk)
+                del self.stderr_tail[:-16384]
+        except (OSError, ValueError):
+            pass
+
+    def _exchange(self, payload, result):
+        try:
+            self.process.stdin.write(payload)
+            self.process.stdin.flush()
+            line = self.process.stdout.readline(self.MAX_REPLY_BYTES + 1)
+            if not line.endswith(b'\n') or len(line) > self.MAX_REPLY_BYTES:
+                raise RuntimeError('Invalid or oversized worker response')
+            result.put((True, json.loads(line)))
+        except Exception as error:
+            result.put((False, error))
 
     def call(self, message):
-        deadline = time.monotonic() + (90 if message.get('op') == 'start' else 20)
-        pending = memoryview((json.dumps(message) + '\n').encode())
-        response = bytearray()
-        try:
-            while pending:
-                remaining = deadline - time.monotonic()
-                if remaining <= 0 or not select.select([], [self.process.stdin], [], remaining)[1]:
-                    raise TimeoutError()
-                count = os.write(self.process.stdin.fileno(), pending[:65536])
-                pending = pending[count:]
-            while b'\n' not in response:
-                remaining = deadline - time.monotonic()
-                if remaining <= 0 or not select.select([self.process.stdout], [], [], remaining)[0]:
-                    raise TimeoutError()
-                chunk = os.read(self.process.stdout.fileno(), 65536)
-                if not chunk or len(response) + len(chunk) > 2 * 1024 * 1024:
+        with self.call_lock:
+            if self.closed:
+                raise AIError(503, 'AI worker has stopped. Start a new session.')
+            timeout = self.START_TIMEOUT if message.get('op') == 'start' else self.FRAME_TIMEOUT
+            result = queue.Queue(maxsize=1)
+            payload = (json.dumps(message, allow_nan=False) + '\n').encode('utf-8')
+            self.io_thread = threading.Thread(target=self._exchange, args=(payload, result), daemon=True)
+            self.io_thread.start()
+            try:
+                ok, reply = result.get(timeout=timeout)
+                if not ok:
+                    raise reply
+                if not isinstance(reply, dict) or not isinstance(reply.get('ok'), bool):
                     raise RuntimeError('Invalid worker response')
-                response.extend(chunk)
-            reply = json.loads(response)
-            if not reply.get('ok'):
-                raise AIError(422, 'Invalid frame. Send a 640 x 480 JPEG no larger than 256 KiB.')
-            return reply['result']
-        except AIError:
-            raise
-        except Exception as error:
-            self.close()
-            raise AIError(503, 'AI worker stopped or timed out. Stop and restart the session.') from error
+                if not reply['ok']:
+                    if message.get('op') == 'frame':
+                        raise AIError(422, 'Invalid frame. Send a 640 x 480 JPEG no larger than 256 KiB.')
+                    raise RuntimeError('Research worker could not initialize or finish')
+                return reply['result']
+            except AIError:
+                raise
+            except Exception as error:
+                self.close()
+                # Only bounded worker diagnostics go to server logs, never image bodies or HTTP responses.
+                logging.getLogger(__name__).warning('AI worker %s failed: %s\n%s',
+                    message.get('op'), type(error).__name__, self.stderr_tail.decode('utf-8', errors='replace'))
+                raise AIError(503, 'AI worker stopped or timed out. Run scripts/run_web_ai.py --check on the server, then retry.') from error
+            finally:
+                if self.io_thread and not self.closed:
+                    self.io_thread.join(timeout=1)
 
     def close(self):
         if self.closed:
@@ -86,8 +123,15 @@ class Worker:
             except subprocess.TimeoutExpired:
                 self.process.kill()
                 self.process.wait(timeout=2)
-        self.process.stdin.close()
-        self.process.stdout.close()
+        if self.io_thread:
+            self.io_thread.join(timeout=2)
+        self.stderr_thread.join(timeout=2)
+        for pipe in (self.process.stdin, self.process.stdout, self.process.stderr):
+            try:
+                pipe.close()
+            except OSError:
+                # Buffered stdin may try to flush after the child has crashed.
+                pass
         self.temp.cleanup()
 
 
@@ -110,6 +154,8 @@ class AIAdapter:
     def __init__(self):
         self.sessions = {}
         self.lock = threading.RLock()
+        self.start_lock = threading.Lock()
+        self.generation = 0
         self.stop = threading.Event()
         self.thread = None
         self.probe_cache = None
@@ -139,15 +185,20 @@ class AIAdapter:
             return result
 
     def start(self, patient_id, prescription, side):
-        if not self.status()['available']:
-            raise AIError(503, self.status()['reason'])
-        with self.lock:
-            self.reap()
-            active = [s for s in self.sessions.values() if not s.worker.closed]
-            if any(s.patient_id == patient_id for s in active):
-                raise AIError(409, 'An AI session is already active. Stop it or wait 60 seconds for idle cleanup.')
-            if len(active) >= 2 or len(self.sessions) >= 64:
-                raise AIError(429, 'AI capacity reached. Try again shortly.')
+        runtime_status = self.status()
+        if not runtime_status['available']:
+            raise AIError(503, runtime_status['reason'])
+        # Serialize capacity reservations, but never hold the global session lock
+        # during model startup: other patients must still submit frames and stop.
+        with self.start_lock:
+            with self.lock:
+                self.reap()
+                active = [s for s in self.sessions.values() if not s.worker.closed]
+                if any(s.patient_id == patient_id for s in active):
+                    raise AIError(409, 'An AI session is already active. Stop it or wait 60 seconds for idle cleanup.')
+                if len(active) >= 2 or len(self.sessions) >= 64:
+                    raise AIError(429, 'AI capacity reached. Try again shortly.')
+                generation = self.generation
             try:
                 worker = Worker(os.environ['AI_PYTHON'])
             except Exception as error:
@@ -155,18 +206,21 @@ class AIAdapter:
             try:
                 ready = worker.call(dict(op='start', exercise=prescription['exercise'], side=side,
                                          target_reps=prescription['target_reps']))
+                with self.lock:
+                    if generation != self.generation:
+                        raise AIError(503, 'AI service stopped during startup. Try again.')
+                    entry = ActiveSession(patient_id, {**prescription, 'side': side}, worker)
+                    entry.latest = dict(phase='READY', rep_count=0, source='research_pipeline', is_simulation=False)
+                    self.sessions[entry.id] = entry
+                    if self.thread is None or not self.thread.is_alive():
+                        self.stop.clear()
+                        self.thread = threading.Thread(target=self._reaper, daemon=True)
+                        self.thread.start()
+                    return dict(session_id=entry.id, prescription=entry.prescription, source=ready['source'],
+                                max_frame_bytes=MAX_FRAME_BYTES, width=640, height=480, max_fps=20)
             except Exception:
                 worker.close()
                 raise
-            entry = ActiveSession(patient_id, {**prescription, 'side': side}, worker)
-            entry.latest = dict(phase='READY', rep_count=0, source='research_pipeline', is_simulation=False)
-            self.sessions[entry.id] = entry
-            if self.thread is None or not self.thread.is_alive():
-                self.stop.clear()
-                self.thread = threading.Thread(target=self._reaper, daemon=True)
-                self.thread.start()
-            return dict(session_id=entry.id, prescription=entry.prescription, source=ready['source'],
-                        max_frame_bytes=MAX_FRAME_BYTES, width=640, height=480, max_fps=20)
 
     @contextmanager
     def owned(self, session_id, patient_id, wait=False):
@@ -240,11 +294,14 @@ class AIAdapter:
     def shutdown(self):
         self.stop.set()
         with self.lock:
+            self.generation += 1
             entries = list(self.sessions.values())
             self.sessions.clear()
         for entry in entries:
             with entry.lock:
                 entry.worker.close()
+        if self.thread:
+            self.thread.join(timeout=2)
 
 
 adapter = AIAdapter()

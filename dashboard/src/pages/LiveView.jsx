@@ -22,7 +22,7 @@ function StatPill({ label, value, color = 'text-white' }) {
 
 export default function LiveView() {
   const [connected, setConnected] = useState(false)
-  const [patientId, setPatientId] = useState('1')
+  const [patientId, setPatientId] = useState('')
   const [patients, setPatients] = useState([])
   const [data, setData] = useState([])
   const [latest, setLatest] = useState(null)
@@ -31,11 +31,17 @@ export default function LiveView() {
   const [error, setError] = useState('')
 
   useEffect(() => {
-    api.getPatients().then(r => setPatients(r.data)).catch(() => {})
-    return () => { epoch.current += 1; clearTimeout(pollRef.current) }
+    let active = true
+    api.getPatients().then(r => {
+      if (!active) return
+      setPatients(r.data)
+      setPatientId(r.data.length ? String(r.data[0].id) : '')
+    }).catch(() => { if (active) setError('Could not load patients. Check your clinician login and reload.') })
+    return () => { active = false; epoch.current += 1; clearTimeout(pollRef.current) }
   }, [])
 
   function connect() {
+    if (!patientId) return
     clearTimeout(pollRef.current)
     const run = ++epoch.current
     setData([]); setLatest(null); setError(''); setConnected(true)
@@ -81,12 +87,12 @@ export default function LiveView() {
           <select value={patientId} onChange={e => setPatientId(e.target.value)} disabled={connected}
             className="bg-slate-800 border border-slate-700 text-white text-sm rounded-lg px-3 py-2 focus:outline-none focus:border-blue-500 disabled:opacity-50 min-w-44">
             {patients.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
-            {patients.length === 0 && <option value="1">Patient 1</option>}
+            {patients.length === 0 && <option value="">No patients available</option>}
           </select>
         </div>
         <div className="flex gap-3">
           {!connected ? (
-            <button disabled={!patients.length} onClick={connect}
+            <button disabled={!patientId} onClick={connect}
               className="bg-blue-600 hover:bg-blue-500 text-white text-sm font-medium px-5 py-2 rounded-lg transition-colors flex items-center gap-2">
               <span className="w-2 h-2 rounded-full bg-blue-300 animate-pulse"/>
               Connect
@@ -116,7 +122,7 @@ export default function LiveView() {
           <p className="text-sm font-semibold mb-1 mt-1" style={{ color: stateColor }}>
             {latest?.feedback || 'None'}
           </p>
-          <p className="text-slate-500 text-xs">Last fault</p>
+          <p className="text-slate-500 text-xs">Feedback</p>
         </div>
       </div>
 

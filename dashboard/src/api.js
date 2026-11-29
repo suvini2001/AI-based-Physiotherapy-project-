@@ -17,7 +17,7 @@ export const api = {
     })
   },
 
-  getLive: (patientId) => axios.get(`${BASE}/api/patients/${patientId}/ai-live`, { headers: authHeaders() }),
+  getLive: (patientId) => axios.get(`${BASE}/api/patients/${patientId}/ai-live`, { headers: authHeaders(), timeout: 10000 }),
 
   getPatients: () =>
     axios.get(`${BASE}/api/patients`, { headers: authHeaders() }),

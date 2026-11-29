@@ -1,85 +1,20 @@
-import { useRef, useState, useEffect } from 'react'
+import { Link } from 'react-router-dom'
+import { useCamera } from '../hooks/useCamera'
 
 export default function CameraTest() {
-  const videoRef = useRef(null)
-  const streamRef = useRef(null)
-  const [error, setError] = useState('')
-  const [isRunning, setIsRunning] = useState(false)
-
-  async function startCamera() {
-    setError('')
-
-    try {
-      const stream = await navigator.mediaDevices.getUserMedia({
-        video: true,
-        audio: false,
-      })
-
-      streamRef.current = stream
-
-      if (videoRef.current) {
-        videoRef.current.srcObject = stream
-      }
-
-      setIsRunning(true)
-    } catch (err) {
-      setError(`Camera access failed: ${err.message}`)
-    }
-  }
-
-  function stopCamera() {
-    if (streamRef.current) {
-      streamRef.current.getTracks().forEach(track => track.stop())
-      streamRef.current = null
-    }
-
-    if (videoRef.current) {
-      videoRef.current.srcObject = null
-    }
-
-    setIsRunning(false)
-  }
-
-  useEffect(() => {
-    return () => {
-      if (streamRef.current) {
-        streamRef.current.getTracks().forEach(track => track.stop())
-      }
-    }
-  }, [])
-
+  const { video: videoRef, status, error, start, stop } = useCamera()
   return (
-    <div className="p-6 space-y-4">
-      <h2 className="text-xl font-bold">Camera Test</h2>
-
-        <video
-        ref={videoRef}
-        autoPlay
-        playsInline
-        muted
-        className="w-full max-w-xl rounded-lg bg-black"
-        style={{ transform: 'scaleX(-1)' }}
-        />
-
-      {error && <p className="text-red-500">{error}</p>}
-
+    <main className="min-h-screen bg-slate-950 text-white p-6 space-y-4">
+      <h1 className="text-xl font-bold">Camera Test</h1>
+      <p>This preview stays on your device. It does not require login, send frames, or run AI.</p>
+      <video ref={videoRef} autoPlay playsInline muted className="w-full max-w-xl rounded-lg bg-black" />
+      <p role="status">{status === 'opening' ? 'Waiting for camera permission. Allow access in the browser prompt, or press Stop Camera to cancel.' : status === 'ready' ? 'Camera preview is ready.' : 'Camera is off.'}</p>
+      {error && <p role="alert" className="text-red-300">{error}</p>}
       <div className="flex gap-3">
-        <button
-          onClick={startCamera}
-          disabled={isRunning}
-          className="rounded bg-blue-600 px-4 py-2 text-white"
-        >
-          Start Camera
-        </button>
-
-        <button
-          onClick={stopCamera}
-          disabled={!isRunning}
-          className="rounded bg-red-600 px-4 py-2 text-white"
-        >
-          Stop Camera
-        </button>
+        <button onClick={start} disabled={status !== 'off'} className="rounded bg-blue-600 px-4 py-2 disabled:opacity-50">Start Camera</button>
+        <button onClick={stop} disabled={status === 'off'} className="rounded bg-red-600 px-4 py-2 disabled:opacity-50">Stop Camera</button>
       </div>
-    </div>
+      <Link to="/patient" onClick={stop} className="block text-blue-300">Patient login</Link>
+    </main>
   )
 }

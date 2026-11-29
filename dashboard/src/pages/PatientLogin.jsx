@@ -1,6 +1,6 @@
 
 import { useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import axios from 'axios'
 
 import { BASE } from '../api'
@@ -322,6 +322,7 @@ export default function PatientLogin() {
             </button>
 
           </form>
+          <Link to="/camera-test" className="mt-5 block text-center text-blue-300">Test camera without signing in</Link>
 
         </div>
 
