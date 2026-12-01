@@ -31,6 +31,12 @@ export const api = {
   getReps: (sessionId) =>
     axios.get(`${BASE}/api/sessions/${sessionId}/reps`, { headers: authHeaders() }),
 
+  getExerciseHistory: (patientId, { exercise, days } = {}) =>
+    axios.get(`${BASE}/api/patients/${patientId}/exercise-history`, {
+      headers: authHeaders(),
+      params: { ...(exercise ? { exercise } : {}), ...(days ? { days } : {}) },
+    }),
+
   setPrescription: (data) =>
     axios.post(`${BASE}/api/prescriptions`, data, { headers: authHeaders() }),
 

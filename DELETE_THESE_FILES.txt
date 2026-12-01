@@ -1,0 +1,14 @@
+After unzipping over your project, delete these 2 files (a zip cannot delete files for you).
+Run from the project root.
+
+  Mac / Linux / Git Bash:
+    rm backend/doctor_auth.py backend/tests/test_doctor_auth.py
+
+  Windows PowerShell:
+    Remove-Item backend\doctor_auth.py, backend\tests\test_doctor_auth.py
+
+Optional clean-up:
+  - Remove CLINICIAN_SIGNUP_CODE from your backend .env (no longer used).
+  - Doctors who already signed up stay in the "physios" table but can no longer log in.
+    To delete them:  delete from physios;
+  - Restart the backend and the dashboard.

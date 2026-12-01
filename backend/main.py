@@ -1080,3 +1080,6 @@ def get_audit_log(
     ]
 from ai_routes import install_ai_routes
 install_ai_routes(app, get_current_patient, get_current_physio, get_db, latest_prescription)
+
+from doctor_routes import install_doctor_routes
+install_doctor_routes(app, get_current_physio, get_db, latest_prescription, audit)

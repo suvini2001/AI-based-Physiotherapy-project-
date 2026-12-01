@@ -5,6 +5,7 @@ import {
   ResponsiveContainer, ReferenceLine, BarChart, Bar
 } from 'recharts'
 import { api } from '../api'
+import PatientExerciseHistory from '../components/PatientExerciseHistory'
 
 const COLORS = { good: '#34d399', warn: '#fbbf24', bad: '#f87171' }
 
@@ -50,7 +51,7 @@ export default function PatientDetail() {
   const [presc, setPresc] = useState({ exercise: 'elbow_flexion', target_reps: 10, target_rom: 100 })
   const [prescError, setPrescError] = useState('')
   const [prescSaved, setPrescSaved] = useState(false)
-  const [tab, setTab] = useState('progress')
+  const [tab, setTab] = useState('history')
 
   useEffect(() => {
     api.getPatients().then(r => {
@@ -129,15 +130,17 @@ export default function PatientDetail() {
       </div>
 
       <div className="flex gap-1 mb-6 bg-slate-900 border border-slate-800 rounded-lg p-1 w-fit">
-        {['progress', 'reps', 'prescription'].map(t => (
+        {['history', 'progress', 'reps', 'prescription'].map(t => (
           <button key={t} onClick={() => setTab(t)}
             className={`px-4 py-2 rounded-md text-sm font-medium transition-colors capitalize ${
               tab === t ? 'bg-slate-700 text-white' : 'text-slate-500 hover:text-slate-300'
             }`}>
-            {t}
+            {t === 'history' ? 'Exercise history' : t}
           </button>
         ))}
       </div>
+
+      {tab === 'history' && <PatientExerciseHistory patientId={id} />}
 
       {tab === 'progress' && (
         <div className="space-y-6">
