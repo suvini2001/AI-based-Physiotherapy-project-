@@ -9,7 +9,7 @@
               "name": "draft_message"
             },
             {
-              "name": "rule_flag",
+              "name": "rule_flags",
               "type": "array"
             },
             {

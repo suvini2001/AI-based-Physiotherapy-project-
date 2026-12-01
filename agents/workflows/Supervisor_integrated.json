@@ -246,11 +246,11 @@
         "workflowInputs": {
           "mappingMode": "defineBelow",
           "value": {
-            "fault_codes": "={{ Object.keys($json.metrics.fault_counts || {}) }}",
-            "rule_flags": "={{ $json.rule_flags }}",
-            "findings": "={{ $json.assessment.summary_for_physio }}",
-            "trend": "={{ $json.progress.trend }}",
-            "quality_band": "={{ $json.assessment.quality_band }}"
+            "findings": "={{ [].concat(($json.assessment || {}).key_findings || [], ($json.progress || {}).findings || []).join('; ') }}",
+            "rule_flags": "={{ $json.case_file.rule_flags || [] }}",
+            "quality_band": "={{ ($json.case_file.metrics || {}).quality_band || 'unknown' }}",
+            "trend": "={{ $json.trend }}",
+            "fault_codes": "={{ Object.keys(($json.case_file.metrics || {}).fault_counts || {}) }}"
           },
           "matchingColumns": [],
           "schema": [
@@ -301,7 +301,7 @@
             }
           ],
           "attemptToConvertTypes": false,
-          "convertFieldsToString": true
+          "convertFieldsToString": false
         },
         "options": {}
       },

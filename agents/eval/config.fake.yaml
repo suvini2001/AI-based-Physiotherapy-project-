@@ -1,0 +1,7 @@
+# Dry run against fake_n8n.py (start it first). Results mean nothing about your agents.
+callback: {host: 127.0.0.1, port: 8000, agent_key: ""}
+run: {repeats: 3, timeout_s: 15, pause_s: 0.0, workers: 4}
+systems:
+  multi_agent: {type: webhook, url: "http://127.0.0.1:5678/webhook/session-completed"}
+  single_agent: {type: webhook, url: "http://127.0.0.1:5678/webhook/session-completed-single"}
+  template: {type: template}

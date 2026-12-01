@@ -1,0 +1,6 @@
+results/
+ratings/
+cases/
+cases_real/
+__pycache__/
+config.yaml

@@ -211,35 +211,7 @@
     {
       "parameters": {
         "mode": "runOnceForAllItems",
-        "jsCode": "const prev=$input.first().json; return [{json:{...prev,coaching:{patient_message:\"Nice work finishing your set today. Keep your shoulder relaxed and move slowly and smoothly. Your physiotherapist will review your progress.\",cue_ids:[\"cue_shoulder_down\",\"cue_slow_down\"],rounds_used:1,status:\"pending_review\"}}}];"
-      },
-      "type": "n8n-nodes-base.code",
-      "typeVersion": 2,
-      "position": [
-        1360,
-        -20
-      ],
-      "id": "Coaching- (st-ub)0-0000-0000000000000000",
-      "name": "Coaching (stub)"
-    },
-    {
-      "parameters": {
-        "mode": "runOnceForAllItems",
-        "jsCode": "const prev=$input.first().json; return [{json:{...prev,review:{verdict:\"approve\",issues:[],extra_flags:[]}}}];"
-      },
-      "type": "n8n-nodes-base.code",
-      "typeVersion": 2,
-      "position": [
-        1540,
-        -20
-      ],
-      "id": "Safety (-stub-)000-0000-0000000000000000",
-      "name": "Safety (stub)"
-    },
-    {
-      "parameters": {
-        "mode": "runOnceForAllItems",
-        "jsCode": "const d=$input.first().json; const line=(o)=>JSON.stringify(o??{}).slice(0,160);\nconst agent_trace=[{step:1,to:\"get_case_file\",reply_summary:line(d.case_file&&d.case_file.metrics)},{step:2,to:\"set_trend\",reply_summary:\"trend=\"+d.trend},{step:3,to:\"assessment\",reply_summary:line(d.assessment)},{step:4,to:\"progress\",reply_summary:line(d.progress)},{step:5,to:\"coaching\",reply_summary:line(d.coaching)},{step:6,to:\"safety\",reply_summary:line(d.review)}];\nreturn [{json:{assessment:d.assessment,progress:d.progress,coaching:d.coaching,review:d.review,case_file:d.case_file,trend:d.trend,agent_trace}}];"
+        "jsCode": "// Build agent_trace: pipeline steps + the Coaching agent's real tool calls (B3 cues, B5 safety).\nconst d = $input.first().json;\nconst line = (o) => JSON.stringify(o ?? {}).slice(0, 160);\nconst trace = [\n  { from: \"pipeline\", to: \"get_case_file\", message: \"load case file\", reply_summary: line(d.case_file && d.case_file.metrics) },\n  { from: \"pipeline\", to: \"set_trend\", message: \"compute trend\", reply_summary: \"trend=\" + d.trend },\n  { from: \"pipeline\", to: \"assessment\", message: \"assess quality\", reply_summary: line(d.assessment) },\n  { from: \"pipeline\", to: \"progress\", message: \"trend + new/worsening faults\", reply_summary: line(d.progress) },\n  { from: \"pipeline\", to: \"coaching\", message: \"draft patient message\", reply_summary: line({ status: (d.coaching || {}).status, rounds_used: (d.coaching || {}).rounds_used }) },\n];\nfor (const c of ((d.coaching || {}).tool_calls || [])) {\n  trace.push({ from: \"coaching\", to: c.tool, message: c.input, reply_summary: c.reply });\n}\ntrace.forEach((t, i) => { t.step = i + 1; });\nreturn [{ json: { ...d, agent_trace: trace } }];"
       },
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -249,20 +221,6 @@
       ],
       "id": "Build ag-ent_-trac-e000-0000000000000000",
       "name": "Build agent_trace"
-    },
-    {
-      "parameters": {
-        "mode": "runOnceForAllItems",
-        "jsCode": "// Build the insights payload the backend callback expects.\nconst d=$input.first().json; const ev=$('Webhook').first().json.body||{};\nconst m=(d.case_file&&d.case_file.metrics)||{}; const flags=(d.case_file&&d.case_file.rule_flags)||[];\nreturn [{json:{\n  contract_version:\"1.0\",\n  request_id: ev.request_id,\n  session_id: ev.session && ev.session.session_id,\n  metrics:{reps_vs_target_pct:m.reps_vs_target_pct,rom_vs_target_pct:m.rom_vs_target_pct,fault_counts:m.fault_counts,rom_slope_deg_per_session:m.rom_slope_deg_per_session,sessions_in_history:m.sessions_in_history},\n  assessment:{quality_band:(d.assessment||{}).quality_band,key_findings:(d.assessment||{}).key_findings,summary_for_physio:(d.assessment||{}).summary_for_physio},\n  progress:{trend:d.trend,findings:(d.progress||{}).findings,summary_for_physio:(d.progress||{}).summary_for_physio},\n  review:{needs_physio_attention:flags.some(f=>f.severity==='high'),flags},\n  coaching:d.coaching,\n  agent_trace:d.agent_trace,\n  meta:{workflow_version:\"int-1\"}\n}}];"
-      },
-      "type": "n8n-nodes-base.code",
-      "typeVersion": 2,
-      "position": [
-        1900,
-        -20
-      ],
-      "id": "Shape In-sigh-ts00-0000-0000000000000000",
-      "name": "Shape Insights"
     },
     {
       "parameters": {
@@ -285,11 +243,145 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        2080,
+        2260,
         -20
       ],
       "id": "http0000-0000-0000-0000-0000000000000000",
       "name": "POST insights to API"
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "m379M6BnCTFVfZh0",
+          "mode": "list",
+          "cachedResultUrl": "/workflow/m379M6BnCTFVfZh0",
+          "cachedResultName": "B4-Coaching Agent_with_Safety Agent"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "findings": "={{ [].concat(($json.assessment || {}).key_findings || [], ($json.progress || {}).findings || []).join('; ') }}",
+            "rule_flags": "={{ $json.case_file.rule_flags || [] }}",
+            "quality_band": "={{ ($json.case_file.metrics || {}).quality_band || 'unknown' }}",
+            "trend": "={{ $json.trend }}",
+            "fault_codes": "={{ Object.keys(($json.case_file.metrics || {}).fault_counts || {}) }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "findings",
+              "displayName": "findings",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "rule_flags",
+              "displayName": "rule_flags",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "array"
+            },
+            {
+              "id": "quality_band",
+              "displayName": "quality_band",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "trend",
+              "displayName": "trend",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "fault_codes",
+              "displayName": "fault_codes",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "array"
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.4,
+      "position": [
+        1360,
+        -20
+      ],
+      "id": "c8723966-1faf-41e9-8f6d-0ea2d925c43a",
+      "name": "Coaching + Safety (B4)"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Merge B4's result (Coaching agent + Safety reviews) back onto the case.\n// The tool calls come from the agent's intermediate steps, so the trace and\n// rounds_used record what really happened, not what the model says happened.\nconst prev = $('Collect Progress').first().json;\nconst out = $input.first().json || {};\nlet c = out.output ?? out;\nif (typeof c === 'string') { try { c = JSON.parse(c); } catch (e) { c = { patient_message: c }; } }\nconst steps = Array.isArray(out.intermediateSteps) ? out.intermediateSteps : [];\nconst calls = steps.map(s => ({\n  tool: String((s.action && (s.action.tool || s.action.name)) || 'tool'),\n  input: JSON.stringify((s.action && (s.action.toolInput ?? s.action.input)) ?? {}).slice(0, 200),\n  reply: (typeof s.observation === 'string' ? s.observation : JSON.stringify(s.observation ?? '')).slice(0, 200),\n}));\nconst safetyCalls = calls.filter(x => /safety/i.test(x.tool)).length;\nreturn [{ json: { ...prev, coaching: {\n  patient_message: c.patient_message || '',\n  status: c.status || 'pending_review',\n  rounds_used: steps.length ? safetyCalls : (c.rounds_used ?? null),\n  tool_calls: calls,\n} } }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1540,
+        -20
+      ],
+      "id": "70c1967f-afd4-4e61-80b7-6ec377b91554",
+      "name": "Collect Coaching"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Prepare B7's input. Trend, quality band and rule flags come from CODE (case_file),\n// never from the agents. case_numbers lets B7 check numbers in the physio summaries.\nconst MODEL = \"SET_ME: assessment/progress model + coaching/safety model, temperature\";\nconst WORKFLOW_VERSION = \"int-2\";\nconst d = $input.first().json;\nconst ev = $('Webhook').first().json.body || {};\nconst cf = d.case_file || {}, m = cf.metrics || {};\nreturn [{ json: {\n  coaching_output: (d.coaching || {}).patient_message || \"\",\n  coaching_status: (d.coaching || {}).status || \"pending_review\",\n  rounds_used: (d.coaching || {}).rounds_used ?? null,\n  rule_flags: cf.rule_flags || [],\n  metrics: m,\n  case_numbers: { session: cf.session || {}, prescription: cf.prescription || {}, history: cf.history || [] },\n  session_id: ev.session && ev.session.session_id,\n  request_id: ev.request_id,\n  assessment_summary: (d.assessment || {}).summary_for_physio || \"\",\n  progress_summary: (d.progress || {}).summary_for_physio || \"\",\n  quality_band: m.quality_band || \"unknown\",\n  trend: d.trend,\n  agent_trace: d.agent_trace || [],\n  start_time: Date.now(),\n  model: MODEL,\n  workflow_version: WORKFLOW_VERSION\n} }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1900,
+        -20
+      ],
+      "id": "a95f4ced-1549-4d69-8902-e889435a3246",
+      "name": "Prepare B7 input"
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "68hz6JUFTBgXGqw3",
+          "mode": "list",
+          "cachedResultUrl": "/workflow/68hz6JUFTBgXGqw3",
+          "cachedResultName": "B7-Final Check"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {},
+          "matchingColumns": [],
+          "schema": [],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.4,
+      "position": [
+        2080,
+        -20
+      ],
+      "id": "99be02d3-b649-49f0-8d9a-60f6f8c36ce7",
+      "name": "Final Check (B7)"
     }
   ],
   "connections": {
@@ -429,29 +521,7 @@
       "main": [
         [
           {
-            "node": "Coaching (stub)",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Coaching (stub)": {
-      "main": [
-        [
-          {
-            "node": "Safety (stub)",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Safety (stub)": {
-      "main": [
-        [
-          {
-            "node": "Build agent_trace",
+            "node": "Coaching + Safety (B4)",
             "type": "main",
             "index": 0
           }
@@ -462,14 +532,47 @@
       "main": [
         [
           {
-            "node": "Shape Insights",
+            "node": "Prepare B7 input",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Shape Insights": {
+    "Coaching + Safety (B4)": {
+      "main": [
+        [
+          {
+            "node": "Collect Coaching",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Collect Coaching": {
+      "main": [
+        [
+          {
+            "node": "Build agent_trace",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare B7 input": {
+      "main": [
+        [
+          {
+            "node": "Final Check (B7)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Final Check (B7)": {
       "main": [
         [
           {

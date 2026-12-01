@@ -1,119 +1,80 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
-  "title": "PhysioTrack Agent Insights v1",
-  "description": "Output sent from n8n back to FastAPI after multi-agent analysis",
+  "title": "PhysioTrack Session Event v1",
+  "description": "Input sent from FastAPI to the n8n webhook when a session is completed (backend/agents_integration._build_event)",
   "type": "object",
-  "required": ["contract_version", "request_id", "session_id", "metrics", "assessment", "progress", "review", "coaching", "meta"],
+  "required": ["contract_version", "event", "request_id", "patient", "prescription", "session", "history"],
   "properties": {
-    "contract_version": {
-      "type": "string",
-      "pattern": "^1\\."
-    },
-    "request_id": {
-      "type": "string",
-      "description": "Matches the request_id from the session event"
-    },
-    "session_id": {
-      "type": "integer"
-    },
-    "metrics": {
+    "contract_version": { "type": "string", "pattern": "^1\\." },
+    "event": { "const": "session.completed" },
+    "request_id": { "type": "string", "minLength": 1 },
+    "sent_at": { "type": ["string", "null"] },
+    "patient": {
       "type": "object",
+      "required": ["id"],
+      "properties": { "id": { "type": "integer" } }
+    },
+    "prescription": {
+      "type": "object",
+      "required": ["exercise"],
       "properties": {
-        "reps_vs_target_pct": { "type": ["number", "null"] },
-        "rom_vs_target_pct": { "type": ["number", "null"] },
-        "fault_counts": { "type": "object" },
-        "fast_rep_share": { "type": ["number", "null"] },
-        "rom_slope_deg_per_session": { "type": ["number", "null"] },
-        "baseline_rom": { "type": ["number", "null"] },
-        "quality_band": { "type": ["string", "null"] },
-        "incomplete_attempts": { "type": "integer" },
-        "sessions_in_history": { "type": "integer" }
+        "exercise": { "type": "string" },
+        "target_reps": { "type": ["number", "null"] },
+        "target_rom": { "type": ["number", "null"] }
       }
     },
-    "assessment": {
+    "session": {
       "type": "object",
-      "required": ["quality_band", "summary_for_physio"],
+      "required": ["session_id", "exercise", "total_reps", "mean_rom", "reps"],
       "properties": {
-        "quality_band": {
-          "type": "string",
-          "enum": ["good", "fair", "poor", "unknown"]
-        },
-        "summary_for_physio": { "type": "string" }
-      }
-    },
-    "progress": {
-      "type": "object",
-      "required": ["trend", "summary_for_physio"],
-      "properties": {
-        "trend": {
-          "type": "string",
-          "enum": ["improving", "stable", "declining", "insufficient_data", "unknown"]
-        },
-        "summary_for_physio": { "type": "string" }
-      }
-    },
-    "review": {
-      "type": "object",
-      "required": ["needs_physio_attention", "flags"],
-      "properties": {
-        "needs_physio_attention": { "type": "boolean" },
-        "flags": {
+        "session_id": { "type": "integer" },
+        "date": { "type": ["string", "null"] },
+        "exercise": { "type": "string" },
+        "total_reps": { "type": "integer", "minimum": 0 },
+        "mean_rom": { "type": ["number", "null"] },
+        "mean_quality": { "type": ["number", "null"] },
+        "incomplete_attempts": { "type": "integer", "minimum": 0 },
+        "reps": {
           "type": "array",
           "items": {
             "type": "object",
-            "required": ["code", "severity", "source"],
+            "required": ["rep_number", "rom"],
             "properties": {
-              "code": { "type": "string" },
-              "severity": {
-                "type": "string",
-                "enum": ["low", "medium", "high"]
-              },
-              "source": {
-                "type": "string",
-                "enum": ["rule", "llm"]
-              },
-              "evidence": { "type": "string" }
+              "rep_number": { "type": "integer" },
+              "max_angle": { "type": ["number", "null"] },
+              "min_angle": { "type": ["number", "null"] },
+              "rom": { "type": ["number", "null"] },
+              "duration_s": { "type": ["number", "null"] },
+              "quality_score": { "type": ["number", "null"] },
+              "faults": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": ["code"],
+                  "properties": {
+                    "code": { "type": "string" },
+                    "fault_text": { "type": "string" }
+                  }
+                }
+              }
             }
           }
         }
       }
     },
-    "coaching": {
-      "type": "object",
-      "required": ["patient_message", "status"],
-      "properties": {
-        "patient_message": { "type": "string" },
-        "status": {
-          "type": "string",
-          "enum": ["pending_review", "approved", "rejected", "fallback", "needs_physio_rewrite"]
-        }
-      }
-    },
-    "meta": {
-      "type": "object",
-      "required": ["llm_status"],
-      "properties": {
-        "llm_status": {
-          "type": "string",
-          "enum": ["ok", "fallback"]
-        },
-        "latency_ms": { "type": "number" },
-        "validation_errors": {
-          "type": "array",
-          "items": { "type": "string" }
-        }
-      }
-    },
-    "agent_trace": {
+    "history": {
       "type": "array",
+      "maxItems": 10,
       "items": {
         "type": "object",
+        "required": ["session_id", "mean_rom"],
         "properties": {
-          "step": { "type": "integer" },
-          "from": { "type": "string" },
-          "to": { "type": "string" },
-          "message": { "type": "string" },
-          "reply_summary": { "type": "string" }
+          "session_id": { "type": "integer" },
+          "date": { "type": ["string", "null"] },
+          "total_reps": { "type": ["integer", "null"] },
+          "mean_rom": { "type": ["number", "null"] },
+          "mean_quality": { "type": ["number", "null"] },
+          "fault_counts": { "type": "object", "additionalProperties": { "type": "integer" } }
         }
       }
     }
