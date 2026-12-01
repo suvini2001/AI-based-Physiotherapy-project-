@@ -141,7 +141,48 @@ def test_live_monitor_is_patient_specific_and_expires_stale_frames(client, fake_
     assert client.get(f"/api/patients/{a['patient']['id']}/ai-live", headers=auth).json()['measurement'] is None
 
 
-def test_self_selected_exercise_needs_no_prescription_and_returns_summary(client, fake_runtime):
+def test_clinician_feedback_reaches_patient_and_sets_next_target(client, fake_runtime):
+    account = prescribed(client)
+    sid = start(client, account)
+    saved = client.post(f'/patient/me/ai-sessions/{sid}/finish', headers=headers(account)).json()
+    session_id = saved['session_id']
+    assert client.get('/patient/me/feedback', headers=headers(account)).json() == {'feedback': None}
+
+    auth = headers(clinician(client))
+    assert client.post(f'/api/sessions/{session_id}/feedback', headers=auth, json={'message': '  '}).status_code == 422
+    assert client.post(f'/api/sessions/{session_id}/feedback', json={'message': 'x'}).status_code == 401
+    created = client.post(f'/api/sessions/{session_id}/feedback', headers=auth,
+                          json={'message': 'Good control. Try 8 reps today.', 'next_target_reps': 8})
+    assert created.status_code == 201, created.text
+    assert client.get(f'/api/sessions/{session_id}/feedback', headers=auth).json()[0]['next_target_reps'] == 8
+    listed = client.get(f"/api/patients/{account['patient']['id']}/sessions", headers=auth).json()
+    assert listed[0]['feedback_count'] == 1
+
+    mine = client.get('/patient/me/feedback', headers=headers(account)).json()['feedback']
+    assert mine['message'] == 'Good control. Try 8 reps today.' and mine['session']['total_reps'] == 1
+    me = client.get('/patient/me', headers=headers(account)).json()
+    assert me['has_prescription'] is True and me['target_reps'] == 8
+    assert client.get(f"/api/patients/{account['patient']['id']}/fault-counts", headers=auth).status_code == 200
+
+
+def test_self_selected_practice_needs_no_prescription_and_is_saved_as_practice(client, fake_runtime):
+    account = register(client)
+    response = client.post('/patient/me/ai-sessions', headers=headers(account),
+                           json={'side': 'right', 'exercise': 'elbow_flexion', 'target_reps': 3})
+    assert response.status_code == 201, response.text
+    assert client.post('/patient/me/ai-sessions', headers=headers(account),
+                       json={'exercise': 'knee', 'target_reps': 3}).status_code == 422
+    sid = response.json()['session_id']
+    adapter.sessions[sid].last_frame = time.monotonic()
+    finished = client.post(f'/patient/me/ai-sessions/{sid}/finish', headers=headers(account)).json()
+    assert finished['saved'] is True and finished['practice'] is True
+    assert finished['summary']['total_reps'] == 1
+    auth = headers(clinician(client))
+    listed = client.get(f"/api/patients/{account['patient']['id']}/sessions", headers=auth).json()
+    assert listed[0]['practice'] is True
+
+
+def test_self_selected_start_returns_prescription_and_summary(client, fake_runtime):
     account = register(client)  # no prescription
     response = client.post('/patient/me/ai-sessions', headers=headers(account),
                            json={'side': 'left', 'exercise': 'shoulder_abduction', 'target_reps': 3})

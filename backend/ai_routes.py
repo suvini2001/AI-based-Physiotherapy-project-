@@ -74,7 +74,8 @@ def install_ai_routes(app, current_patient, current_physio, get_db, latest_presc
     def finish(session_id: str, patient: Patient = Depends(current_patient), db: Session = Depends(get_db)):
         with adapter.owned(session_id, patient.id, wait=True) as entry:
             if entry.saved_id is not None:
-                return {'saved': True, 'session_id': entry.saved_id, 'total_reps': entry.summary['total_reps'],
+                return {'saved': True, 'practice': bool(entry.prescription.get('self_selected')),
+                        'session_id': entry.saved_id, 'total_reps': entry.summary['total_reps'],
                         'summary': result_summary(entry.summary)}
             if entry.summary is None:
                 if entry.worker.closed:
@@ -108,7 +109,10 @@ def install_ai_routes(app, current_patient, current_physio, get_db, latest_presc
                 db.rollback()
                 raise
             entry.saved_id = saved.id
-            return {'saved': True, 'session_id': saved.id, 'total_reps': summary['total_reps'],
+            # Practice sessions are saved too; raw_json carries prescription.self_selected=True,
+            # which the clinician dashboard shows as "Practice".
+            return {'saved': True, 'practice': bool(entry.prescription.get('self_selected')),
+                    'session_id': saved.id, 'total_reps': summary['total_reps'],
                     'summary': result_summary(summary)}
 
     @app.get('/api/patients/{patient_id}/ai-live')

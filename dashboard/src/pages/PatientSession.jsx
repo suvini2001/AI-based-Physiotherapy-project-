@@ -9,16 +9,31 @@ export default function PatientSession() {
 
   const patient = usePatient()
   const [ai, setAI] = useState(null)
+  const [aiCheck, setAiCheck] = useState(0)
   const [lastSession, setLastSession] = useState(null)
   const [error, setError] = useState('')
+  const [feedback, setFeedback] = useState(null)
   useEffect(() => {
     let active = true
-    patientApi.aiStatus().then(({ data }) => { if (active) setAI(data) }).catch(() => { if (active) setAI({ available: false, reason: 'Could not check AI availability.' }) })
+    patientApi.feedback().then(({ data }) => {
+      if (active) setFeedback(data.feedback)
+    }).catch(() => {})
+    return () => { active = false }
+  }, [])
+  useEffect(() => {
+    let active = true
     patientApi.lastSession().then(({ data }) => {
       if (active) setLastSession(data)
     }).catch(() => { if (active) setError('Could not load session history.') })
     return () => { active = false }
   }, [])
+
+  useEffect(() => {
+    let active = true
+    setAI(null)
+    patientApi.aiStatus().then(({ data }) => { if (active) setAI(data) }).catch(() => { if (active) setAI({ available: false, reason: 'Could not check AI availability. Check the backend terminal and retry.' }) })
+    return () => { active = false }
+  }, [aiCheck])
 
   function handleLogout() {
     clearPatientSession()
@@ -130,6 +145,21 @@ export default function PatientSession() {
               Ready for your exercise session?
             </p>
           </div>
+
+          {feedback && (
+            <div className="mb-6 rounded-2xl border border-emerald-800 bg-emerald-950 p-5">
+              <p className="mb-2 text-xs text-emerald-400">
+                Feedback from your physiotherapist
+                {feedback.session?.date && ` on your session of ${new Date(feedback.session.date).toLocaleDateString('en-GB', { day: 'numeric', month: 'long' })}`}
+              </p>
+              <p className="whitespace-pre-wrap text-sm text-slate-100">{feedback.message}</p>
+              {feedback.next_target_reps && (
+                <p className="mt-3 inline-block rounded-lg bg-emerald-900 px-3 py-1.5 text-sm font-semibold text-emerald-200">
+                  Today's goal: {feedback.next_target_reps} repetitions
+                </p>
+              )}
+            </div>
+          )}
 
           {/* LAST SESSION */}
 
@@ -262,9 +292,22 @@ export default function PatientSession() {
 
           <section className="mt-6 rounded-xl border border-blue-800 p-5">
             <h2 className="font-semibold">Real camera exercise</h2>
+            {patient.has_prescription && (
+              <button disabled={!ai?.available} onClick={() => navigate('/patient/exercise-real')}
+                className="mt-3 w-full rounded-lg bg-blue-600 px-4 py-3 disabled:opacity-50">
+                Open Real AI Session — clinician prescription
+              </button>
+            )}
+            <p className="mt-4 text-sm text-amber-200">Free practice: choose an exercise below. Practice sessions are saved so your physiotherapist can review them, but they are not your prescription.</p>
             <p className="my-3 text-sm text-slate-300">
               {ai?.available ? 'Choose an exercise and arm. Your camera opens on the next page.' : (ai?.reason || 'Checking the AI runtime…')}
             </p>
+            {ai && !ai.available && (
+              <div className="mb-4 rounded border border-amber-700 p-3 text-sm text-amber-200" role="status">
+                <p>Real camera exercises require a working AI runtime. In the project terminal, run <code>python scripts/run_web_ai.py --check</code>. Restart the backend if configuration changed, then retry.</p>
+                <button type="button" onClick={() => setAiCheck(n => n + 1)} className="mt-3 rounded bg-blue-600 px-4 py-2 text-white">Retry AI runtime check</button>
+              </div>
+            )}
             <div className="grid grid-cols-2 gap-3">
               {[['elbow_flexion', 'Elbow', 'left'], ['elbow_flexion', 'Elbow', 'right'],
                 ['shoulder_abduction', 'Shoulder', 'left'], ['shoulder_abduction', 'Shoulder', 'right']].map(([exercise, label, side]) => (
@@ -275,12 +318,6 @@ export default function PatientSession() {
                 </button>
               ))}
             </div>
-            {patient.has_prescription && (
-              <button disabled={!ai?.available} onClick={() => navigate('/patient/exercise-real')}
-                className="mt-3 w-full rounded-lg border border-blue-500 px-4 py-3 text-sm disabled:opacity-50">
-                Use my clinician's prescription instead
-              </button>
-            )}
           </section>
         </main>
       </div>

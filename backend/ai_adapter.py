@@ -7,10 +7,12 @@ import base64
 from contextlib import contextmanager
 from dataclasses import dataclass, field
 import json
+import logging
 import os
 from pathlib import Path
 import queue
 import subprocess
+import sys
 import tempfile
 import threading
 import time
@@ -20,6 +22,19 @@ ROOT = Path(__file__).resolve().parents[1]
 MAX_FRAME_BYTES = 256 * 1024
 RUNTIME_CACHE = ROOT / '.local-ai-cache'
 RUNTIME_CACHE.mkdir(mode=0o700, exist_ok=True)
+log = logging.getLogger(__name__)
+
+
+def resolve_ai_python():
+    """Honor explicit configuration; otherwise prefer isolated AI, then active Python."""
+    configured = os.getenv('AI_PYTHON', '').strip()
+    if configured:
+        return Path(configured).expanduser().absolute()
+    relative = 'Scripts/python.exe' if os.name == 'nt' else 'bin/python'
+    for candidate in (ROOT / '.venv-ai' / relative, ROOT / '.venv' / relative):
+        if candidate.is_file():
+            return candidate.absolute()
+    return Path(sys.executable).absolute()
 
 
 class AIError(Exception):
@@ -29,8 +44,7 @@ class AIError(Exception):
 
 
 class Worker:
-    """One private worker process. Cross-platform: a reader thread feeds a queue
-    (select() on pipes does not work on Windows)."""
+    """One private worker process, with bounded cross-platform pipe I/O."""
 
     def __init__(self, python):
         self.temp = tempfile.TemporaryDirectory(prefix='physiotrack-worker-')
@@ -40,39 +54,44 @@ class Worker:
                    XDG_CACHE_HOME=str(RUNTIME_CACHE), PYTHONDONTWRITEBYTECODE='1',
                    OMP_NUM_THREADS='1', OPENBLAS_NUM_THREADS='1', TF_CPP_MIN_LOG_LEVEL='2')
         self.env = env
-        self.lines = queue.Queue()
         self.closed = False
         try:
-            self.process = subprocess.Popen([python, '-u', str(ROOT / 'backend/ai_worker.py')],
+            self.process = subprocess.Popen([str(python), '-X', 'utf8', '-u', str(ROOT / 'backend/ai_worker.py')],
                                             cwd=ROOT, env=env, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
-                                            stderr=subprocess.DEVNULL, bufsize=0)
+                                            stderr=None if os.getenv('AI_DEBUG') == '1' else subprocess.DEVNULL, bufsize=-1)
         except Exception:
             self.temp.cleanup()
             raise
-        threading.Thread(target=self._read_lines, daemon=True).start()
-
-    def _read_lines(self):
-        try:
-            for line in iter(self.process.stdout.readline, b''):
-                self.lines.put(line)
-        except Exception:
-            pass
-        self.lines.put(None)  # worker ended
 
     def call(self, message):
+        # Windows select() cannot wait on subprocess pipes. A daemon thread
+        # covers both writing and reading, so the same timeout bounds both.
         timeout = 90 if message.get('op') == 'start' else 20
+        result = queue.Queue(maxsize=1)
+        limit = 2 * 1024 * 1024
+
+        def exchange():
+            try:
+                self.process.stdin.write((json.dumps(message) + '\n').encode())
+                self.process.stdin.flush()
+                line = self.process.stdout.readline(limit + 1)
+                if not line or len(line) > limit or not line.endswith(b'\n'):
+                    raise RuntimeError('Invalid worker response')
+                result.put((True, json.loads(line)))
+            except Exception as error:
+                result.put((False, error))
+
         try:
-            # Drop any stale line from an earlier timed-out call.
-            while not self.lines.empty():
-                if self.lines.get_nowait() is None:
-                    raise RuntimeError('worker exited')
-            self.process.stdin.write((json.dumps(message) + '\n').encode())
-            self.process.stdin.flush()
-            line = self.lines.get(timeout=timeout)
-            if line is None or len(line) > 2 * 1024 * 1024:
-                raise RuntimeError('Invalid worker response')
-            reply = json.loads(line)
+            if self.closed:
+                raise RuntimeError('Worker already closed')
+            threading.Thread(target=exchange, daemon=True).start()
+            ok, reply = result.get(timeout=timeout)
+            if not ok:
+                raise reply
             if not reply.get('ok'):
+                if message.get('op') == 'start':
+                    log.error('AI worker startup rejected: %s', reply.get('detail', 'unknown error'))
+                    raise AIError(503, 'AI startup failed. Run the diagnostic in the backend terminal.')
                 raise AIError(422, 'Invalid frame. Send a 640 x 480 JPEG no larger than 256 KiB.')
             return reply['result']
         except AIError:
@@ -129,11 +148,12 @@ class AIAdapter:
         self.probe_lock = threading.Lock()
 
     def status(self):
-        python = os.getenv('AI_PYTHON', '')
-        if not python or not Path(python).is_file():
-            return dict(available=False, mode='simulation_only', reason='AI runtime is not configured. Run the separate AI setup.', clinical_uploads_enabled=False)
+        python = resolve_ai_python()
+        if not python.is_file():
+            log.error('Configured AI interpreter does not exist: %s', python)
+            return dict(available=False, mode='simulation_only', reason='AI interpreter not found. Check AI_PYTHON and run the diagnostic.', clinical_uploads_enabled=False)
         with self.probe_lock:
-            if self.probe_cache and time.monotonic() - self.probe_time < 30:
+            if self.probe_cache and self.probe_cache.get('available') and time.monotonic() - self.probe_time < 30:
                 return self.probe_cache
             worker = None
             try:
@@ -142,8 +162,9 @@ class AIAdapter:
                 result = dict(available=True, mode='research_pipeline', clinical_uploads_enabled=False,
                               research_results_enabled=True, reason='Real camera inference; research prototype, not clinically validated.')
             except Exception:
+                log.exception('AI startup probe failed using %s (AI_DEBUG=1 enables worker stderr)', python)
                 result = dict(available=False, mode='simulation_only', clinical_uploads_enabled=False,
-                              reason='AI runtime or model failed its startup check. Run the AI diagnostic command.')
+                              reason='AI runtime or model failed its startup check. Run scripts/run_web_ai.py --check and retry.')
             finally:
                 if worker:
                     worker.close()
@@ -151,8 +172,9 @@ class AIAdapter:
             return result
 
     def start(self, patient_id, prescription, side):
-        if not self.status()['available']:
-            raise AIError(503, self.status()['reason'])
+        status = self.status()
+        if not status['available']:
+            raise AIError(503, status['reason'])
         with self.lock:
             self.reap()
             active = [s for s in self.sessions.values() if not s.worker.closed]
@@ -161,7 +183,7 @@ class AIAdapter:
             if len(active) >= 2 or len(self.sessions) >= 64:
                 raise AIError(429, 'AI capacity reached. Try again shortly.')
             try:
-                worker = Worker(os.environ['AI_PYTHON'])
+                worker = Worker(resolve_ai_python())
             except Exception as error:
                 raise AIError(503, 'Could not start AI runtime') from error
             try:
@@ -180,6 +202,13 @@ class AIAdapter:
             return dict(session_id=entry.id, prescription=entry.prescription, source=ready['source'],
                         max_frame_bytes=MAX_FRAME_BYTES, width=640, height=480, max_fps=20)
 
+    def is_expired(self, entry):
+        now = time.monotonic()
+        terminal_phases = {'COMPLETE', 'CALIBRATION_FAILED', 'TRACKING_LOST'}
+        finished = entry.latest.get('phase') in terminal_phases or entry.summary is not None
+        idle_timeout = 300 if finished else 60
+        return now - entry.created > 900 or now - entry.touched > idle_timeout
+
     @contextmanager
     def owned(self, session_id, patient_id, wait=False):
         with self.lock:
@@ -189,7 +218,7 @@ class AIAdapter:
         if not (entry.lock.acquire(timeout=22) if wait else entry.lock.acquire(blocking=False)):
             raise AIError(409, 'A session request is already in progress')
         try:
-            if time.monotonic() - entry.created > 900 or time.monotonic() - entry.touched > 60:
+            if self.is_expired(entry):
                 entry.worker.close()
                 raise AIError(410, 'AI session expired. Start a new session.')
             entry.touched = time.monotonic()
@@ -224,23 +253,28 @@ class AIAdapter:
 
     def live(self, patient_id):
         with self.lock:
-            entries = [s for s in self.sessions.values() if s.patient_id == patient_id and not s.worker.closed]
+            entries = [s for s in self.sessions.values() if s.patient_id == patient_id and not s.worker.closed and not s.prescription.get('self_selected')]
             if not entries:
                 return {'active': False, 'measurement': None}
             entry = max(entries, key=lambda s: s.created)
             age = time.monotonic() - entry.last_frame if entry.last_frame else None
             # Never display stale angles as current measurements.
             return {'active': True, 'session_id': entry.id, 'age_seconds': age,
-                    'measurement': entry.latest if age is not None and age < 3 else None}
+                    'measurement': {k: v for k, v in entry.latest.items() if k != 'landmarks'} if age is not None and age < 3 else None}
 
     def reap(self):
         with self.lock:
             for key, entry in list(self.sessions.items()):
-                if time.monotonic()-entry.touched <= 60 and time.monotonic()-entry.created <= 900:
+                if not self.is_expired(entry):
                     continue
                 if entry.lock.acquire(blocking=False):
                     try:
                         entry.worker.close()
+                        log.warning(
+                            'Removing AI session %s: phase=%s idle=%.1fs',
+                            key[:8], entry.latest.get('phase'),
+                            time.monotonic() - entry.touched,
+                        )
                         self.sessions.pop(key, None)
                     finally:
                         entry.lock.release()

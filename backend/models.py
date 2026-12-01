@@ -394,3 +394,22 @@ class AuditLog(Base):
         default=datetime.datetime.utcnow,
         nullable=False,
     )
+
+
+# ==================================================
+# CLINICIAN FEEDBACK ON A SESSION
+# ==================================================
+
+class SessionFeedback(Base):
+    """A physiotherapist's note on one session, shown to the patient
+    the next time they log in. next_target_reps (optional) also creates
+    a new prescription so the patient's next session uses that target."""
+    __tablename__ = "session_feedback"
+
+    id = Column(Integer, primary_key=True, index=True)
+    session_id = Column(Integer, ForeignKey("sessions.id"), nullable=False, index=True)
+    patient_id = Column(Integer, ForeignKey("patients.id"), nullable=False, index=True)
+    physio_id = Column(String(20), nullable=False)
+    message = Column(Text, nullable=False)
+    next_target_reps = Column(Integer, nullable=True)
+    created_at = Column(DateTime, default=datetime.datetime.utcnow, nullable=False)

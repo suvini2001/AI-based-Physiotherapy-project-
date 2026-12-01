@@ -1,82 +1,74 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { api } from '../api'
-import { matchesPatient } from '../utils/searchPatients'
+import { matchesSearch } from '../utils/search'
 
 export default function PatientList() {
   const [patients, setPatients] = useState([])
-  const [loading, setLoading]   = useState(true)
-  const [error, setError]       = useState('')
-  const [query, setQuery]       = useState('')
+  const [loading, setLoading] = useState(true)
+  const [query, setQuery] = useState('')
   const navigate = useNavigate()
 
   useEffect(() => {
     api.getPatients()
       .then(r => setPatients(r.data))
-      .catch(() => setError('Could not load patients.'))
+      .catch(() => {})
       .finally(() => setLoading(false))
   }, [])
 
-  const shown = useMemo(
-    () => patients.filter(p => matchesPatient(p, query)).sort((a, b) => (a.name || '').localeCompare(b.name || '')),
-    [patients, query],
-  )
+  const shown = patients.filter(p => matchesSearch(p, query))
 
   return (
-    <div className="max-w-3xl mx-auto p-8">
-      <div className="flex items-center justify-between mb-6">
-        <h1 className="text-2xl font-semibold text-white">Patients</h1>
-        <span className="text-sm text-slate-500">
-          {query.trim() ? `${shown.length} of ${patients.length}` : `${patients.length} registered`}
-        </span>
-      </div>
-
-      <div className="relative mb-6">
-        <svg className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500" width="16" height="16" viewBox="0 0 24 24"
-          fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
-          <circle cx="11" cy="11" r="7" /><path d="M21 21l-4.3-4.3" />
-        </svg>
+    <div className="p-8 max-w-4xl">
+      <div className="flex items-center justify-between mb-6 gap-4 flex-wrap">
+        <div>
+          <h1 className="text-2xl font-semibold text-white">Patients</h1>
+          <p className="text-sm text-slate-500">{patients.length} registered</p>
+        </div>
         <input
-          type="search" value={query} onChange={e => setQuery(e.target.value)}
-          placeholder="Search patients by name or ID…" aria-label="Search patients"
-          className="w-full bg-slate-900 border border-slate-800 text-white text-sm rounded-xl pl-10 pr-4 py-2.5 placeholder-slate-600 focus:outline-none focus:border-blue-500"
+          type="search"
+          value={query}
+          onChange={e => setQuery(e.target.value)}
+          placeholder="Search by name or patient ID…"
+          aria-label="Search patients"
+          className="w-72 bg-slate-900 border border-slate-700 text-white rounded-lg px-4 py-2.5 text-sm placeholder-slate-600 focus:outline-none focus:border-blue-500"
         />
       </div>
 
       {loading && <p className="text-slate-500 text-sm">Loading…</p>}
-      {error && <p role="alert" className="text-red-400 text-sm">{error}</p>}
-      {!loading && !error && shown.length === 0 && (
-        <p className="text-slate-500 text-sm text-center py-10">
-          {patients.length === 0 ? 'No patients yet.' : `No patient matches “${query.trim()}”.`}
-        </p>
+      {!loading && shown.length === 0 && (
+        <div className="bg-slate-900 border border-slate-800 rounded-xl p-10 text-center text-slate-500 text-sm">
+          {query ? `No patients match “${query}”.` : 'No patients yet.'}
+        </div>
       )}
 
       <div className="space-y-3">
         {shown.map(p => (
           <div key={p.id}
-            className="bg-slate-900 rounded-xl border border-slate-800 px-6 py-4 flex items-center justify-between hover:bg-slate-800 transition cursor-pointer"
             onClick={() => navigate(`/patients/${p.id}`)}
+            className="bg-slate-900 border border-slate-800 rounded-xl px-6 py-4 flex items-center justify-between hover:bg-slate-800 transition-colors cursor-pointer gap-4"
           >
-            <div>
-              <p className="font-medium text-white">{p.name}</p>
-              <p className="text-sm text-slate-500">
-                {p.patient_id || `Record #${p.id}`} · {p.total_sessions ?? 0} sessions
-                {p.last_session ? ` · last ${new Date(p.last_session).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}` : ''}
-                {p.notes ? ` · ${p.notes}` : ''}
-              </p>
+            <div className="flex items-center gap-4 min-w-0">
+              <div className="w-10 h-10 rounded-full bg-slate-700 flex items-center justify-center text-sm text-slate-300 font-medium flex-shrink-0">
+                {p.name.split(' ').map(w => w[0]).join('').slice(0, 2)}
+              </div>
+              <div className="min-w-0">
+                <p className="font-medium text-white truncate">{p.name}</p>
+                <p className="text-xs text-slate-500 font-mono">{p.patient_id || `Record #${p.id}`}</p>
+              </div>
             </div>
-            <div className="flex gap-3">
+            <div className="flex items-center gap-6 text-sm flex-shrink-0">
+              <div className="text-right hidden sm:block">
+                <p className="text-slate-300">{p.total_sessions} sessions</p>
+                <p className="text-xs text-slate-500">
+                  {p.last_session ? `Last: ${new Date(p.last_session).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}` : 'No sessions yet'}
+                </p>
+              </div>
               <button
                 onClick={e => { e.stopPropagation(); navigate('/live') }}
-                className="text-sm bg-emerald-950 text-emerald-300 border border-emerald-900 px-3 py-1 rounded-lg hover:bg-emerald-900 transition"
+                className="text-xs bg-emerald-950 text-emerald-300 border border-emerald-800 px-3 py-1.5 rounded-lg hover:bg-emerald-900 transition-colors"
               >
                 Live
-              </button>
-              <button
-                onClick={e => { e.stopPropagation(); navigate(`/patients/${p.id}`) }}
-                className="text-sm bg-blue-950 text-blue-300 border border-blue-900 px-3 py-1 rounded-lg hover:bg-blue-900 transition"
-              >
-                History
               </button>
             </div>
           </div>

@@ -33,44 +33,73 @@ export default function RealExerciseSession() {
   const [prescription, setPrescription] = useState(null)
   const finishRef = useRef(null)
   const overlay = useRef(null)
+  // The exact frame the AI analysed. Drawing it under the skeleton keeps them aligned,
+  // instead of laying a slightly old skeleton over the live (newer) video.
+  const shownFrame = useRef(null)
   const heard = useRef({ phase: null, reps: 0, attempt: 0, warnAt: 0 })
   const [voice, setVoice] = useState(true)
   const voiceRef = useRef(true)
 
-  function speak(text, priority = false) {
+  // Spoken cues are queued, never cut off. kind: 'phase' | 'rep' | 'attempt' | 'final' | 'hint'.
+  // Only the newest waiting cue of the same kind is kept, so a slow voice cannot build a backlog.
+  const speechQueue = useRef([])
+
+  function pumpSpeech() {
+    try {
+      const synth = window.speechSynthesis
+      if (synth.speaking || synth.pending) return
+      const next = speechQueue.current.shift()
+      if (!next) return
+      const utterance = new SpeechSynthesisUtterance(next.text)
+      utterance.rate = 0.95
+      utterance.onend = pumpSpeech
+      utterance.onerror = pumpSpeech
+      synth.speak(utterance)
+    } catch { /* camera analysis remains usable without speech */ }
+  }
+
+  function stopSpeech() {
+    speechQueue.current = []
+    try { window.speechSynthesis?.cancel() } catch { /* optional speech */ }
+  }
+
+  function speak(text, kind = 'hint') {
     if (!voiceRef.current || !text || !('speechSynthesis' in window)) return
-    const synth = window.speechSynthesis
-    if (priority) synth.cancel()
-    else if (synth.speaking) return
-    const utterance = new SpeechSynthesisUtterance(text)
-    utterance.rate = 0.95
-    synth.speak(utterance)
+    const busy = window.speechSynthesis.speaking || speechQueue.current.length > 0
+    if (kind === 'hint' && busy) return            // low-priority tips never wait in line
+    if (kind !== 'final') speechQueue.current = speechQueue.current.filter(m => m.kind !== kind)
+    speechQueue.current.push({ text, kind })
+    pumpSpeech()
   }
 
   // Same spoken cues as demo_cv.py: phase prompts, rep count, quality and fault hints.
   function announce(data) {
     const h = heard.current
+    // Rep first, so the last rep is spoken before "Session complete".
+    if (data.rep_count > h.reps) {
+      h.reps = data.rep_count
+      const rep = data.last_rep
+      // Partial reps count too; say how far they went against the calibrated range.
+      const cue = rep?.partial
+        ? `${rep.completion_pct} percent of your range. ${rep.faults?.length ? clip(rep.faults[0]) : 'Try to go a little further.'}`
+        : rep && rep.quality_score < 70 && rep.faults?.length ? clip(rep.faults[0])
+          : rep && rep.quality_score >= 85 ? 'Good' : ''
+      speak(`Rep ${data.rep_count}. ${cue}`, 'rep')
+    }
+    if (data.attempt_seq > h.attempt) {
+      h.attempt = data.attempt_seq
+      speak(clip(data.attempt_msg), 'attempt')
+    }
     if (data.phase !== h.phase) {
       h.phase = data.phase
       if (data.phase === 'READY') speak(chosenExercise === 'shoulder_abduction'
         ? 'Get ready. Stand still, facing the camera, with your whole upper body in view.'
-        : 'Get ready. Stand still with your whole upper body in view.', true)
-      else if (data.phase === 'CALIB') speak('Move your arm slowly through its full range.', true)
-      else if (data.phase === 'COUNT') speak('Good. Begin your exercise now.', true)
-      else if (data.phase === 'CALIBRATION_FAILED') speak('Calibration failed. Please restart.', true)
-      else if (data.phase === 'TRACKING_LOST') speak('Tracking lost. Please restart.', true)
-      else if (data.phase === 'COMPLETE') speak('Well done. Session complete.', true)
-    }
-    if (data.rep_count > h.reps) {
-      h.reps = data.rep_count
-      const rep = data.last_rep
-      speak(`Rep ${data.rep_count}`)
-      if (rep && rep.quality_score < 70 && rep.faults?.length) speak(clip(rep.faults[0]), true)
-      else if (rep && rep.quality_score >= 85) speak('Good')
-    }
-    if (data.attempt_seq > h.attempt) {
-      h.attempt = data.attempt_seq
-      speak(clip(data.attempt_msg), true)
+        : 'Get ready. Stand still with your whole upper body in view.', 'phase')
+      else if (data.phase === 'CALIB') speak('Move slowly through your comfortable range. Stop if you feel pain.', 'phase')
+      else if (data.phase === 'COUNT') speak('Good. Begin your exercise now.', 'phase')
+      else if (data.phase === 'CALIBRATION_FAILED') speak('Calibration failed. Please restart.', 'final')
+      else if (data.phase === 'TRACKING_LOST') speak('Tracking lost. Please restart.', 'final')
+      else if (data.phase === 'COMPLETE') speak('Well done. Session complete.', 'final')
     }
     if (!data.tracking && data.phase !== 'READY' && Date.now() - h.warnAt > 6000 && /face|visible/i.test(data.feedback || '')) {
       h.warnAt = Date.now()
@@ -82,6 +111,8 @@ export default function RealExerciseSession() {
     stream.current?.getTracks().forEach(track => track.stop())
     stream.current = null
     if (video.current) video.current.srcObject = null
+    shownFrame.current?.close?.()
+    shownFrame.current = null
   }
 
   function discardId(id) {
@@ -93,7 +124,7 @@ export default function RealExerciseSession() {
 
   function cleanup() {
     generation.current += 1
-    if ('speechSynthesis' in window) window.speechSynthesis.cancel()
+    stopSpeech()
     clearTimeout(timer.current)
     releaseCamera()
     const id = sessionId.current
@@ -142,13 +173,17 @@ export default function RealExerciseSession() {
           const w = element.videoWidth * scale, h = element.videoHeight * scale
           ctx.fillStyle = 'black'; ctx.fillRect(0, 0, 640, 480)
           ctx.drawImage(element, (640 - w) / 2, (480 - h) / 2, w, h)
-          const jpeg = await new Promise(resolve => canvas.toBlob(resolve, 'image/jpeg', 0.7))
+          let jpeg = await new Promise(resolve => canvas.toBlob(resolve, 'image/jpeg', 0.7))
+          if (jpeg && jpeg.size > 256 * 1024) jpeg = await new Promise(resolve => canvas.toBlob(resolve, 'image/jpeg', 0.4))
           if (run !== generation.current) return
-          if (!jpeg) throw new Error('Could not capture a camera frame.')
+          if (!jpeg || jpeg.size > 256 * 1024) throw new Error('Could not capture a camera frame within the 256 KiB limit.')
+          const shot = typeof createImageBitmap === 'function' ? await createImageBitmap(canvas).catch(() => null) : null
           const response = await patientClient.post(`/patient/me/ai-sessions/${data.session_id}/frame`, jpeg, {
             headers: { 'Content-Type': 'image/jpeg' }, timeout: 25000,
           })
-          if (run !== generation.current) return
+          if (run !== generation.current) { shot?.close?.(); return }
+          shownFrame.current?.close?.()
+          shownFrame.current = shot
           setMeasurement(response.data)
           announce(response.data)
           if (terminal.has(response.data.phase)) {
@@ -189,6 +224,16 @@ export default function RealExerciseSession() {
       discardId(id)
     } catch (err) {
       if (run !== generation.current) return
+      if ([404, 410].includes(err.response?.status)) {
+        // The server says this session is gone. Do not retry or DELETE the stale ID.
+        sessionId.current = null
+        cleanup()
+        setStatus('idle')
+        setMeasurement(null)
+        setSaved(null)
+        setError('Your exercise session has expired or is unavailable. Check your session history and start a new session.')
+        return
+      }
       setError(errorMessage(err)); setStatus('finished')
     }
   }
@@ -199,9 +244,12 @@ export default function RealExerciseSession() {
     const canvas = overlay.current
     if (!canvas) return
     const ctx = canvas.getContext('2d')
+    if (!ctx) return
     ctx.clearRect(0, 0, canvas.width, canvas.height)
+    if (status !== 'running') return
+    if (shownFrame.current) ctx.drawImage(shownFrame.current, 0, 0, canvas.width, canvas.height)
     const points = measurement?.landmarks
-    if (!points?.length || status !== 'running') return
+    if (!points?.length) return
     const at = {}
     points.forEach(([i, x, y]) => { at[i] = [x * canvas.width, y * canvas.height] })
     ctx.lineWidth = 4; ctx.strokeStyle = '#22c55e'; ctx.lineCap = 'round'
@@ -239,12 +287,13 @@ export default function RealExerciseSession() {
           Frames are sent to your configured AI server for processing and are not stored as video.
           Saved results include angles, repetitions, faults and model provenance. Use fictional accounts only.
         </div>
+        {chosenExercise && <p className="rounded bg-amber-950 p-3 text-amber-200">Free practice. Use an exercise approved by your clinician; stop if you feel pain. Practice results are saved for your physiotherapist to review, but are not sent to AI agents.</p>}
         <label className="block">
           <input type="checkbox" checked={consent} disabled={busy} onChange={e => setConsent(e.target.checked)} className="mr-2" />
           I agree to send camera frames to the AI server for this research session.
         </label>
         <label className="block">
-          <input type="checkbox" checked={voice} onChange={e => { setVoice(e.target.checked); if (!e.target.checked) window.speechSynthesis?.cancel() }} className="mr-2" />
+          <input type="checkbox" checked={voice} onChange={e => { setVoice(e.target.checked); if (!e.target.checked) stopSpeech() }} className="mr-2" />
           Spoken guidance (voice instructions and rep count)
         </label>
         {chosenExercise ? (
@@ -265,7 +314,8 @@ export default function RealExerciseSession() {
           : chosenExercise === 'elbow_flexion'
             ? <p className="text-sm text-slate-300">Turn side-on to the camera with your {side} side nearest it, 2–3 m away, upper body in view. Bend and straighten your {side} elbow.</p> : null}
         <div className="relative mx-auto aspect-[4/3] w-full max-w-3xl overflow-hidden rounded-xl bg-black">
-          <video ref={video} autoPlay playsInline muted className="absolute inset-0 h-full w-full object-contain" />
+          <video ref={video} autoPlay playsInline muted
+            className={`absolute inset-0 h-full w-full object-contain ${status === 'running' && measurement ? 'invisible' : ''}`} />
           <canvas ref={overlay} width={640} height={480} className="pointer-events-none absolute inset-0 h-full w-full" />
         </div>
         <div className="grid grid-cols-3 gap-3 rounded-xl bg-slate-900 p-5">
@@ -275,7 +325,7 @@ export default function RealExerciseSession() {
         </div>
         <p role="status">{measurement?.feedback || 'Tick the consent box, then press Start. Your camera opens and feedback appears here.'}</p>
         {measurement && <p className="text-sm text-slate-400">Tracking: {measurement.tracking ? 'visible' : 'unavailable'} · Angle source: {measurement.angle_source || 'none'} · Movement: {measurement.state}</p>}
-        <p className="text-sm text-slate-400">Calibration uses your observed range. The prescribed ROM is recorded for clinician review; it does not override the research algorithm’s thresholds.</p>
+        <p className="text-sm text-slate-400">Calibration uses your observed range. {chosenExercise ? 'Practice has no clinician-prescribed ROM target.' : 'The prescribed ROM is recorded for clinician review; it does not override the research algorithm’s thresholds.'}</p>
         {error && <p role="alert" className="rounded bg-red-950 p-4 text-red-300">{error}</p>}
         {saved && (
           <section role="status" className="space-y-3 rounded-xl border border-emerald-700 bg-emerald-950 p-5">

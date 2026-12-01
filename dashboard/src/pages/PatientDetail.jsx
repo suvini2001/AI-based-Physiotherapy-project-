@@ -34,9 +34,101 @@ const CustomTooltip = ({ active, payload, label }) => {
       <p className="text-slate-400 mb-1">{label}</p>
       {payload.map(p => (
         <p key={p.name} style={{ color: p.color }}>
-          {p.name}: {p.value?.toFixed(1)}{p.name.includes('ROM') ? '°' : '%'}
+          {p.name}: {Number.isInteger(p.value) ? p.value : p.value?.toFixed(1)}{p.name.includes('ROM') ? '°' : p.name.includes('Quality') ? '%' : ''}
         </p>
       ))}
+    </div>
+  )
+}
+
+function ChartCard({ title, subtitle, children, height = 200 }) {
+  return (
+    <div className="bg-slate-900 border border-slate-800 rounded-xl p-6">
+      <h2 className="text-sm font-medium text-white">{title}</h2>
+      {subtitle && <p className="text-xs text-slate-500 mt-1">{subtitle}</p>}
+      <div className="mt-5" style={{ height }}>{children}</div>
+    </div>
+  )
+}
+
+function SessionTypeBadge({ session }) {
+  return session.practice
+    ? <span className="inline-block rounded-full border border-amber-800 bg-amber-950 px-2 py-0.5 text-[11px] text-amber-300">Practice</span>
+    : <span className="inline-block rounded-full border border-blue-800 bg-blue-950 px-2 py-0.5 text-[11px] text-blue-300">Prescribed</span>
+}
+
+function FeedbackPanel({ session, onSaved }) {
+  const [items, setItems] = useState([])
+  const [message, setMessage] = useState('')
+  const [nextReps, setNextReps] = useState('')
+  const [error, setError] = useState('')
+  const [saving, setSaving] = useState(false)
+
+  useEffect(() => {
+    let on = true
+    api.getFeedback(session.id).then(r => { if (on) setItems(r.data) }).catch(() => {})
+    return () => { on = false }
+  }, [session.id])
+
+  async function submit(e) {
+    e.preventDefault()
+    setError('')
+    if (!message.trim()) { setError('Write a short note for the patient.'); return }
+    const reps = nextReps === '' ? null : Number(nextReps)
+    if (reps !== null && (!Number.isInteger(reps) || reps < 1 || reps > 50)) {
+      setError('Reps for next session must be a whole number from 1 to 50.'); return
+    }
+    setSaving(true)
+    try {
+      const { data } = await api.addFeedback(session.id, { message: message.trim(), next_target_reps: reps })
+      setItems([data, ...items])
+      setMessage(''); setNextReps('')
+      onSaved?.(data)
+    } catch (err) {
+      setError(typeof err.response?.data?.detail === 'string' ? err.response.data.detail : 'Could not save feedback.')
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  return (
+    <div className="bg-slate-900 border border-slate-800 rounded-xl p-6">
+      <h2 className="text-sm font-medium text-white">Feedback for the patient</h2>
+      <p className="text-xs text-slate-500 mt-1">The patient sees your latest note on their home screen the next time they log in.</p>
+
+      <form onSubmit={submit} className="mt-4 space-y-3">
+        <textarea value={message} onChange={e => setMessage(e.target.value)} rows={3} maxLength={1000}
+          placeholder="e.g. Good control on the way down. Slow the lift a little and keep your shoulders level."
+          className="w-full bg-slate-800 border border-slate-700 text-white rounded-lg px-3 py-2.5 text-sm placeholder-slate-500 focus:outline-none focus:border-blue-500" />
+        <div className="flex items-end gap-3 flex-wrap">
+          <div>
+            <label className="text-slate-400 text-xs mb-1 block">Reps for next session (optional)</label>
+            <input type="number" min={1} max={50} value={nextReps} onChange={e => setNextReps(e.target.value)}
+              placeholder={String(session.total_reps ?? '')}
+              className="w-40 bg-slate-800 border border-slate-700 text-white rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-blue-500" />
+          </div>
+          <button type="submit" disabled={saving}
+            className="bg-blue-600 hover:bg-blue-500 disabled:opacity-50 text-white text-sm font-medium rounded-lg px-5 py-2">
+            {saving ? 'Sending…' : 'Send feedback'}
+          </button>
+        </div>
+        <p className="text-xs text-slate-600">Setting reps also updates this patient's prescription for {session.exercise?.replaceAll('_', ' ')}.</p>
+        {error && <p role="alert" className="text-sm text-red-400">{error}</p>}
+      </form>
+
+      {items.length > 0 && (
+        <div className="mt-5 space-y-3 border-t border-slate-800 pt-4">
+          {items.map(f => (
+            <div key={f.id} className="rounded-lg bg-slate-800/60 px-4 py-3">
+              <p className="text-sm text-slate-200 whitespace-pre-wrap">{f.message}</p>
+              <p className="mt-1 text-xs text-slate-500">
+                {f.physio_id} · {f.created_at ? new Date(f.created_at + (f.created_at.endsWith('Z') ? '' : 'Z')).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : ''}
+                {f.next_target_reps ? ` · next session: ${f.next_target_reps} reps` : ''}
+              </p>
+            </div>
+          ))}
+        </div>
+      )}
     </div>
   )
 }
@@ -52,6 +144,7 @@ export default function PatientDetail() {
   const [prescError, setPrescError] = useState('')
   const [prescSaved, setPrescSaved] = useState(false)
   const [tab, setTab] = useState('history')
+  const [faultCounts, setFaultCounts] = useState([])
 
   useEffect(() => {
     api.getPatients().then(r => {
@@ -63,7 +156,16 @@ export default function PatientDetail() {
       setSessions(r.data)
       if (r.data.length > 0) selectSession(r.data[0])
     })
+    api.getFaultCounts(id).then(r => setFaultCounts(r.data)).catch(() => {})
   }, [id])
+
+  function handleFeedbackSaved(feedback) {
+    setSessions(list => list.map(s => s.id === feedback.session_id ? { ...s, feedback_count: (s.feedback_count || 0) + 1 } : s))
+    if (feedback.next_target_reps) {
+      const exercise = selectedSession?.exercise || presc.exercise
+      setPresc(p => ({ ...p, exercise, target_reps: feedback.next_target_reps }))
+    }
+  }
 
   async function selectSession(s) {
     setSelectedSession(s)
@@ -87,6 +189,7 @@ export default function PatientDetail() {
     date: new Date(s.date).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }),
     'Mean ROM': s.mean_rom,
     'Quality': s.mean_quality,
+    'Reps': s.total_reps,
   }))
 
   if (!patient) return <div className="p-8 text-slate-500 text-sm">Loading patient…</div>
@@ -130,12 +233,12 @@ export default function PatientDetail() {
       </div>
 
       <div className="flex gap-1 mb-6 bg-slate-900 border border-slate-800 rounded-lg p-1 w-fit">
-        {['history', 'progress', 'reps', 'prescription'].map(t => (
+        {[['history', 'Exercise history'], ['progress', 'Progress'], ['reps', 'Session & feedback'], ['prescription', 'Prescription']].map(([t, label]) => (
           <button key={t} onClick={() => setTab(t)}
-            className={`px-4 py-2 rounded-md text-sm font-medium transition-colors capitalize ${
+            className={`px-4 py-2 rounded-md text-sm font-medium transition-colors ${
               tab === t ? 'bg-slate-700 text-white' : 'text-slate-500 hover:text-slate-300'
             }`}>
-            {t === 'history' ? 'Exercise history' : t}
+            {label}
           </button>
         ))}
       </div>
@@ -171,6 +274,47 @@ export default function PatientDetail() {
                 </div>
               </div>
 
+              <div className="grid grid-cols-1 xl:grid-cols-2 gap-6">
+                <ChartCard title="Repetitions per session" subtitle={presc.target_reps ? `Dashed line = current target (${presc.target_reps} reps)` : undefined}>
+                  <ResponsiveContainer width="100%" height="100%">
+                    <BarChart data={chartData} margin={{ top: 5, right: 10, bottom: 5, left: 0 }}>
+                      <CartesianGrid strokeDasharray="3 3" stroke="#1e293b" />
+                      <XAxis dataKey="date" tick={{ fontSize: 11, fill: '#64748b' }} axisLine={false} tickLine={false} />
+                      <YAxis allowDecimals={false} tick={{ fontSize: 11, fill: '#64748b' }} axisLine={false} tickLine={false} />
+                      <Tooltip content={<CustomTooltip />} />
+                      {presc.target_reps && <ReferenceLine y={presc.target_reps} stroke="#3b82f6" strokeDasharray="4 4" />}
+                      <Bar dataKey="Reps" fill="#60a5fa" radius={[3, 3, 0, 0]} />
+                    </BarChart>
+                  </ResponsiveContainer>
+                </ChartCard>
+
+                <ChartCard title="Movement quality over sessions" subtitle="Mean quality score per session (0–100%)">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <LineChart data={chartData} margin={{ top: 5, right: 10, bottom: 5, left: 0 }}>
+                      <CartesianGrid strokeDasharray="3 3" stroke="#1e293b" />
+                      <XAxis dataKey="date" tick={{ fontSize: 11, fill: '#64748b' }} axisLine={false} tickLine={false} />
+                      <YAxis domain={[0, 100]} tick={{ fontSize: 11, fill: '#64748b' }} axisLine={false} tickLine={false} tickFormatter={v => `${v}%`} />
+                      <Tooltip content={<CustomTooltip />} />
+                      <Line type="monotone" dataKey="Quality" stroke="#fbbf24" strokeWidth={2} dot={{ fill: '#fbbf24', r: 3 }} connectNulls />
+                    </LineChart>
+                  </ResponsiveContainer>
+                </ChartCard>
+              </div>
+
+              {faultCounts.length > 0 && (
+                <ChartCard title="Most common form faults" subtitle="Number of reps flagged with each fault, across all sessions" height={Math.max(120, faultCounts.length * 36)}>
+                  <ResponsiveContainer width="100%" height="100%">
+                    <BarChart data={faultCounts} layout="vertical" margin={{ top: 0, right: 20, bottom: 0, left: 10 }}>
+                      <CartesianGrid strokeDasharray="3 3" stroke="#1e293b" horizontal={false} />
+                      <XAxis type="number" allowDecimals={false} tick={{ fontSize: 11, fill: '#64748b' }} axisLine={false} tickLine={false} />
+                      <YAxis type="category" dataKey="fault" width={170} tick={{ fontSize: 11, fill: '#cbd5e1' }} axisLine={false} tickLine={false} />
+                      <Tooltip cursor={{ fill: '#1e293b' }} contentStyle={{ background: '#1e293b', border: '1px solid #334155', borderRadius: 8, fontSize: 12 }} />
+                      <Bar dataKey="count" name="Reps" fill="#f87171" radius={[0, 3, 3, 0]} />
+                    </BarChart>
+                  </ResponsiveContainer>
+                </ChartCard>
+              )}
+
               <div className="bg-slate-900 border border-slate-800 rounded-xl overflow-hidden">
                 <div className="px-6 py-4 border-b border-slate-800">
                   <h2 className="text-sm font-medium text-white">Session history</h2>
@@ -179,7 +323,7 @@ export default function PatientDetail() {
                 <table className="w-full">
                   <thead>
                     <tr className="border-b border-slate-800">
-                      {['Date', 'Exercise', 'Reps', 'Mean ROM', 'Quality'].map(h => (
+                      {['Date', 'Exercise', 'Type', 'Reps', 'Mean ROM', 'Quality', 'Feedback'].map(h => (
                         <th key={h} className="text-left text-xs text-slate-500 font-medium px-6 py-3">{h}</th>
                       ))}
                     </tr>
@@ -192,12 +336,18 @@ export default function PatientDetail() {
                           {new Date(s.date).toLocaleDateString('en-GB', {day:'numeric',month:'short',year:'numeric'})}
                         </td>
                         <td className="px-6 py-3 text-sm text-slate-400 capitalize">{s.exercise?.replaceAll('_',' ')}<span className="block text-xs text-slate-500">{s.side || ''} · {s.measurement_source === 'research_pipeline' ? 'Research AI' : 'Legacy / unverified'}</span></td>
+                        <td className="px-6 py-3"><SessionTypeBadge session={s} /></td>
                         <td className="px-6 py-3 text-sm text-slate-300">{s.total_reps}</td>
                         <td className="px-6 py-3 text-sm text-slate-300">{s.mean_rom?.toFixed(1)}°</td>
                         <td className="px-6 py-3">
                           {s.mean_quality != null
                             ? <span className="text-sm font-semibold" style={{ color: qualityColor(s.mean_quality) }}>{s.mean_quality.toFixed(0)}%</span>
                             : <span className="text-slate-600 text-xs">—</span>}
+                        </td>
+                        <td className="px-6 py-3 text-xs">
+                          {s.feedback_count > 0
+                            ? <span className="text-emerald-400">✓ Given</span>
+                            : <span className="text-slate-500">Not yet</span>}
                         </td>
                       </tr>
                     ))}
@@ -224,11 +374,13 @@ export default function PatientDetail() {
                   className="bg-slate-900 border border-slate-700 text-white text-sm rounded-lg px-3 py-1.5 focus:outline-none focus:border-blue-500">
                   {sessions.map(s => (
                     <option key={s.id} value={s.id}>
-                      {new Date(s.date).toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'})} — {s.total_reps} reps
+                      {new Date(s.date).toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'})} — {s.total_reps} reps{s.practice ? ' (practice)' : ''}
                     </option>
                   ))}
                 </select>
               </div>
+
+              <FeedbackPanel key={`fb-${selectedSession.id}`} session={selectedSession} onSaved={handleFeedbackSaved} />
 
               {reps.length > 0 && (
                 <div className="bg-slate-900 border border-slate-800 rounded-xl p-6">
