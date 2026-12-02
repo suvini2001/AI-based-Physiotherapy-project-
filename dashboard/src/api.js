@@ -31,10 +31,22 @@ export const api = {
   getReps: (sessionId) =>
     axios.get(`${BASE}/api/sessions/${sessionId}/reps`, { headers: authHeaders() }),
 
+  getExerciseHistory: (patientId, { exercise, days } = {}) =>
+    axios.get(`${BASE}/api/patients/${patientId}/exercise-history`, {
+      headers: authHeaders(),
+      params: { ...(exercise ? { exercise } : {}), ...(days ? { days } : {}) },
+    }),
+
   setPrescription: (data) =>
     axios.post(`${BASE}/api/prescriptions`, data, { headers: authHeaders() }),
 
 
+  getFeedback: (sessionId) =>
+    axios.get(`${BASE}/api/sessions/${sessionId}/feedback`, { headers: authHeaders() }),
+  addFeedback: (sessionId, data) =>
+    axios.post(`${BASE}/api/sessions/${sessionId}/feedback`, data, { headers: authHeaders() }),
+  getFaultCounts: (patientId) =>
+    axios.get(`${BASE}/api/patients/${patientId}/fault-counts`, { headers: authHeaders() }),
 }
 export function clearPatientSession() {
   sessionStorage.removeItem('patient_token')
@@ -58,4 +70,5 @@ export const patientApi = {
   aiStatus: () => patientClient.get('/patient/me/ai-status', { timeout: 120000 }),
   me: () => patientClient.get('/patient/me'),
   lastSession: () => patientClient.get('/patient/me/last-session'),
+  feedback: () => patientClient.get('/patient/me/feedback'),
 }

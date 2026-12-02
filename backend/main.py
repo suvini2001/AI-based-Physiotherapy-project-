@@ -53,6 +53,7 @@ from models import (
     Fault,
     PhysioPatient,
     AuditLog,
+    SessionFeedback,
 )
 
 
@@ -531,11 +532,14 @@ def measurement_provenance(session):
     try:
         raw = json.loads(session.raw_json or '{}')
         source = raw.get('source', {})
+        prescription = raw.get('prescription') or {}
+        practice = bool(isinstance(prescription, dict) and prescription.get('self_selected'))
         if isinstance(source, dict) and source.get('pipeline') == 'research_pipeline':
-            return {'measurement_source': 'research_pipeline', 'side': raw.get('side'), 'clinically_validated': False}
+            return {'measurement_source': 'research_pipeline', 'side': raw.get('side'),
+                    'clinically_validated': False, 'practice': practice}
     except (ValueError, TypeError, AttributeError):
         pass
-    return {'measurement_source': 'legacy_unverified', 'side': None, 'clinically_validated': False}
+    return {'measurement_source': 'legacy_unverified', 'side': None, 'clinically_validated': False, 'practice': False}
 
 
 @app.get("/patient/me/last-session")
@@ -647,6 +651,12 @@ def get_sessions(
         SessionModel.id.desc()
     ).all()
 
+    feedback_counts = {}
+    for (sid,) in db.query(SessionFeedback.session_id).filter(
+        SessionFeedback.patient_id == patient_id
+    ).all():
+        feedback_counts[sid] = feedback_counts.get(sid, 0) + 1
+
     return [
         {
             "id": s.id,
@@ -655,6 +665,7 @@ def get_sessions(
             "mean_rom": s.mean_rom,
             "mean_quality": s.mean_quality,
             "date": s.date,
+            "feedback_count": feedback_counts.get(s.id, 0),
             **measurement_provenance(s),
         }
         for s in sessions
@@ -1082,5 +1093,124 @@ def get_audit_log(
         }
         for e in entries
     ]
+# ============================================================
+# CLINICIAN FEEDBACK ON SESSIONS + FAULT SUMMARY
+# ============================================================
+
+class FeedbackInput(BaseModel):
+    message: str = Field(min_length=1, max_length=1000)
+    next_target_reps: int | None = Field(default=None, ge=1, le=50)
+
+
+def feedback_response(f: SessionFeedback):
+    return {
+        "id": f.id,
+        "session_id": f.session_id,
+        "physio_id": f.physio_id,
+        "message": f.message,
+        "next_target_reps": f.next_target_reps,
+        "created_at": f.created_at.isoformat() if f.created_at else None,
+    }
+
+
+@app.get("/api/sessions/{session_id}/feedback")
+def list_session_feedback(
+    session_id: int,
+    db: Session = Depends(get_db),
+    _=Depends(get_current_physio),
+):
+    rows = db.query(SessionFeedback).filter(
+        SessionFeedback.session_id == session_id
+    ).order_by(SessionFeedback.id.desc()).all()
+    return [feedback_response(f) for f in rows]
+
+
+@app.post("/api/sessions/{session_id}/feedback", status_code=201)
+def add_session_feedback(
+    session_id: int,
+    data: FeedbackInput,
+    db: Session = Depends(get_db),
+    physio=Depends(get_current_physio),
+):
+    session = db.get(SessionModel, session_id)
+    if session is None:
+        raise HTTPException(404, "Session not found")
+    message = data.message.strip()
+    if not message:
+        raise HTTPException(422, "Feedback cannot be empty")
+
+    row = SessionFeedback(
+        session_id=session.id,
+        patient_id=session.patient_id,
+        physio_id=physio["id"],
+        message=message,
+        next_target_reps=data.next_target_reps,
+    )
+    db.add(row)
+
+    # "Do N reps next time" becomes the patient's new prescription.
+    if data.next_target_reps is not None:
+        current = latest_prescription(db, session.patient_id)
+        exercise = session.exercise if session.exercise in ("elbow_flexion", "shoulder_abduction") else (
+            current.exercise if current else "elbow_flexion")
+        db.add(Prescription(
+            patient_id=session.patient_id,
+            exercise=exercise,
+            target_reps=data.next_target_reps,
+            target_rom=current.target_rom if current else None,
+        ))
+
+    db.add(AuditLog(physio_id=physio["id"], action="add_feedback",
+                    patient_id=session.patient_id, detail=f"session_id={session.id}"))
+    db.commit()
+    db.refresh(row)
+    return feedback_response(row)
+
+
+@app.get("/patient/me/feedback")
+def patient_my_feedback(
+    patient: Patient = Depends(get_current_patient),
+    db: Session = Depends(get_db),
+):
+    """Latest physiotherapist feedback for the logged-in patient."""
+    f = db.query(SessionFeedback).filter(
+        SessionFeedback.patient_id == patient.id
+    ).order_by(SessionFeedback.id.desc()).first()
+    if f is None:
+        return {"feedback": None}
+    s = db.get(SessionModel, f.session_id)
+    return {
+        "feedback": {
+            **feedback_response(f),
+            "session": {
+                "date": s.date,
+                "exercise": s.exercise,
+                "total_reps": s.total_reps,
+                "mean_rom": s.mean_rom,
+            } if s else None,
+        }
+    }
+
+
+@app.get("/api/patients/{patient_id}/fault-counts")
+def patient_fault_counts(
+    patient_id: int,
+    db: Session = Depends(get_db),
+    _=Depends(get_current_physio),
+):
+    """How often each posture/form fault appeared across all sessions."""
+    rows = db.query(Fault.fault_text).join(Rep, Fault.rep_id == Rep.id).join(
+        SessionModel, Rep.session_id == SessionModel.id
+    ).filter(SessionModel.patient_id == patient_id).all()
+    counts = {}
+    for (text,) in rows:
+        if text:
+            counts[text] = counts.get(text, 0) + 1
+    return [{"fault": k, "count": v} for k, v in sorted(counts.items(), key=lambda kv: -kv[1])]
+
+
 from ai_routes import install_ai_routes
 install_ai_routes(app, get_current_patient, get_current_physio, get_db, latest_prescription)
+
+from doctor_routes import install_doctor_routes
+install_doctor_routes(app, get_current_physio, get_db, latest_prescription, audit)

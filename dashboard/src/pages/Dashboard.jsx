@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { api } from '../api'
 import { useAuth } from '../context/AuthContext'
+import { matchesSearch } from '../utils/search'
 
 function StatCard({ label, value, sub, color = 'blue' }) {
   const colors = {
@@ -21,6 +22,7 @@ export default function Dashboard() {
   const { physio } = useAuth()
   const [patients, setPatients] = useState([])
   const [loading, setLoading] = useState(true)
+  const [query, setQuery] = useState('')
   const navigate = useNavigate()
 
   useEffect(() => {
@@ -31,7 +33,9 @@ export default function Dashboard() {
   }, [])
 
   const totalSessions = patients.reduce((s, p) => s + (p.total_sessions || 0), 0)
-  const withRecent = patients.filter(p => p.last_session).length
+  const weekAgo = Date.now() - 7 * 24 * 60 * 60 * 1000
+  const withRecent = patients.filter(p => p.last_session && new Date(p.last_session).getTime() >= weekAgo).length
+  const shown = patients.filter(p => matchesSearch(p, query))
   const romsWithData = patients.filter(p => p.last_rom)
   const avgRom = romsWithData.length
     ? (romsWithData.reduce((s, p) => s + p.last_rom, 0) / romsWithData.length).toFixed(1)
@@ -59,10 +63,15 @@ export default function Dashboard() {
       <div className="bg-slate-900 border border-slate-800 rounded-xl overflow-hidden">
         <div className="flex items-center justify-between px-6 py-4 border-b border-slate-800">
           <h2 className="text-sm font-medium text-white">Patient roster</h2>
-          <button onClick={() => navigate('/patients')}
-            className="text-xs text-blue-400 hover:text-blue-300 transition-colors">
-            View all →
-          </button>
+          <div className="flex items-center gap-4">
+            <input type="search" value={query} onChange={e => setQuery(e.target.value)}
+              placeholder="Search patient…" aria-label="Search patients"
+              className="w-56 bg-slate-950 border border-slate-700 text-white rounded-lg px-3 py-1.5 text-xs placeholder-slate-600 focus:outline-none focus:border-blue-500" />
+            <button onClick={() => navigate('/patients')}
+              className="text-xs text-blue-400 hover:text-blue-300 transition-colors">
+              View all →
+            </button>
+          </div>
         </div>
         {loading ? (
           <div className="px-6 py-12 text-center text-slate-600 text-sm">Loading…</div>
@@ -84,7 +93,7 @@ export default function Dashboard() {
               </tr>
             </thead>
             <tbody>
-              {patients.map(p => (
+              {shown.map(p => (
                 <tr key={p.id} onClick={() => navigate(`/patients/${p.id}`)}
                   className="cursor-pointer hover:bg-slate-800 transition-colors border-b border-slate-800 last:border-0">
                   <td className="px-6 py-4">
@@ -109,6 +118,9 @@ export default function Dashboard() {
                   <td className="px-6 py-4 text-sm text-slate-400">{p.total_sessions}</td>
                 </tr>
               ))}
+              {shown.length === 0 && (
+                <tr><td colSpan={5} className="px-6 py-8 text-center text-sm text-slate-500">No patients match “{query}”.</td></tr>
+              )}
             </tbody>
           </table>
         )}

@@ -6,7 +6,7 @@ from typing import Literal
 
 from fastapi import Depends, HTTPException, Request
 from fastapi.responses import JSONResponse
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.orm import Session
 from starlette.concurrency import run_in_threadpool
 
@@ -17,6 +17,17 @@ from models import Patient, Session as SessionModel, Rep, Fault
 class StartAI(BaseModel):
     model_config = ConfigDict(extra='forbid')
     side: Literal['left', 'right'] = 'right'
+    # Optional self-selected practice (no clinician prescription needed).
+    exercise: Literal['elbow_flexion', 'shoulder_abduction'] | None = None
+    target_reps: int = Field(5, ge=1, le=50)
+
+
+def result_summary(summary):
+    """Patient-facing end-of-session summary built only from private worker output."""
+    return dict(exercise=summary.get('exercise'), side=summary.get('side'), completed=summary.get('completed'),
+                calibrated=summary.get('calibrated'), total_reps=summary.get('total_reps', 0),
+                mean_rom=summary.get('mean_rom'), mean_quality=summary.get('mean_quality'),
+                reps=summary.get('reps', []))
 
 
 def install_ai_routes(app, current_patient, current_physio, get_db, latest_prescription):
@@ -27,6 +38,9 @@ def install_ai_routes(app, current_patient, current_physio, get_db, latest_presc
 
     @app.post('/patient/me/ai-sessions', status_code=201)
     def start_ai(data: StartAI, patient: Patient = Depends(current_patient), db: Session = Depends(get_db)):
+        if data.exercise is not None:
+            return adapter.start(patient.id, dict(id=None, exercise=data.exercise, target_reps=data.target_reps,
+                                                 target_rom=None, self_selected=True), data.side)
         prescription = latest_prescription(db, patient.id)
         if prescription is None:
             raise HTTPException(409, 'A clinician prescription is required')
@@ -60,7 +74,9 @@ def install_ai_routes(app, current_patient, current_physio, get_db, latest_presc
     def finish(session_id: str, patient: Patient = Depends(current_patient), db: Session = Depends(get_db)):
         with adapter.owned(session_id, patient.id, wait=True) as entry:
             if entry.saved_id is not None:
-                return {'saved': True, 'session_id': entry.saved_id, 'total_reps': entry.summary['total_reps']}
+                return {'saved': True, 'practice': bool(entry.prescription.get('self_selected')),
+                        'session_id': entry.saved_id, 'total_reps': entry.summary['total_reps'],
+                        'summary': result_summary(entry.summary)}
             if entry.summary is None:
                 if entry.worker.closed:
                     raise HTTPException(409, 'Session was stopped without results')
@@ -68,7 +84,8 @@ def install_ai_routes(app, current_patient, current_physio, get_db, latest_presc
                 entry.worker.close()
             summary = entry.summary
             if not summary['calibrated'] or not summary['reps']:
-                return {'saved': False, 'reason': 'No calibrated complete repetitions to save', 'total_reps': 0}
+                return {'saved': False, 'reason': 'No calibrated complete repetitions to save', 'total_reps': 0,
+                        'summary': result_summary(summary)}
             # This data originates only from our private process, never from the HTTP body.
             if summary['source']['pipeline'] != 'research_pipeline' or summary['source']['is_simulation']:
                 raise HTTPException(409, 'Untrusted inference result')
@@ -92,7 +109,11 @@ def install_ai_routes(app, current_patient, current_physio, get_db, latest_presc
                 db.rollback()
                 raise
             entry.saved_id = saved.id
-            return {'saved': True, 'session_id': saved.id, 'total_reps': summary['total_reps']}
+            # Practice sessions are saved too; raw_json carries prescription.self_selected=True,
+            # which the clinician dashboard shows as "Practice".
+            return {'saved': True, 'practice': bool(entry.prescription.get('self_selected')),
+                    'session_id': saved.id, 'total_reps': summary['total_reps'],
+                    'summary': result_summary(summary)}
 
     @app.get('/api/patients/{patient_id}/ai-live')
     def live(patient_id: int, _=Depends(current_physio)):
