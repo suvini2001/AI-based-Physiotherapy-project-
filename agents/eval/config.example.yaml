@@ -1,0 +1,38 @@
+# Copy to config.yaml and edit. Paths are relative to agents/eval/.
+
+callback:                 # run_eval.py listens here instead of mock_backend.py / FastAPI
+  host: 0.0.0.0
+  port: 8000              # the n8n "POST insights to API" node calls host.docker.internal:8000
+  agent_key: ""           # same value as AGENT_KEY in n8n; "" = accept any key
+
+run:
+  repeats: 5              # runs per case per system (LLM output varies run to run)
+  timeout_s: 120          # wait this long for the callback before counting a timeout
+  pause_s: 1.0            # pause between runs (free API tiers have rate limits)
+  workers: 1              # parallel runs; keep 1 unless your model quota allows more
+
+systems:                  # every system gets the same cases and repeats
+  multi_agent:
+    type: webhook
+    url: http://localhost:5678/webhook/session-completed
+  single_agent:           # build this workflow first (see README, "Single-agent baseline")
+    type: webhook
+    url: http://localhost:5678/webhook/session-completed-single
+  template:               # no LLM: fixed sentences + the real B7 gate (runs locally)
+    type: template
+  # no_safety:            # optional ablation: multi-agent without the Safety agent
+  #   type: webhook
+  #   url: http://localhost:5678/webhook/session-completed-nosafety
+
+reference:                # the deterministic Code nodes the scorer treats as ground truth
+  workflow: ../workflows/integration_pipeline.json
+  metrics_node: A1 Metrics
+  rules_node: Rule Flags
+  trend_node: Set Trend
+  gate_workflow: ../workflows/B7-Final Check.json
+  gate_node: null         # null = the only Code node in that workflow
+  cues: ../knowledge/cues.json
+
+notes:                    # written next to each system's results; fill in for the paper
+  multi_agent: "model=?, temperature=?, workflow export commit=?"
+  single_agent: "model=?, temperature=?"
