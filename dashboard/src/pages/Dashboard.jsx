@@ -4,16 +4,31 @@ import { api } from '../api'
 import { useAuth } from '../context/AuthContext'
 import { matchesSearch } from '../utils/search'
 
-function StatCard({ label, value, sub, color = 'blue' }) {
-  const colors = {
-    blue: 'text-blue-400', green: 'text-emerald-400',
-    amber: 'text-amber-400', slate: 'text-slate-300',
+const DAY = 24 * 60 * 60 * 1000
+
+function initials(name = '') {
+  return name.split(' ').map(w => w[0]).join('').slice(0, 2).toUpperCase()
+}
+
+function patientStatus(p) {
+  if (!p.last_session) return { label: 'No sessions yet', chip: 'bg-warm-100 text-warm-800' }
+  const days = Math.floor((Date.now() - new Date(p.last_session).getTime()) / DAY)
+  if (days > 7) return { label: `Inactive ${days} days`, chip: 'bg-alert-100 text-alert-800' }
+  return { label: 'Active', chip: 'bg-brand-100 text-brand-700' }
+}
+
+function StatCard({ label, value, sub, tone = 'light' }) {
+  const tones = {
+    light: 'bg-white border border-line text-ink',
+    dark: 'bg-ink text-white',
+    alert: 'bg-alert-100 text-alert-800',
   }
+  const subTone = tone === 'dark' ? 'text-ink-soft' : tone === 'alert' ? 'text-alert-800' : 'text-muted'
   return (
-    <div className="bg-slate-900 border border-slate-800 rounded-xl p-5">
-      <p className="text-slate-500 text-xs mb-3">{label}</p>
-      <p className={`text-3xl font-bold ${colors[color]} mb-1`}>{value}</p>
-      {sub && <p className="text-slate-500 text-xs">{sub}</p>}
+    <div className={`rounded-3xl p-6 ${tones[tone]}`}>
+      <p className={`text-sm ${subTone}`}>{label}</p>
+      <p className={`mt-2 font-display text-[44px] font-semibold leading-none ${tone === 'dark' ? 'text-brand-300' : ''}`}>{value}</p>
+      {sub && <p className={`mt-3 text-[13px] ${subTone}`}>{sub}</p>}
     </div>
   )
 }
@@ -33,98 +48,133 @@ export default function Dashboard() {
   }, [])
 
   const totalSessions = patients.reduce((s, p) => s + (p.total_sessions || 0), 0)
-  const weekAgo = Date.now() - 7 * 24 * 60 * 60 * 1000
+  const weekAgo = Date.now() - 7 * DAY
   const withRecent = patients.filter(p => p.last_session && new Date(p.last_session).getTime() >= weekAgo).length
+  const needsAttention = patients.filter(p => !p.last_session || new Date(p.last_session).getTime() < weekAgo)
   const shown = patients.filter(p => matchesSearch(p, query))
   const romsWithData = patients.filter(p => p.last_rom)
   const avgRom = romsWithData.length
-    ? (romsWithData.reduce((s, p) => s + p.last_rom, 0) / romsWithData.length).toFixed(1)
-    : '—'
+    ? (romsWithData.reduce((s, p) => s + p.last_rom, 0) / romsWithData.length).toFixed(0)
+    : null
 
   const hour = new Date().getHours()
   const greeting = hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening'
+  const today = new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })
 
   return (
-    <div className="p-8">
-      <div className="mb-8">
-        <h1 className="text-2xl font-semibold text-white mb-1">
-          {greeting}, {physio?.name?.split(' ')[0]}
-        </h1>
-        <p className="text-slate-400 text-sm">{physio?.specialty}</p>
-      </div>
+    <div className="mx-auto flex max-w-[1344px] flex-col gap-7 px-6 py-10 md:px-12">
+      <header className="flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <p className="mb-1.5 text-sm text-muted">{today}</p>
+          <h1 className="font-display text-4xl font-semibold tracking-tight">
+            {greeting}, {physio?.name?.split(' ')[0]}
+          </h1>
+        </div>
+        <div className="flex flex-wrap gap-3">
+          <label htmlFor="dash-search" className="sr-only">Search patients</label>
+          <input id="dash-search" type="search" value={query} onChange={e => setQuery(e.target.value)}
+            placeholder="Search patients by name or ID"
+            className="h-12 w-72 max-w-full rounded-xl border border-line-strong bg-white px-4 text-[15px] text-ink placeholder-[#8A93A0] focus:border-brand-600 focus:outline-none" />
+          <button type="button" onClick={() => navigate('/patients')}
+            className="h-12 rounded-xl bg-brand-600 px-6 text-[15px] font-semibold text-white transition-colors hover:bg-brand-700">
+            All patients
+          </button>
+        </div>
+      </header>
 
-      <div className="grid grid-cols-2 xl:grid-cols-4 gap-4 mb-8">
-        <StatCard label="Total patients" value={patients.length} color="blue" />
-        <StatCard label="Total sessions" value={totalSessions} color="slate" />
-        <StatCard label="Active this week" value={withRecent} sub="had a session recently" color="green" />
-        <StatCard label="Mean ROM (last session)" value={avgRom === '—' ? '—' : `${avgRom}°`} color="amber" />
-      </div>
+      <section aria-label="Key numbers" className="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-4">
+        <StatCard label="Total patients" value={patients.length} sub={`${withRecent} active this week`} />
+        <StatCard label="Total sessions" value={totalSessions} sub="prescribed and practice" />
+        <StatCard label="Mean ROM, last session" value={avgRom ? `${avgRom}°` : '—'} sub="across patients with data" tone="dark" />
+        <StatCard label="Need attention" value={needsAttention.length} sub="no session in the last 7 days" tone="alert" />
+      </section>
 
-      <div className="bg-slate-900 border border-slate-800 rounded-xl overflow-hidden">
-        <div className="flex items-center justify-between px-6 py-4 border-b border-slate-800">
-          <h2 className="text-sm font-medium text-white">Patient roster</h2>
-          <div className="flex items-center gap-4">
-            <input type="search" value={query} onChange={e => setQuery(e.target.value)}
-              placeholder="Search patient…" aria-label="Search patients"
-              className="w-56 bg-slate-950 border border-slate-700 text-white rounded-lg px-3 py-1.5 text-xs placeholder-slate-600 focus:outline-none focus:border-blue-500" />
-            <button onClick={() => navigate('/patients')}
-              className="text-xs text-blue-400 hover:text-blue-300 transition-colors">
-              View all →
-            </button>
+      {needsAttention.length > 0 && (
+        <section className="rounded-3xl border border-line bg-white p-6">
+          <h2 className="mb-4 text-[17px] font-semibold">Needs attention</h2>
+          <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
+            {needsAttention.slice(0, 4).map(p => {
+              const st = patientStatus(p)
+              return (
+                <button key={p.id} type="button" onClick={() => navigate(`/patients/${p.id}`)}
+                  className="flex items-center gap-4 rounded-2xl bg-[#FAFBF8] p-4 text-left transition-colors hover:bg-canvas">
+                  <span className={`flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-full font-bold ${st.chip}`}>{initials(p.name)}</span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate font-semibold">{p.name}</span>
+                    <span className="block truncate text-[13px] capitalize text-muted">
+                      {p.prescription?.exercise?.replace('_', ' ') || 'No prescription yet'}
+                    </span>
+                  </span>
+                  <span className={`whitespace-nowrap rounded-full px-3 py-1.5 text-xs font-semibold ${st.chip}`}>{st.label}</span>
+                </button>
+              )
+            })}
           </div>
+        </section>
+      )}
+
+      <section className="overflow-hidden rounded-3xl border border-line bg-white">
+        <div className="flex items-center justify-between border-b border-line px-6 py-5">
+          <h2 className="text-[17px] font-semibold">Patient roster</h2>
+          <button onClick={() => navigate('/patients')} className="text-sm font-semibold text-brand-600 hover:text-brand-700">
+            View all →
+          </button>
         </div>
         {loading ? (
-          <div className="px-6 py-12 text-center text-slate-600 text-sm">Loading…</div>
+          <div className="px-6 py-12 text-center text-sm text-muted">Loading…</div>
         ) : patients.length === 0 ? (
           <div className="px-6 py-12 text-center">
-            <p className="text-slate-500 text-sm mb-4">No patients yet.</p>
+            <p className="mb-4 text-sm text-muted">No patients yet.</p>
             <button onClick={() => navigate('/patient')}
-              className="bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs px-4 py-2 rounded-lg transition-colors">
+              className="rounded-xl bg-ink px-5 py-3 text-sm font-semibold text-white">
               Register a fictional patient
             </button>
           </div>
         ) : (
-          <table className="w-full">
-            <thead>
-              <tr className="border-b border-slate-800">
-                {['Name', 'Exercise', 'Last session', 'ROM', 'Sessions'].map(h => (
-                  <th key={h} className="text-left text-xs text-slate-500 font-medium px-6 py-3">{h}</th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {shown.map(p => (
-                <tr key={p.id} onClick={() => navigate(`/patients/${p.id}`)}
-                  className="cursor-pointer hover:bg-slate-800 transition-colors border-b border-slate-800 last:border-0">
-                  <td className="px-6 py-4">
-                    <div className="flex items-center gap-3">
-                      <div className="w-7 h-7 rounded-full bg-slate-700 flex items-center justify-center text-xs text-slate-300 font-medium flex-shrink-0">
-                        {p.name.split(' ').map(w => w[0]).join('').slice(0,2)}
-                      </div>
-                      <span className="text-sm text-white font-medium">{p.name}</span>
-                    </div>
-                  </td>
-                  <td className="px-6 py-4 text-sm text-slate-400 capitalize">
-                    {p.prescription?.exercise?.replace('_', ' ') || '—'}
-                  </td>
-                  <td className="px-6 py-4 text-sm text-slate-400">
-                    {p.last_session ? new Date(p.last_session).toLocaleDateString('en-GB', {
-                      day: 'numeric', month: 'short', year: 'numeric'
-                    }) : '—'}
-                  </td>
-                  <td className="px-6 py-4 text-sm text-slate-300">
-                    {p.last_rom ? `${p.last_rom.toFixed(1)}°` : '—'}
-                  </td>
-                  <td className="px-6 py-4 text-sm text-slate-400">{p.total_sessions}</td>
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[720px]">
+              <thead>
+                <tr className="text-left text-xs uppercase tracking-wider text-muted">
+                  {['Patient', 'Exercise', 'Last session', 'ROM', 'Sessions', 'Status'].map(h => (
+                    <th key={h} className="px-6 py-3.5 font-semibold">{h}</th>
+                  ))}
                 </tr>
-              ))}
-              {shown.length === 0 && (
-                <tr><td colSpan={5} className="px-6 py-8 text-center text-sm text-slate-500">No patients match “{query}”.</td></tr>
-              )}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {shown.map(p => {
+                  const st = patientStatus(p)
+                  return (
+                    <tr key={p.id} onClick={() => navigate(`/patients/${p.id}`)}
+                      className="cursor-pointer border-t border-[#EEF0EB] transition-colors hover:bg-[#FAFBF8]">
+                      <td className="px-6 py-4">
+                        <div className="flex items-center gap-3">
+                          <div className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-full bg-brand-100 text-xs font-bold text-brand-700">
+                            {initials(p.name)}
+                          </div>
+                          <div>
+                            <p className="font-semibold">{p.name}</p>
+                            <p className="text-xs text-muted">{p.patient_id || `Record #${p.id}`}</p>
+                          </div>
+                        </div>
+                      </td>
+                      <td className="px-6 py-4 text-sm capitalize">{p.prescription?.exercise?.replace('_', ' ') || '—'}</td>
+                      <td className="px-6 py-4 text-sm">
+                        {p.last_session ? new Date(p.last_session).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : '—'}
+                      </td>
+                      <td className="px-6 py-4 text-sm font-semibold">{p.last_rom ? `${p.last_rom.toFixed(0)}°` : '—'}</td>
+                      <td className="px-6 py-4 text-sm">{p.total_sessions}</td>
+                      <td className="px-6 py-4"><span className={`whitespace-nowrap rounded-full px-3 py-1.5 text-xs font-semibold ${st.chip}`}>{st.label}</span></td>
+                    </tr>
+                  )
+                })}
+                {shown.length === 0 && (
+                  <tr><td colSpan={6} className="px-6 py-8 text-center text-sm text-muted">No patients match “{query}”.</td></tr>
+                )}
+              </tbody>
+            </table>
+          </div>
         )}
-      </div>
+      </section>
     </div>
   )
 }

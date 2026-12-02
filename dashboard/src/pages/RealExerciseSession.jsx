@@ -252,18 +252,18 @@ export default function RealExerciseSession() {
     if (!points?.length) return
     const at = {}
     points.forEach(([i, x, y]) => { at[i] = [x * canvas.width, y * canvas.height] })
-    ctx.lineWidth = 4; ctx.strokeStyle = '#22c55e'; ctx.lineCap = 'round'
+    ctx.lineWidth = 5; ctx.strokeStyle = '#5EEAD4'; ctx.lineCap = 'round'
     LINKS.forEach(([a, b]) => {
       if (at[a] && at[b]) { ctx.beginPath(); ctx.moveTo(...at[a]); ctx.lineTo(...at[b]); ctx.stroke() }
     })
     const joint = measurement.joint_ids || []
     Object.entries(at).forEach(([i, [x, y]]) => {
       ctx.beginPath(); ctx.arc(x, y, joint.includes(Number(i)) ? 9 : 6, 0, 7)
-      ctx.fillStyle = joint.includes(Number(i)) ? '#fb923c' : '#ffffff'; ctx.fill()
+      ctx.fillStyle = joint.includes(Number(i)) ? '#F4A261' : '#ffffff'; ctx.fill()
     })
     if (measurement.joint_angle != null && joint[1] != null && at[joint[1]]) {
       const [x, y] = at[joint[1]]
-      ctx.font = 'bold 30px sans-serif'; ctx.lineWidth = 6; ctx.strokeStyle = '#000'; ctx.fillStyle = '#facc15'
+      ctx.font = 'bold 30px sans-serif'; ctx.lineWidth = 6; ctx.strokeStyle = '#0B1018'; ctx.fillStyle = '#ffffff'
       const label = `${measurement.joint_angle.toFixed(0)}°`
       ctx.strokeText(label, x + 14, y - 8); ctx.fillText(label, x + 14, y - 8)
     }
@@ -273,102 +273,167 @@ export default function RealExerciseSession() {
   const target = chosenExercise ? targetReps : (prescription?.target_reps || patient?.target_reps)
   const exerciseName = (chosenExercise || prescription?.exercise || patient?.exercise || 'No prescription').replaceAll('_', ' ')
   const summary = saved?.summary
+  const PHASE_LABEL = { idle: 'Ready', starting: 'Starting…', running: 'Running', saving: 'Saving…', finished: 'Finished',
+    READY: 'Get ready', CALIB: 'Calibrating', COUNT: 'Counting reps', COMPLETE: 'Complete',
+    CALIBRATION_FAILED: 'Calibration failed', TRACKING_LOST: 'Tracking lost' }
+  const lastRep = measurement?.last_rep
+  const ringPct = target ? Math.min(1, reps / target) : 0
+  const RING = 2 * Math.PI * 84
+  const field = 'rounded-xl border border-[#3A4B63] bg-stage-panel px-3 py-2 text-white'
+
   return (
-    <div className="min-h-screen bg-slate-950 p-6 text-white">
-      <main className="mx-auto max-w-4xl space-y-5">
-        <nav className="flex justify-between">
-          <Link to="/patient/session" onClick={cleanup}>← Patient dashboard</Link>
-          <button onClick={() => { cleanup(); clearPatientSession(); navigate('/patient', { replace: true }) }}>Sign Out</button>
-        </nav>
-        <h1 className="text-3xl font-bold">Camera exercise analysis</h1>
-        <p className="capitalize">{exerciseName}{chosenExercise ? ` · ${side} side` : ''} · Target: {target ?? '—'} repetitions</p>
-        <div className="rounded-xl border border-amber-700 bg-amber-950 p-4 text-amber-200">
-          Real pose-based research measurements, not a simulation. This prototype is not clinically validated.
-          Frames are sent to your configured AI server for processing and are not stored as video.
-          Saved results include angles, repetitions, faults and model provenance. Use fictional accounts only.
-        </div>
-        {chosenExercise && <p className="rounded bg-amber-950 p-3 text-amber-200">Free practice. Use an exercise approved by your clinician; stop if you feel pain. Practice results are saved for your physiotherapist to review, but are not sent to AI agents.</p>}
-        <label className="block">
-          <input type="checkbox" checked={consent} disabled={busy} onChange={e => setConsent(e.target.checked)} className="mr-2" />
-          I agree to send camera frames to the AI server for this research session.
-        </label>
-        <label className="block">
-          <input type="checkbox" checked={voice} onChange={e => { setVoice(e.target.checked); if (!e.target.checked) stopSpeech() }} className="mr-2" />
-          Spoken guidance (voice instructions and rep count)
-        </label>
-        {chosenExercise ? (
-          <label className="block">Repetitions to do{' '}
-            <select value={targetReps} disabled={busy || status === 'finished'} onChange={e => setTargetReps(Number(e.target.value))} className="rounded bg-slate-800 p-2">
-              {[3, 5, 8, 10].map(n => <option key={n} value={n}>{n}</option>)}
-            </select>
-          </label>
-        ) : (
-          <label className="block">Arm to analyse{' '}
-            <select value={side} disabled={busy || status === 'finished'} onChange={e => setSide(e.target.value)} className="rounded bg-slate-800 p-2">
-              <option value="right">Right</option><option value="left">Left</option>
-            </select>
-          </label>
-        )}
-        {chosenExercise === 'shoulder_abduction'
-          ? <p className="text-sm text-slate-300">Stand facing the camera, 2–3 m away, both shoulders and hips in view. Raise your {side} arm out to the side.</p>
-          : chosenExercise === 'elbow_flexion'
-            ? <p className="text-sm text-slate-300">Turn side-on to the camera with your {side} side nearest it, 2–3 m away, upper body in view. Bend and straighten your {side} elbow.</p> : null}
-        <div className="relative mx-auto aspect-[4/3] w-full max-w-3xl overflow-hidden rounded-xl bg-black">
-          <video ref={video} autoPlay playsInline muted
-            className={`absolute inset-0 h-full w-full object-contain ${status === 'running' && measurement ? 'invisible' : ''}`} />
-          <canvas ref={overlay} width={640} height={480} className="pointer-events-none absolute inset-0 h-full w-full" />
-        </div>
-        <div className="grid grid-cols-3 gap-3 rounded-xl bg-slate-900 p-5">
-          <div>Repetitions<p className="text-2xl">{reps} / {target ?? '—'}</p></div>
-          <div>Measured angle<p className="text-2xl">{measurement?.joint_angle == null ? '—' : `${measurement.joint_angle.toFixed(1)}°`}</p></div>
-          <div>Phase<p className="text-lg">{measurement?.phase || status}</p></div>
-        </div>
-        <p role="status">{measurement?.feedback || 'Tick the consent box, then press Start. Your camera opens and feedback appears here.'}</p>
-        {measurement && <p className="text-sm text-slate-400">Tracking: {measurement.tracking ? 'visible' : 'unavailable'} · Angle source: {measurement.angle_source || 'none'} · Movement: {measurement.state}</p>}
-        <p className="text-sm text-slate-400">Calibration uses your observed range. {chosenExercise ? 'Practice has no clinician-prescribed ROM target.' : 'The prescribed ROM is recorded for clinician review; it does not override the research algorithm’s thresholds.'}</p>
-        {error && <p role="alert" className="rounded bg-red-950 p-4 text-red-300">{error}</p>}
+    <div className="min-h-screen bg-stage font-sans text-white">
+      <nav className="flex items-center justify-between px-6 py-4">
+        <Link to="/patient/session" onClick={cleanup} className="text-sm font-semibold text-brand-300 hover:text-white">← Home</Link>
+        <button onClick={() => { cleanup(); clearPatientSession(); navigate('/patient', { replace: true }) }}
+          className="h-10 rounded-xl border border-[#3A4B63] px-4 text-sm hover:bg-stage-panel">Sign out</button>
+      </nav>
+
+      <main className="mx-auto flex max-w-[1280px] flex-wrap gap-6 px-6 pb-10">
+        <section aria-label="Camera" className="min-w-0 flex-[999_1_560px] space-y-4">
+          <div className="relative aspect-[4/3] w-full overflow-hidden rounded-3xl bg-stage-panel">
+            <video ref={video} autoPlay playsInline muted
+              className={`absolute inset-0 h-full w-full object-contain ${status === 'running' && measurement ? 'invisible' : ''}`} />
+            <canvas ref={overlay} width={640} height={480} className="pointer-events-none absolute inset-0 h-full w-full" />
+            <div className="absolute left-4 right-4 top-4 flex flex-wrap justify-between gap-3">
+              <span className="flex items-center gap-2 rounded-full bg-stage/80 px-4 py-2.5 text-sm font-semibold">
+                <span className={`h-2.5 w-2.5 rounded-full ${status === 'running' ? 'bg-[#22C55E]' : 'bg-[#8A93A0]'}`} />
+                {PHASE_LABEL[measurement?.phase || status] || (measurement?.phase || status)}
+              </span>
+              <span className="rounded-full bg-stage/80 px-4 py-2.5 text-sm capitalize">{exerciseName}{chosenExercise || prescription ? ` · ${side} side` : ''}</span>
+            </div>
+            <p role="status" className="absolute bottom-4 left-4 right-4 rounded-2xl bg-stage/90 px-5 py-4 text-[17px]">
+              {measurement?.feedback || 'Tick the consent box, then press Start. Your camera opens and feedback appears here.'}
+            </p>
+          </div>
+
+          {chosenExercise === 'shoulder_abduction'
+            ? <p className="text-sm text-ink-soft">Stand facing the camera, 2–3 m away, both shoulders and hips in view. Raise your {side} arm out to the side.</p>
+            : chosenExercise === 'elbow_flexion'
+              ? <p className="text-sm text-ink-soft">Turn side-on to the camera with your {side} side nearest it, 2–3 m away, upper body in view. Bend and straighten your {side} elbow.</p> : null}
+          {measurement && <p className="text-xs text-ink-soft">Tracking: {measurement.tracking ? 'visible' : 'unavailable'} · Angle source: {measurement.angle_source || 'none'} · Movement: {measurement.state}</p>}
+          <p className="rounded-2xl bg-stage-panel p-4 text-xs leading-relaxed text-ink-soft">
+            Real pose-based research measurements, not a simulation, and not clinically validated. Frames are sent to your configured AI server and are not stored as video.
+            {chosenExercise ? ' Free practice: use an exercise approved by your clinician and stop if you feel pain. Practice results are saved for your physiotherapist to review.' : ' The prescribed ROM is recorded for clinician review; calibration uses your observed range.'}
+          </p>
+        </section>
+
+        <aside className="flex flex-[1_1_320px] flex-col gap-4">
+          <div className="flex flex-col items-center gap-2 rounded-3xl bg-stage-panel p-6">
+            <svg width="200" height="200" viewBox="0 0 200 200" role="img" aria-label={`${reps} of ${target ?? 'unknown'} repetitions done`}>
+              <circle cx="100" cy="100" r="84" stroke="#243042" strokeWidth="16" fill="none" />
+              {ringPct > 0 && (
+                <circle cx="100" cy="100" r="84" stroke="#14B8A6" strokeWidth="16" fill="none" strokeLinecap="round"
+                  strokeDasharray={`${RING * ringPct} ${RING}`} transform="rotate(-90 100 100)" />
+              )}
+              <text x="100" y="104" textAnchor="middle" fontFamily="Space Grotesk, sans-serif" fontSize="56" fontWeight="700" fill="#FFFFFF">{reps}</text>
+              <text x="100" y="134" textAnchor="middle" fontFamily="Inter, sans-serif" fontSize="15" fill="#A9B6C6">of {target ?? '—'} reps</text>
+            </svg>
+            <p className="text-sm text-ink-soft">Reps count when your arm comes back</p>
+          </div>
+
+          {lastRep && (
+            <div className="flex flex-col gap-3 rounded-3xl bg-stage-panel p-5">
+              <div className="flex items-center justify-between">
+                <h2 className="text-[15px] font-semibold">Last rep</h2>
+                {lastRep.completion_pct != null && (
+                  <span className={`rounded-full px-3 py-1.5 text-xs font-bold ${lastRep.partial ? 'bg-warm-300 text-[#2A1300]' : 'bg-brand-400 text-ink'}`}>
+                    {lastRep.partial ? `Partial · ${lastRep.completion_pct}%` : `Full · ${lastRep.completion_pct}%`}
+                  </span>
+                )}
+              </div>
+              {lastRep.completion_pct != null && (
+                <>
+                  <div className="h-3 rounded-full bg-stage-track">
+                    <div className={`h-3 rounded-full ${lastRep.partial ? 'bg-warm-300' : 'bg-brand-400'}`} style={{ width: `${Math.min(100, lastRep.completion_pct)}%` }} />
+                  </div>
+                  <div className="flex justify-between text-xs text-ink-soft"><span>Rest</span><span>Your calibrated full range</span></div>
+                </>
+              )}
+            </div>
+          )}
+
+          <div className="grid grid-cols-2 gap-3">
+            <div className="rounded-2xl bg-stage-panel p-4"><p className="text-[13px] text-ink-soft">Angle</p><p className="font-display text-3xl font-semibold">{measurement?.joint_angle == null ? '—' : `${measurement.joint_angle.toFixed(0)}°`}</p></div>
+            <div className="rounded-2xl bg-stage-panel p-4"><p className="text-[13px] text-ink-soft">Last rep quality</p><p className="font-display text-3xl font-semibold text-brand-300">{lastRep?.quality_score == null ? '—' : `${Number(lastRep.quality_score).toFixed(0)}%`}</p></div>
+          </div>
+
+          <div className="flex flex-col gap-3 rounded-2xl bg-stage-panel p-4 text-[15px]">
+            <label className="flex items-center justify-between gap-3">
+              Voice guidance
+              <input type="checkbox" checked={voice} onChange={e => { setVoice(e.target.checked); if (!e.target.checked) stopSpeech() }} className="h-5 w-5 accent-brand-400" />
+            </label>
+            {chosenExercise ? (
+              <label className="flex items-center justify-between gap-3">Repetitions to do
+                <select value={targetReps} disabled={busy || status === 'finished'} onChange={e => setTargetReps(Number(e.target.value))} className={field}>
+                  {[3, 5, 8, 10].map(n => <option key={n} value={n}>{n}</option>)}
+                </select>
+              </label>
+            ) : (
+              <label className="flex items-center justify-between gap-3">Arm to analyse
+                <select value={side} disabled={busy || status === 'finished'} onChange={e => setSide(e.target.value)} className={field}>
+                  <option value="right">Right</option><option value="left">Left</option>
+                </select>
+              </label>
+            )}
+            <label className="flex items-start gap-3 text-sm text-ink-soft">
+              <input type="checkbox" checked={consent} disabled={busy} onChange={e => setConsent(e.target.checked)} className="mt-0.5 h-5 w-5 flex-shrink-0 accent-brand-400" />
+              I agree to send camera frames to the AI server for this research session.
+            </label>
+          </div>
+
+          {error && <p role="alert" className="rounded-2xl bg-alert-100 p-4 text-sm text-alert-800">{error}</p>}
+
+          <div className="mt-auto flex flex-col gap-3">
+            <button onClick={start} disabled={busy || status === 'finished' || !consent || (!chosenExercise && !patient?.has_prescription)}
+              className="h-14 rounded-2xl bg-brand-400 font-bold text-ink transition-colors hover:bg-brand-300 disabled:opacity-50">{status === 'starting' ? 'Starting AI…' : 'Start'}</button>
+            <div className="flex gap-3">
+              <button onClick={stop} disabled={status === 'idle' || status === 'saving'}
+                className="h-14 flex-1 rounded-2xl border border-[#3A4B63] font-semibold disabled:opacity-50">Reset</button>
+              <button onClick={save} disabled={!sessionId.current || reps < 1 || status === 'saving'}
+                className="h-14 flex-1 rounded-2xl bg-white font-bold text-stage disabled:opacity-50">{status === 'saving' ? 'Saving…' : 'Finish session'}</button>
+            </div>
+          </div>
+        </aside>
+
         {saved && (
-          <section role="status" className="space-y-3 rounded-xl border border-emerald-700 bg-emerald-950 p-5">
-            <h2 className="text-xl font-bold">Session summary</h2>
-            <p>{saved.saved ? `Saved ${saved.total_reps} repetitions. Your clinician can review this session.` : saved.reason}</p>
+          <section role="status" className="w-full space-y-4 rounded-3xl bg-white p-6 text-ink">
+            <h2 className="font-display text-2xl font-semibold">Session summary</h2>
+            <p>{saved.saved ? `Saved ${saved.total_reps} repetitions. Your physiotherapist can review this session.` : saved.reason}</p>
             {summary && (
               <>
-                <div className="grid grid-cols-3 gap-3">
-                  <div>Repetitions<p className="text-2xl">{summary.total_reps}</p></div>
-                  <div>Mean range of motion<p className="text-2xl">{summary.mean_rom == null ? '—' : `${summary.mean_rom.toFixed(1)}°`}</p></div>
-                  <div>Mean quality<p className="text-2xl">{summary.mean_quality == null ? '—' : summary.mean_quality.toFixed(0)}</p></div>
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                  <div className="rounded-2xl bg-canvas p-4"><p className="text-sm text-muted">Repetitions</p><p className="font-display text-3xl font-semibold">{summary.total_reps}</p></div>
+                  <div className="rounded-2xl bg-canvas p-4"><p className="text-sm text-muted">Mean range of motion</p><p className="font-display text-3xl font-semibold">{summary.mean_rom == null ? '—' : `${summary.mean_rom.toFixed(0)}°`}</p></div>
+                  <div className="rounded-2xl bg-canvas p-4"><p className="text-sm text-muted">Mean quality</p><p className="font-display text-3xl font-semibold text-brand-600">{summary.mean_quality == null ? '—' : summary.mean_quality.toFixed(0)}</p></div>
                 </div>
                 {summary.reps.length > 0 && (
-                  <table className="w-full text-left text-sm">
-                    <thead><tr className="text-slate-300"><th>Rep</th><th>ROM</th><th>Time</th><th>Quality</th><th>Feedback</th></tr></thead>
-                    <tbody>
-                      {summary.reps.map(rep => (
-                        <tr key={rep.rep_number} className="border-t border-emerald-900">
-                          <td>{rep.rep_number}</td>
-                          <td>{rep.rom?.toFixed(0)}°</td>
-                          <td>{rep.duration_s?.toFixed(1)} s</td>
-                          <td>{rep.quality_score?.toFixed?.(0) ?? '—'}</td>
-                          <td>{rep.faults?.length ? rep.faults.join('; ') : 'Good form'}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
+                  <div className="overflow-x-auto">
+                    <table className="w-full min-w-[520px] text-left text-sm">
+                      <thead><tr className="text-xs uppercase tracking-wider text-muted"><th className="py-2">Rep</th><th>ROM</th><th>Time</th><th>Quality</th><th>Feedback</th></tr></thead>
+                      <tbody>
+                        {summary.reps.map(rep => (
+                          <tr key={rep.rep_number} className="border-t border-line">
+                            <td className="py-2">{rep.rep_number}</td>
+                            <td>{rep.rom?.toFixed(0)}°</td>
+                            <td>{rep.duration_s?.toFixed(1)} s</td>
+                            <td>{rep.quality_score?.toFixed?.(0) ?? '—'}</td>
+                            <td>{rep.faults?.length ? rep.faults.join('; ') : 'Good form'}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
                 )}
               </>
             )}
-            <button onClick={() => { cleanup(); setStatus('idle'); setMeasurement(null); setSaved(null) }}
-              className="rounded-lg bg-blue-600 px-5 py-3">Do another set</button>
-            <Link className="ml-4 text-blue-300" to="/patient/session">Back to dashboard</Link>
+            <div className="flex flex-wrap items-center gap-4">
+              <button onClick={() => { cleanup(); setStatus('idle'); setMeasurement(null); setSaved(null) }}
+                className="h-12 rounded-xl bg-brand-600 px-5 font-semibold text-white">Do another set</button>
+              <Link className="font-semibold text-brand-600" to="/patient/session">Back to home</Link>
+            </div>
           </section>
         )}
-        <div className="flex flex-wrap gap-3">
-          <button onClick={start} disabled={busy || status === 'finished' || !consent || (!chosenExercise && !patient?.has_prescription)}
-            className="rounded-lg bg-blue-600 px-5 py-3 disabled:opacity-50">{status === 'starting' ? 'Starting AI…' : 'Start real analysis'}</button>
-          <button onClick={stop} disabled={status === 'idle' || status === 'saving'} className="rounded-lg bg-slate-700 px-5 py-3 disabled:opacity-50">Stop and discard / Reset</button>
-          <button onClick={save} disabled={!sessionId.current || reps < 1 || status === 'saving'}
-            className="rounded-lg bg-emerald-700 px-5 py-3 disabled:opacity-50">{status === 'saving' ? 'Saving…' : 'End session & show summary'}</button>
-        </div>
-        <Link className="block text-blue-300" to="/patient/exercise-demo" onClick={cleanup}>Use the separate simulation instead</Link>
       </main>
     </div>
   )

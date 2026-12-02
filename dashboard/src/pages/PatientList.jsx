@@ -19,25 +19,26 @@ export default function PatientList() {
   const shown = patients.filter(p => matchesSearch(p, query))
 
   return (
-    <div className="p-8 max-w-4xl">
-      <div className="flex items-center justify-between mb-6 gap-4 flex-wrap">
+    <div className="mx-auto max-w-5xl px-6 py-10 md:px-12">
+      <div className="mb-7 flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-semibold text-white">Patients</h1>
-          <p className="text-sm text-slate-500">{patients.length} registered</p>
+          <h1 className="font-display text-4xl font-semibold tracking-tight">Patients</h1>
+          <p className="mt-1 text-sm text-muted">{patients.length} registered</p>
         </div>
+        <label htmlFor="patient-search" className="sr-only">Search patients</label>
         <input
+          id="patient-search"
           type="search"
           value={query}
           onChange={e => setQuery(e.target.value)}
           placeholder="Search by name or patient ID…"
-          aria-label="Search patients"
-          className="w-72 bg-slate-900 border border-slate-700 text-white rounded-lg px-4 py-2.5 text-sm placeholder-slate-600 focus:outline-none focus:border-blue-500"
+          className="h-12 w-80 max-w-full rounded-xl border border-line-strong bg-white px-4 text-[15px] text-ink placeholder-[#8A93A0] focus:border-brand-600 focus:outline-none"
         />
       </div>
 
-      {loading && <p className="text-slate-500 text-sm">Loading…</p>}
+      {loading && <p className="text-sm text-muted">Loading…</p>}
       {!loading && shown.length === 0 && (
-        <div className="bg-slate-900 border border-slate-800 rounded-xl p-10 text-center text-slate-500 text-sm">
+        <div className="rounded-3xl border border-line bg-white p-10 text-center text-sm text-muted">
           {query ? `No patients match “${query}”.` : 'No patients yet.'}
         </div>
       )}
@@ -46,27 +47,27 @@ export default function PatientList() {
         {shown.map(p => (
           <div key={p.id}
             onClick={() => navigate(`/patients/${p.id}`)}
-            className="bg-slate-900 border border-slate-800 rounded-xl px-6 py-4 flex items-center justify-between hover:bg-slate-800 transition-colors cursor-pointer gap-4"
+            className="flex cursor-pointer items-center justify-between gap-4 rounded-2xl border border-line bg-white px-6 py-4 transition-colors hover:border-brand-400"
           >
-            <div className="flex items-center gap-4 min-w-0">
-              <div className="w-10 h-10 rounded-full bg-slate-700 flex items-center justify-center text-sm text-slate-300 font-medium flex-shrink-0">
-                {p.name.split(' ').map(w => w[0]).join('').slice(0, 2)}
+            <div className="flex min-w-0 items-center gap-4">
+              <div className="flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-full bg-brand-100 text-sm font-bold text-brand-700">
+                {p.name.split(' ').map(w => w[0]).join('').slice(0, 2).toUpperCase()}
               </div>
               <div className="min-w-0">
-                <p className="font-medium text-white truncate">{p.name}</p>
-                <p className="text-xs text-slate-500 font-mono">{p.patient_id || `Record #${p.id}`}</p>
+                <p className="truncate font-semibold">{p.name}</p>
+                <p className="text-xs text-muted">{p.patient_id || `Record #${p.id}`}</p>
               </div>
             </div>
-            <div className="flex items-center gap-6 text-sm flex-shrink-0">
-              <div className="text-right hidden sm:block">
-                <p className="text-slate-300">{p.total_sessions} sessions</p>
-                <p className="text-xs text-slate-500">
+            <div className="flex flex-shrink-0 items-center gap-6 text-sm">
+              <div className="hidden text-right sm:block">
+                <p className="font-semibold">{p.total_sessions} sessions</p>
+                <p className="text-xs text-muted">
                   {p.last_session ? `Last: ${new Date(p.last_session).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}` : 'No sessions yet'}
                 </p>
               </div>
               <button
                 onClick={e => { e.stopPropagation(); navigate('/live') }}
-                className="text-xs bg-emerald-950 text-emerald-300 border border-emerald-800 px-3 py-1.5 rounded-lg hover:bg-emerald-900 transition-colors"
+                className="h-10 rounded-xl bg-ink px-4 text-xs font-semibold text-white transition-colors hover:bg-ink-2"
               >
                 Live
               </button>

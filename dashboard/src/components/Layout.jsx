@@ -32,28 +32,28 @@ export default function Layout() {
   }
 
   return (
-    <div className="flex h-screen bg-slate-950 text-slate-100">
-      <aside className="w-60 flex-shrink-0 flex flex-col border-r border-slate-800 bg-slate-950">
-        <div className="flex items-center gap-3 px-5 py-5 border-b border-slate-800">
-          <div className="w-8 h-8 rounded-lg bg-blue-600 flex items-center justify-center flex-shrink-0">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="2" strokeLinecap="round">
-              <path d="M22 12h-4l-3 9L9 3l-3 9H2"/>
+    <div className="flex h-screen flex-col bg-canvas font-sans text-ink md:flex-row">
+      <aside className="flex flex-shrink-0 flex-col bg-ink text-white md:w-64">
+        <div className="flex items-center gap-3 px-6 py-6">
+          <div className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-xl bg-brand-400">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#0E1B2C" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M4 17 L10 8 L14 14 L20 5"/>
             </svg>
           </div>
-          <span className="font-semibold text-white text-sm tracking-tight">PhysioTrack</span>
+          <span className="font-display text-xl font-bold tracking-tight">KinetiQ</span>
         </div>
 
-        <nav className="flex-1 px-3 py-4 space-y-1">
+        <nav aria-label="Main" className="flex flex-1 gap-1 overflow-x-auto px-4 pb-4 md:flex-col md:overflow-visible">
           {NAV.map(({ to, label, icon, exact }) => (
             <NavLink
               key={to}
               to={to}
               end={exact}
               className={({ isActive }) =>
-                `flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm transition-colors ${
+                `flex items-center gap-3 whitespace-nowrap rounded-xl px-4 py-3 text-[15px] transition-colors ${
                   isActive
-                    ? 'bg-blue-600 text-white'
-                    : 'text-slate-400 hover:text-white hover:bg-slate-800'
+                    ? 'bg-ink-2 font-semibold text-white'
+                    : 'text-[#C9D2DE] hover:bg-ink-2 hover:text-white'
                 }`
               }
             >
@@ -63,18 +63,18 @@ export default function Layout() {
           ))}
         </nav>
 
-        <div className="border-t border-slate-800 p-3">
-          <div className="flex items-center gap-3 px-2 py-2">
-            <div className="w-8 h-8 rounded-full bg-blue-900 flex items-center justify-center flex-shrink-0 text-blue-300 text-xs font-bold">
+        <div className="hidden p-4 md:block">
+          <div className="flex items-center gap-3 rounded-2xl bg-ink-3 p-3">
+            <div className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-full bg-brand-400 text-sm font-bold text-ink">
               {physio?.name?.split(' ').map(w => w[0]).join('').slice(0, 2)}
             </div>
-            <div className="flex-1 min-w-0">
-              <p className="text-xs font-medium text-white truncate">{physio?.name}</p>
-              <p className="text-xs text-slate-500 truncate">{physio?.id}</p>
+            <div className="min-w-0 flex-1">
+              <p className="truncate text-sm font-semibold text-white">{physio?.name}</p>
+              <p className="truncate text-xs text-ink-soft">{physio?.id}</p>
             </div>
-            <button onClick={handleLogout} title="Sign out"
-              className="text-slate-500 hover:text-slate-300 transition-colors flex-shrink-0">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
+            <button onClick={handleLogout} title="Sign out" aria-label="Sign out"
+              className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-lg text-ink-soft transition-colors hover:bg-ink-2 hover:text-white">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true">
                 <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/>
                 <polyline points="16,17 21,12 16,7"/>
                 <line x1="21" y1="12" x2="9" y2="12"/>
@@ -84,7 +84,7 @@ export default function Layout() {
         </div>
       </aside>
 
-      <main className="flex-1 overflow-auto bg-slate-950">
+      <main className="min-w-0 flex-1 overflow-auto bg-canvas">
         <Outlet />
       </main>
     </div>

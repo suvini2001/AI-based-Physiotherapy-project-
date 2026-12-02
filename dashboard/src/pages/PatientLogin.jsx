@@ -109,10 +109,10 @@ export default function PatientLogin() {
 
   if (newId) {
     return (
-      <div className="min-h-screen bg-slate-950 flex items-center justify-center p-6 text-white">
-        <div className="w-full max-w-md rounded-2xl border border-slate-800 bg-slate-900 p-8 text-center">
+      <div className="min-h-screen bg-canvas flex items-center justify-center p-6 text-ink">
+        <div className="w-full max-w-md rounded-2xl border border-line bg-white p-8 text-center">
 
-          <div className="mb-5 text-5xl text-emerald-400">
+          <div className="mb-5 text-5xl text-brand-600">
             ✓
           </div>
 
@@ -120,24 +120,24 @@ export default function PatientLogin() {
             Registration Successful!
           </h1>
 
-          <p className="mt-3 text-sm text-slate-400">
-            Your PhysioTrack patient account is ready.
+          <p className="mt-3 text-sm text-[#46515F]">
+            Your KinetiQ patient account is ready.
             Save your Patient ID securely.
           </p>
 
-          <div className="mt-6 rounded-xl bg-slate-800 p-5">
-            <p className="text-xs text-slate-400">
+          <div className="mt-6 rounded-2xl bg-canvas p-5">
+            <p className="text-xs text-[#46515F]">
               Your Patient ID
             </p>
 
-            <p className="mt-2 break-all font-mono text-3xl font-bold text-emerald-400">
+            <p className="mt-2 break-all font-mono text-3xl font-bold text-brand-600">
               {newId}
             </p>
           </div>
 
           <button
             onClick={() => navigate('/patient/session')}
-            className="mt-6 w-full rounded-xl bg-blue-600 px-4 py-3 font-semibold hover:bg-blue-500"
+            className="mt-6 w-full rounded-2xl bg-brand-600 px-4 py-3 font-semibold hover:bg-brand-700"
           >
             Continue to Patient Dashboard
           </button>
@@ -151,35 +151,35 @@ export default function PatientLogin() {
   // ==============================================
 
   return (
-    <div className="min-h-screen bg-slate-950 flex items-center justify-center p-6 text-white">
+    <div className="min-h-screen bg-canvas flex items-center justify-center p-6 text-ink">
 
       <div className="w-full max-w-md">
 
         <div className="mb-8 text-center">
-          <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-blue-600 text-2xl">
+          <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-brand-600 text-2xl">
             +
           </div>
 
           <h1 className="text-3xl font-bold">
-            PhysioTrack
+            KinetiQ
           </h1>
 
-          <p className="mt-2 text-sm text-slate-400">
+          <p className="mt-2 text-sm text-[#46515F]">
             Your physiotherapy exercise portal
           </p>
         </div>
 
-        <div className="rounded-2xl border border-slate-800 bg-slate-900 p-7">
+        <div className="rounded-2xl border border-line bg-white p-7">
 
-          <div className="mb-6 grid grid-cols-2 gap-2 rounded-xl bg-slate-800 p-1">
+          <div className="mb-6 grid grid-cols-2 gap-2 rounded-2xl bg-canvas p-1">
 
             <button
               type="button"
               onClick={() => switchMode('login')}
               className={`rounded-lg py-3 text-sm font-medium ${
                 mode === 'login'
-                  ? 'bg-blue-600 text-white'
-                  : 'text-slate-400'
+                  ? 'bg-brand-600 text-white'
+                  : 'text-[#46515F]'
               }`}
             >
               Login
@@ -190,8 +190,8 @@ export default function PatientLogin() {
               onClick={() => switchMode('register')}
               className={`rounded-lg py-3 text-sm font-medium ${
                 mode === 'register'
-                  ? 'bg-blue-600 text-white'
-                  : 'text-slate-400'
+                  ? 'bg-brand-600 text-white'
+                  : 'text-[#46515F]'
               }`}
             >
               Register
@@ -216,7 +216,7 @@ export default function PatientLogin() {
 
             {mode === 'register' && (
               <div>
-                <label className="mb-2 block text-sm text-slate-300">
+                <label className="mb-2 block text-sm text-[#2B3747]">
                   Full Name
                 </label>
 
@@ -228,14 +228,14 @@ export default function PatientLogin() {
                   maxLength={150}
                   autoComplete="name"
                   placeholder="Enter your full name"
-                  className="w-full rounded-xl border border-slate-700 bg-slate-800 p-3 text-white outline-none focus:border-blue-500"
+                  className="w-full rounded-2xl border border-line-strong bg-canvas p-3 text-ink outline-none focus:border-brand-600"
                 />
               </div>
             )}
 
             {mode === 'login' && (
               <div>
-                <label className="mb-2 block text-sm text-slate-300">
+                <label className="mb-2 block text-sm text-[#2B3747]">
                   Patient ID
                 </label>
 
@@ -246,13 +246,13 @@ export default function PatientLogin() {
                   required
                   autoComplete="username"
                   placeholder="Example: PT439699"
-                  className="w-full rounded-xl border border-slate-700 bg-slate-800 p-3 text-white outline-none focus:border-blue-500"
+                  className="w-full rounded-2xl border border-line-strong bg-canvas p-3 text-ink outline-none focus:border-brand-600"
                 />
               </div>
             )}
 
             <div>
-              <label className="mb-2 block text-sm text-slate-300">
+              <label className="mb-2 block text-sm text-[#2B3747]">
                 Password
               </label>
 
@@ -269,13 +269,13 @@ export default function PatientLogin() {
                     : 'new-password'
                 }
                 placeholder="Enter password"
-                className="w-full rounded-xl border border-slate-700 bg-slate-800 p-3 text-white outline-none focus:border-blue-500"
+                className="w-full rounded-2xl border border-line-strong bg-canvas p-3 text-ink outline-none focus:border-brand-600"
               />
             </div>
 
             {mode === 'register' && (
               <div>
-                <label className="mb-2 block text-sm text-slate-300">
+                <label className="mb-2 block text-sm text-[#2B3747]">
                   Confirm Password
                 </label>
 
@@ -288,13 +288,13 @@ export default function PatientLogin() {
                   maxLength={128}
                   autoComplete="new-password"
                   placeholder="Confirm your password"
-                  className="w-full rounded-xl border border-slate-700 bg-slate-800 p-3 text-white outline-none focus:border-blue-500"
+                  className="w-full rounded-2xl border border-line-strong bg-canvas p-3 text-ink outline-none focus:border-brand-600"
                 />
               </div>
             )}
 
             {mode === 'register' && (
-              <p className="text-xs text-slate-400">
+              <p className="text-xs text-[#46515F]">
                 Use a unique password with at least
                 12 characters.
               </p>
@@ -303,7 +303,7 @@ export default function PatientLogin() {
             {error && (
               <div
                 role="alert"
-                className="rounded-xl border border-red-800 bg-red-950 p-3 text-sm text-red-300"
+                className="rounded-2xl border border-[#F3B8A5] bg-alert-100 p-3 text-sm text-[#B42318]"
               >
                 {error}
               </div>
@@ -312,7 +312,7 @@ export default function PatientLogin() {
             <button
               type="submit"
               disabled={loading}
-              className="w-full rounded-xl bg-blue-600 py-3 font-semibold text-white hover:bg-blue-500 disabled:opacity-50"
+              className="w-full rounded-2xl bg-brand-600 py-3 font-semibold text-white hover:bg-brand-700 disabled:opacity-50"
             >
               {loading
                 ? 'Please wait...'
@@ -325,7 +325,7 @@ export default function PatientLogin() {
 
         </div>
 
-        <p className="mt-5 text-center text-xs text-slate-500">
+        <p className="mt-5 text-center text-xs text-muted">
           Development environment — fictional patient data only.
         </p>
       </div>

@@ -54,8 +54,8 @@ export default function PatientSession() {
 
   if (!patient) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-slate-950">
-        <p className="text-sm text-slate-400">
+      <div className="flex min-h-screen items-center justify-center bg-canvas font-sans">
+        <p className="text-sm text-muted">
           Loading patient information...
         </p>
       </div>
@@ -90,236 +90,129 @@ export default function PatientSession() {
   // TOP NAVIGATION
   // ============================================
 
-  const topBar = (
-    <header className="flex items-center justify-between border-b border-slate-800 px-6 py-4">
-
-      <div className="flex items-center gap-3">
-        <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-blue-600 font-bold text-white">
-          +
-        </div>
-
-        <span className="font-semibold text-white">
-          PhysioTrack
-        </span>
-      </div>
-
-      <div className="flex items-center gap-4">
-        <div className="hidden text-right sm:block">
-          <p className="text-sm font-medium text-white">
-            {patient.name}
-          </p>
-
-          <p className="font-mono text-xs text-slate-500">
-            {patient.patient_id}
-          </p>
-        </div>
-
-        <button
-          type="button"
-          onClick={handleLogout}
-          className="rounded-lg border border-slate-700 px-3 py-2 text-xs text-slate-300 hover:bg-slate-800"
-        >
-          Sign Out
-        </button>
-      </div>
-
-    </header>
-  )
-
-  // ============================================
-  // READY SCREEN
-  // ============================================
+  const firstName = patient.name.split(' ')[0]
+  const goal = feedback?.next_target_reps ?? patient.target_reps
+  const practice = [
+    ['elbow_flexion', 'Elbow', 'left', 'Left arm'], ['elbow_flexion', 'Elbow', 'right', 'Right arm'],
+    ['shoulder_abduction', 'Shoulder', 'left', 'Left side'], ['shoulder_abduction', 'Shoulder', 'right', 'Right side'],
+  ]
 
   return (
-      <div className="min-h-screen bg-slate-950 text-white">
-        {topBar}
-
-        <main className="mx-auto max-w-2xl px-6 py-12">
-
-          <div className="mb-8">
-            <h1 className="text-3xl font-bold">
-              Hello, {patient.name.split(' ')[0]}
-            </h1>
-
-            <p className="mt-2 text-slate-400">
-              Ready for your exercise session?
-            </p>
+    <div className="min-h-screen bg-canvas font-sans text-ink">
+      <header className="flex items-center justify-between border-b border-line bg-white px-5 py-4 sm:px-8">
+        <div className="flex items-center gap-3">
+          <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-brand-400">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#0E1B2C" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 17 L10 8 L14 14 L20 5"/></svg>
           </div>
-
-          {feedback && (
-            <div className="mb-6 rounded-2xl border border-emerald-800 bg-emerald-950 p-5">
-              <p className="mb-2 text-xs text-emerald-400">
-                Feedback from your physiotherapist
-                {feedback.session?.date && ` on your session of ${new Date(feedback.session.date).toLocaleDateString('en-GB', { day: 'numeric', month: 'long' })}`}
-              </p>
-              <p className="whitespace-pre-wrap text-sm text-slate-100">{feedback.message}</p>
-              {feedback.next_target_reps && (
-                <p className="mt-3 inline-block rounded-lg bg-emerald-900 px-3 py-1.5 text-sm font-semibold text-emerald-200">
-                  Today's goal: {feedback.next_target_reps} repetitions
-                </p>
-              )}
-            </div>
-          )}
-
-          {/* LAST SESSION */}
-
-          {lastSession?.date && (
-            <div className="mb-6 rounded-2xl border border-slate-800 bg-slate-900 p-5">
-
-              <p className="mb-2 text-xs text-slate-500">
-                Last Session — {lastSession.measurement_source === 'research_pipeline' ? 'Research AI' : 'Legacy / unverified'}
-              </p>
-
-              <p className="font-medium text-white">
-                {lastSession.total_reps} repetitions
-              </p>
-
-              {lastSession.mean_rom != null && (
-                <p className="mt-1 text-sm text-slate-400">
-                  Mean ROM: {Number(lastSession.mean_rom).toFixed(0)}°
-                </p>
-              )}
-
-              <p className="mt-2 text-xs text-slate-500">
-                {new Date(lastSession.date).toLocaleDateString(
-                  'en-GB',
-                  {
-                    day: 'numeric',
-                    month: 'long',
-                    year: 'numeric',
-                  }
-                )}
-              </p>
-            </div>
-          )}
-
-          {/* PRESCRIPTION */}
-
-          <section className="mb-6 rounded-2xl border border-slate-800 bg-slate-900 p-6">
-
-            <p className="mb-4 text-xs text-slate-400">
-              Today's Prescription
-            </p>
-
-            <div className="mb-5 flex items-center gap-4">
-
-              <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-blue-900 text-2xl text-blue-300">
-                +
-              </div>
-
-              <div>
-                <h2 className="text-lg font-semibold">
-                  {exerciseLabel}
-                </h2>
-
-                <p className="text-sm text-slate-400">
-                  Target: {patient.target_reps ?? '—'} repetitions
-                </p>
-              </div>
-
-            </div>
-
-            {/* INSTRUCTIONS */}
-
-            <div className="space-y-3 rounded-xl bg-slate-800 p-4">
-
-              <h3 className="mb-3 text-sm font-medium text-slate-300">
-                Exercise Instructions
-              </h3>
-
-              {patient.has_prescription && steps.map((step, index) => (
-                <div
-                  key={index}
-                  className="flex gap-3 text-sm text-slate-300"
-                >
-                  <span className="font-mono text-blue-400">
-                    {index + 1}.
-                  </span>
-
-                  <p>{step}</p>
-                </div>
-              ))}
-
-            </div>
-          </section>
-
-          {/* DEVELOPMENT NOTICE */}
-
-          <div className="mb-6 rounded-2xl border border-amber-800 bg-amber-950 p-5">
-
-            <h3 className="mb-2 font-medium text-amber-300">
-              Development Mode
-            </h3>
-
-            <p className="text-sm leading-relaxed text-amber-200">
-              The browser exercise demo uses your device's
-              camera and simulated AI measurements.
-              It does not analyze your movements or save
-              clinical results.
-            </p>
-
-            <p className="mt-3 text-xs text-amber-400">
-              Stop exercising if you experience pain.
-            </p>
-
+          <span className="font-display text-lg font-bold tracking-tight">KinetiQ</span>
+        </div>
+        <div className="flex items-center gap-4">
+          <div className="hidden text-right sm:block">
+            <p className="text-sm font-semibold">{patient.name}</p>
+            <p className="text-xs text-muted">{patient.patient_id}</p>
           </div>
-
-          {/* ERRORS */}
-
-          {error && (
-            <div
-              role="alert"
-              className="mb-5 rounded-xl border border-red-800 bg-red-950 p-4 text-sm text-red-300"
-            >
-              {error}
-            </div>
-          )}
-
-          {/* BROWSER EXERCISE BUTTON */}
-
-          <button
-            type="button"
-            onClick={handleOpenBrowserDemo}
-            disabled={!patient.has_prescription}
-            className="w-full rounded-2xl bg-emerald-600 px-5 py-4 font-semibold text-white transition-colors hover:bg-emerald-500 disabled:opacity-50"
-          >
-            Open Browser Exercise Demo
+          <button type="button" onClick={handleLogout}
+            className="h-10 rounded-xl border border-line-strong px-4 text-sm font-medium hover:bg-canvas">
+            Sign out
           </button>
+        </div>
+      </header>
 
-          <p className="mt-2 text-center text-xs text-slate-500">
-            Browser camera + simulated AI results
-          </p>
+      <main className="mx-auto flex max-w-xl flex-col gap-4 px-5 py-8">
+        <div>
+          <p className="text-sm text-muted">{new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })}</p>
+          <h1 className="mt-1 font-display text-[32px] font-semibold tracking-tight">Hi, {firstName}</h1>
+        </div>
 
-          <section className="mt-6 rounded-xl border border-blue-800 p-5">
-            <h2 className="font-semibold">Real camera exercise</h2>
-            {patient.has_prescription && (
-              <button disabled={!ai?.available} onClick={() => navigate('/patient/exercise-real')}
-                className="mt-3 w-full rounded-lg bg-blue-600 px-4 py-3 disabled:opacity-50">
-                Open Real AI Session — clinician prescription
-              </button>
-            )}
-            <p className="mt-4 text-sm text-amber-200">Free practice: choose an exercise below. Practice sessions are saved so your physiotherapist can review them, but they are not your prescription.</p>
-            <p className="my-3 text-sm text-slate-300">
-              {ai?.available ? 'Choose an exercise and arm. Your camera opens on the next page.' : (ai?.reason || 'Checking the AI runtime…')}
-            </p>
-            {ai && !ai.available && (
-              <div className="mb-4 rounded border border-amber-700 p-3 text-sm text-amber-200" role="status">
-                <p>Real camera exercises require a working AI runtime. In the project terminal, run <code>python scripts/run_web_ai.py --check</code>. Restart the backend if configuration changed, then retry.</p>
-                <button type="button" onClick={() => setAiCheck(n => n + 1)} className="mt-3 rounded bg-blue-600 px-4 py-2 text-white">Retry AI runtime check</button>
+        {feedback && (
+          <section className="rounded-3xl bg-ink p-5 text-white">
+            <div className="flex items-center gap-3">
+              <div className="flex h-9 w-9 items-center justify-center rounded-full bg-brand-400 text-xs font-bold text-ink">
+                {feedback.physio_id?.slice(0, 2) || 'PT'}
               </div>
-            )}
-            <div className="grid grid-cols-2 gap-3">
-              {[['elbow_flexion', 'Elbow', 'left'], ['elbow_flexion', 'Elbow', 'right'],
-                ['shoulder_abduction', 'Shoulder', 'left'], ['shoulder_abduction', 'Shoulder', 'right']].map(([exercise, label, side]) => (
-                <button key={exercise + side} disabled={!ai?.available}
-                  onClick={() => navigate(`/patient/exercise-real?exercise=${exercise}&side=${side}`)}
-                  className="rounded-lg bg-blue-600 px-4 py-4 font-semibold capitalize hover:bg-blue-500 disabled:opacity-50">
-                  {label} · {side} {label === 'Elbow' ? 'arm' : 'shoulder'}
-                </button>
-              ))}
+              <div>
+                <p className="text-sm font-semibold">From your physiotherapist</p>
+                {feedback.session?.date && (
+                  <p className="text-xs text-ink-soft">On your session of {new Date(feedback.session.date).toLocaleDateString('en-GB', { day: 'numeric', month: 'long' })}</p>
+                )}
+              </div>
             </div>
+            <p className="mb-4 mt-4 whitespace-pre-wrap text-[15px] leading-relaxed">{feedback.message}</p>
+            {feedback.next_target_reps && (
+              <p className="inline-block rounded-xl bg-brand-400 px-4 py-2.5 text-[15px] font-bold text-ink">
+                Today's goal: {feedback.next_target_reps} reps
+              </p>
+            )}
           </section>
-        </main>
-      </div>
-    )
+        )}
+
+        <section className="flex flex-col gap-4 rounded-3xl border border-line bg-white p-5">
+          <div className="flex items-center gap-4">
+            <div className="flex h-14 w-14 flex-shrink-0 items-center justify-center rounded-2xl bg-brand-100">
+              <svg width="30" height="30" viewBox="0 0 32 32" aria-hidden="true"><path d="M8 26 L8 16 Q8 10 14 10 L22 6" stroke="#0B7A6F" strokeWidth="3.5" fill="none" strokeLinecap="round" strokeLinejoin="round"/><circle cx="23" cy="6" r="3" fill="#0B7A6F"/></svg>
+            </div>
+            <div className="min-w-0">
+              <p className="text-xs font-semibold uppercase tracking-wider text-muted">Today's prescription</p>
+              <h2 className="font-display text-xl font-semibold">{exerciseLabel}</h2>
+              <p className="text-[13px] text-muted">{patient.has_prescription ? `${goal ?? '—'} reps` : 'Your physiotherapist has not set an exercise yet'}</p>
+            </div>
+          </div>
+          {patient.has_prescription && (
+            <>
+              <ol className="space-y-2 rounded-2xl bg-canvas p-4 text-sm">
+                {steps.map((step, index) => (
+                  <li key={index} className="flex gap-3"><span className="font-semibold text-brand-600">{index + 1}.</span><span>{step}</span></li>
+                ))}
+              </ol>
+              <button type="button" disabled={!ai?.available} onClick={() => navigate('/patient/exercise-real')}
+                className="h-14 rounded-2xl bg-brand-600 text-base font-bold text-white transition-colors hover:bg-brand-700 disabled:opacity-50">
+                Start session
+              </button>
+            </>
+          )}
+        </section>
+
+        {ai && !ai.available && (
+          <div role="status" className="rounded-2xl border border-[#F2D39A] bg-warm-100 p-4 text-sm text-warm-800">
+            <p className="font-semibold">Camera exercises are unavailable right now.</p>
+            <p className="mt-1">{ai.reason}</p>
+            <button type="button" onClick={() => setAiCheck(n => n + 1)}
+              className="mt-3 h-10 rounded-xl bg-ink px-4 font-semibold text-white">Retry AI runtime check</button>
+          </div>
+        )}
+
+        <section>
+          <h2 className="mb-1 text-[15px] font-semibold">Free practice</h2>
+          <p className="mb-3 text-[13px] text-muted">Saved for your physiotherapist to review. Stop if you feel pain.</p>
+          <div className="grid grid-cols-2 gap-2.5">
+            {practice.map(([exercise, label, side, sub]) => (
+              <button key={exercise + side} type="button" disabled={!ai?.available}
+                onClick={() => navigate(`/patient/exercise-real?exercise=${exercise}&side=${side}`)}
+                className="min-h-[64px] rounded-2xl border border-line bg-white px-4 py-3 text-left transition-colors hover:border-brand-400 disabled:opacity-50">
+                <span className="block text-sm font-semibold">{label}</span>
+                <span className="block text-xs text-muted">{sub}</span>
+              </button>
+            ))}
+          </div>
+        </section>
+
+        {lastSession?.date && (
+          <section className="flex justify-between rounded-2xl border border-line bg-white px-5 py-4">
+            <div><p className="text-xs text-muted">Last session</p><p className="font-semibold">{lastSession.total_reps} reps</p></div>
+            <div><p className="text-xs text-muted">Range</p><p className="font-semibold">{lastSession.mean_rom != null ? `${Number(lastSession.mean_rom).toFixed(0)}°` : '—'}</p></div>
+            <div><p className="text-xs text-muted">Date</p><p className="font-semibold">{new Date(lastSession.date).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}</p></div>
+          </section>
+        )}
+
+        {error && (
+          <div role="alert" className="rounded-2xl border border-[#F3B8A5] bg-alert-100 p-4 text-sm text-alert-800">{error}</div>
+        )}
+
+        <button type="button" onClick={handleOpenBrowserDemo} disabled={!patient.has_prescription}
+          className="mt-2 text-sm font-semibold text-brand-600 hover:text-brand-700 disabled:opacity-50">
+          Open the browser simulation demo (no real analysis)
+        </button>
+      </main>
+    </div>
+  )
 }
