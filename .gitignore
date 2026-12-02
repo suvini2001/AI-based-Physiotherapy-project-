@@ -67,3 +67,6 @@ live_frame_log.csv
 
 # Private AI library cache (reused between workers)
 .local-ai-cache/
+
+# stray archives
+*.zip
