@@ -7,5 +7,6 @@ argon2-cffi==25.1.0
 python-jose[cryptography]==3.5.0
 python-multipart==0.0.33
 python-dotenv==1.2.4
+requests==2.34.2  # backend/agents_integration.py posts session events to n8n
 pytest==9.2.0
 httpx==0.28.1

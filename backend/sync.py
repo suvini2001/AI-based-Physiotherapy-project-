@@ -13,7 +13,7 @@ import datetime
 from pathlib import Path
 from typing import List, Optional
 
-from fastapi import APIRouter, Depends, HTTPException, Header
+from fastapi import APIRouter, Depends, HTTPException, Header, Request
 from pydantic import BaseModel, Field
 from sqlalchemy.exc import IntegrityError
 from jose import JWTError, jwt
@@ -27,6 +27,7 @@ ALGORITHM = "HS256"
 ACCESS_TTL_MIN = 15               # short-lived access token
 UPLOAD_DIR = Path(os.getenv("UPLOAD_DIR", "./uploads_chunks"))
 UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
+MAX_CHUNK_BYTES = 1024 * 1024     # 1 MiB per chunk; larger bodies are refused
 
 
 def _patient_secret() -> str:
@@ -126,31 +127,35 @@ def sync(body: SyncRequest, patient_id: int = Depends(current_patient_id), db=De
                             "session_id": existing.id})
             continue
 
-        sess = SessionModel(
-            patient_id=patient_id,            # trust the token, not the payload
-            exercise=s.exercise, total_reps=s.total_reps,
-            mean_rom=s.mean_rom, mean_quality=s.mean_quality, date=s.date,
-            raw_json=json.dumps(s.model_dump()), session_uuid=s.session_uuid,
-        )
-        db.add(sess)
+        # Each session gets its own SAVEPOINT. If this one loses a race on the
+        # unique session_uuid, only the savepoint is rolled back; sessions already
+        # stored earlier in this same batch stay in the transaction and get committed.
+        # (A plain db.rollback() here would undo the whole batch while still
+        # reporting the earlier sessions as "stored".)
         try:
-            db.flush()                        # fires the unique constraint now
+            with db.begin_nested():
+                sess = SessionModel(
+                    patient_id=patient_id,    # trust the token, not the payload
+                    exercise=s.exercise, total_reps=s.total_reps,
+                    mean_rom=s.mean_rom, mean_quality=s.mean_quality, date=s.date,
+                    raw_json=json.dumps(s.model_dump()), session_uuid=s.session_uuid,
+                )
+                db.add(sess)
+                db.flush()                    # fires the unique constraint now
+                for rep in s.reps:
+                    r = Rep(session_id=sess.id, rep_number=rep.rep_number,
+                            max_angle=rep.max_angle, min_angle=rep.min_angle, rom=rep.rom,
+                            duration_s=rep.duration_s, quality_score=rep.quality_score)
+                    db.add(r)
+                    db.flush()
+                    for ftext in rep.faults:
+                        db.add(Fault(rep_id=r.id, fault_text=ftext))
         except IntegrityError:                # a concurrent upload won the race
-            db.rollback()
             dup = db.query(SessionModel).filter(
                 SessionModel.session_uuid == s.session_uuid).first()
             results.append({"session_uuid": s.session_uuid, "status": "duplicate",
                             "session_id": dup.id if dup else None})
             continue
-
-        for rep in s.reps:
-            r = Rep(session_id=sess.id, rep_number=rep.rep_number,
-                    max_angle=rep.max_angle, min_angle=rep.min_angle, rom=rep.rom,
-                    duration_s=rep.duration_s, quality_score=rep.quality_score)
-            db.add(r)
-            db.flush()
-            for ftext in rep.faults:
-                db.add(Fault(rep_id=r.id, fault_text=ftext))
 
         results.append({"session_uuid": s.session_uuid, "status": "stored",
                         "session_id": sess.id})
@@ -166,27 +171,37 @@ def sync(body: SyncRequest, patient_id: int = Depends(current_patient_id), db=De
 # /complete the server concatenates in order and checks the sha256, so a
 # corrupted or partial upload is rejected instead of silently stored.
 # ----------------------------------------------------------------------------
-def _upload_path(upload_id: str) -> Path:
+def _upload_path(upload_id: str, patient_id: int) -> Path:
+    """Folder for one upload, INSIDE the owning patient's folder.
+    The patient id comes from the access token, so one patient can never read,
+    overwrite or complete another patient's upload, even with the same upload_id."""
     safe = "".join(c for c in upload_id if c.isalnum() or c in "-_")[:64]
     if not safe:
         raise HTTPException(400, "Bad upload_id")
-    p = UPLOAD_DIR / safe
-    p.mkdir(exist_ok=True)
+    p = UPLOAD_DIR / str(int(patient_id)) / safe
+    p.mkdir(parents=True, exist_ok=True)
     return p
 
 
 @router.put("/api/upload/{upload_id}/chunk/{index}")
-async def put_chunk(upload_id: str, index: int, body: bytes = b"",
+async def put_chunk(upload_id: str, index: int, request: Request,
                     patient_id: int = Depends(current_patient_id)):
+    # The chunk is the raw request body. (A parameter declared as `body: bytes = b""`
+    # is read by FastAPI as a QUERY parameter, so every chunk was saved as 0 bytes.)
     if index < 0:
         raise HTTPException(400, "Bad chunk index")
-    (_upload_path(upload_id) / f"{index:06d}.part").write_bytes(body)
+    body = bytearray()
+    async for part in request.stream():
+        body.extend(part)
+        if len(body) > MAX_CHUNK_BYTES:
+            raise HTTPException(413, f"Chunk exceeds {MAX_CHUNK_BYTES} bytes")
+    (_upload_path(upload_id, patient_id) / f"{index:06d}.part").write_bytes(bytes(body))
     return {"upload_id": upload_id, "received_index": index, "bytes": len(body)}
 
 
 @router.get("/api/upload/{upload_id}/status")
 def upload_status(upload_id: str, patient_id: int = Depends(current_patient_id)):
-    parts = sorted(int(p.stem) for p in _upload_path(upload_id).glob("*.part"))
+    parts = sorted(int(p.stem) for p in _upload_path(upload_id, patient_id).glob("*.part"))
     return {"upload_id": upload_id, "received": parts, "count": len(parts)}
 
 
@@ -198,7 +213,7 @@ class CompleteUpload(BaseModel):
 @router.post("/api/upload/{upload_id}/complete")
 def complete_upload(upload_id: str, body: CompleteUpload,
                     patient_id: int = Depends(current_patient_id)):
-    folder = _upload_path(upload_id)
+    folder = _upload_path(upload_id, patient_id)
     have = sorted(int(p.stem) for p in folder.glob("*.part"))
     expected = list(range(body.total_chunks))
     missing = [i for i in expected if i not in have]

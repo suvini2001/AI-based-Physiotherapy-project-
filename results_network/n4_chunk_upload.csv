@@ -1,0 +1,5 @@
+scenario,trials,as_expected,rate
+intact,40,40,100.0% (40/40; 95% CI 91-100)
+missing chunk -> rejected (409),40,40,100.0% (40/40; 95% CI 91-100)
+corrupted chunk -> rejected (400),40,40,100.0% (40/40; 95% CI 91-100)
+dropped then resumed -> accepted,40,40,100.0% (40/40; 95% CI 91-100)

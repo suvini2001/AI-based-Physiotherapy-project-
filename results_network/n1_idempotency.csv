@@ -1,0 +1,7 @@
+test,sessions,posts,rows_in_db,reps_in_db,stored,duplicate,correct
+"sequential, each session sent 1x",200,200,200,2000,200,0,True
+"sequential, each session sent 2x",200,400,200,2000,200,200,True
+"sequential, each session sent 5x",200,1000,200,2000,200,800,True
+"sequential, each session sent 10x",200,2000,200,2000,200,1800,True
+"concurrent, 8 threads, same session_uuid",40,320,40,400,40,-,True
+"concurrent batches, 8 threads, [own, shared] each",360,320,360,3600,320,lost after 'stored': 0,True

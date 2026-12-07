@@ -1,0 +1,12 @@
+test,got,expected,passed
+valid device token -> login,200,200,True
+unknown device token -> login,401,401,True
+revoked device token -> login,401,401,True
+sync with valid access token,200,200,True
+sync with no token,401,401,True
+sync with expired token,401,401,True
+sync with wrong role,401,401,True
+sync with wrong signature,401,401,True
+sync with garbage token,401,401,True
+payload claims another patient_id -> stored under token owner,1,1,True
+device revoked after earlier login -> login,401,401,True

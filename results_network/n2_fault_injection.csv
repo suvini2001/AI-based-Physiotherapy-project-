@@ -1,0 +1,9 @@
+loss_rate,mode,queued,delivered,lost,rows_in_db,duplicates,attempts_per_session
+0.0,idempotent (session_uuid kept),200,200,0,200,0,1.0
+0.0,baseline (new id per try),200,200,0,200,0,1.0
+0.1,idempotent (session_uuid kept),200,200,0,200,0,1.1
+0.1,baseline (new id per try),200,200,0,206,6,1.1
+0.3,idempotent (session_uuid kept),200,200,0,200,0,1.43
+0.3,baseline (new id per try),200,200,0,245,45,1.43
+0.5,idempotent (session_uuid kept),200,200,0,200,0,1.92
+0.5,baseline (new id per try),200,200,0,292,92,1.92
