@@ -4,3 +4,4 @@ cases/
 cases_real/
 __pycache__/
 config.yaml
+ada/wf_export/

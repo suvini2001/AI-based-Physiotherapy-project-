@@ -22,9 +22,9 @@ if [ ! -s "$NVM_DIR/nvm.sh" ]; then
   curl -fsSL https://raw.githubusercontent.com/nvm-sh/nvm/v0.40.1/install.sh | NVM_DIR="$NVM_DIR" PROFILE=/dev/null bash
 fi
 . "$NVM_DIR/nvm.sh"
-nvm install 22
-nvm alias default 22
-nvm use 22
+nvm install 24
+nvm alias default 24
+nvm use 24
 node --version
 
 echo "== 3. n8n ${N8N_VERSION}"

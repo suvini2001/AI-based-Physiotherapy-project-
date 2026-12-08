@@ -1,0 +1,593 @@
+{
+  "name": "PhysioTrack Integration — session-completed",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "session-completed",
+        "responseMode": "onReceived",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        -400,
+        0
+      ],
+      "id": "wh000000-0000-0000-0000-0000000000000000",
+      "name": "Webhook",
+      "webhookId": "whid0000-0000-0000-0000-0000000000000000"
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "/**\n * metrics.js — n8n Code node, run mode \"Run Once for All Items\".\n * A1 (analysis path). Computes every number the agents and the rule-flags node read.\n *\n * Input:  one session.completed event (see agents/contract/session_event.v1.schema.json)\n * Output: { ev, metrics } — get_case_file adds the rule flags and prescription on top of this.\n *\n * It reads the event whether it arrives wrapped as { body: {...} } (behind the webhook)\n * or bare (when you pin a fixture and run it from a Manual Trigger), so the same node\n * works in the live flow and in standalone tests.\n */\n\n// ── thresholds: placeholders until a physio agrees them; they live ONLY here ──\nconst CONFIG = {\n  fastRepMaxSeconds: 1.0,                 // a rep shorter than this counts as \"fast\"\n  baselineSessions:  3,                   // how many past sessions define the baseline\n  slopeMinSessions:  3,                   // need at least this many points for a trend slope\n  quality: { good: 0.75, fair: 0.50 },    // mean_quality >= good -> \"good\", >= fair -> \"fair\", else \"poor\"\n};\n\n// ── read the event, wrapped or bare ──\nconst input = $input.first().json;\nconst ev   = input && input.body ? input.body : input;\nconst s    = ev.session || {};\nconst rx   = ev.prescription || {};\nconst reps = Array.isArray(s.reps) ? s.reps : [];\nconst hist = Array.isArray(ev.history) ? ev.history : [];   // newest first (history[0] = most recent past session)\n\n// ── helpers ──\nconst round0 = (x) => (x === null ? null : Math.round(x));\nconst round1 = (x) => (x === null ? null : +x.toFixed(1));\nconst round2 = (x) => (x === null ? null : +x.toFixed(2));\nconst pct    = (num, den) => (den ? (100 * num) / den : null);   // null, never Infinity, when target is 0 or missing\nconst isNum  = (v) => typeof v === \"number\" && !Number.isNaN(v);\n\n// ── fault counts across this session's reps, keyed by stable fault code ──\nconst faultCounts = {};\nfor (const r of reps) {\n  for (const f of (r.faults || [])) {\n    if (f && f.code) faultCounts[f.code] = (faultCounts[f.code] || 0) + 1;\n  }\n}\n\n// ── fast-rep share ──\nconst fastReps     = reps.filter((r) => isNum(r.duration_s) && r.duration_s < CONFIG.fastRepMaxSeconds).length;\nconst fastRepShare = reps.length ? round2(fastReps / reps.length) : null;\n\n// ── ROM slope over history + this session (least squares, oldest first) ──\n// series goes oldest -> newest: past sessions (history reversed) then this session.\nconst series = [...hist].reverse()\n  .map((h) => h.mean_rom)\n  .concat([s.mean_rom])\n  .filter(isNum);\nlet slope = null;\nconst n = series.length;\nif (n >= CONFIG.slopeMinSessions) {\n  const xMean = (n - 1) / 2;\n  const yMean = series.reduce((a, b) => a + b, 0) / n;\n  let num = 0, den = 0;\n  series.forEach((y, x) => { num += (x - xMean) * (y - yMean); den += (x - xMean) ** 2; });\n  slope = den ? round2(num / den) : null;\n}\n\n// ── baseline: mean ROM of the N sessions just before this one (history is newest first) ──\nconst baseWin = hist.slice(0, CONFIG.baselineSessions).map((h) => h.mean_rom).filter(isNum);\nconst baselineRom = baseWin.length ? round1(baseWin.reduce((a, b) => a + b, 0) / baseWin.length) : null;\n\n// ── quality band from mean_quality ──\nlet qualityBand = null;\nif (isNum(s.mean_quality)) {\n  qualityBand = s.mean_quality >= CONFIG.quality.good ? \"good\"\n              : s.mean_quality >= CONFIG.quality.fair ? \"fair\"\n              : \"poor\";\n}\n\n// ── assemble ──\nconst metrics = {\n  reps_vs_target_pct:        round0(pct(s.total_reps, rx.target_reps)),\n  rom_vs_target_pct:         round0(pct(s.mean_rom, rx.target_rom)),\n  fault_counts:              faultCounts,\n  fast_rep_share:            fastRepShare,\n  rom_slope_deg_per_session: slope,          // null when fewer than slopeMinSessions points\n  baseline_rom:              baselineRom,     // null when there is no history\n  quality_band:              qualityBand,     // null when mean_quality is missing\n  incomplete_attempts:       isNum(s.incomplete_attempts) ? s.incomplete_attempts : 0,\n  sessions_in_history:       hist.length,\n};\n\nreturn [{ json: { ev, metrics } }];\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -200,
+        0
+      ],
+      "id": "A1 Metri-cs00-0000-0000-0000000000000000",
+      "name": "A1 Metrics"
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// Person B rule flags (placeholder thresholds). Input {ev, metrics}; adds rule_flags.\nconst d = $input.first().json; const m = d.metrics || {}; const ev = d.ev || {};\nconst flags = [];\nconst targetRom = (ev.prescription && ev.prescription.target_rom) || 120;\nconst evRom = (m.rom_vs_target_pct != null) ? m.rom_vs_target_pct/100*targetRom : null;\nif (m.baseline_rom != null && evRom != null && evRom < m.baseline_rom*0.85)\n  flags.push({code:'ROM_DROP', severity:'high', source:'rule', evidence:'mean ROM >15% below baseline'});\nconst hist = new Set(); (ev.history||[]).forEach(h=>Object.keys(h.fault_counts||{}).forEach(f=>hist.add(f)));\nObject.keys(m.fault_counts||{}).forEach(code=>{ if(!hist.has(code)) flags.push({code:'NEW_COMPENSATION', severity:'medium', source:'rule', evidence:code+' not seen in history'}); });\nif (m.reps_vs_target_pct != null && m.reps_vs_target_pct < 50) flags.push({code:'LOW_COMPLETION', severity:'medium', source:'rule', evidence:'<50% of target reps'});\nif (m.fast_rep_share != null && m.fast_rep_share > 0.5) flags.push({code:'RUSHED_REPS', severity:'low', source:'rule', evidence:'majority of reps too fast'});\nif (m.incomplete_attempts != null && ev.session && ev.session.total_reps != null && m.incomplete_attempts >= ev.session.total_reps)\n  flags.push({code:'MANY_INCOMPLETE', severity:'medium', source:'rule', evidence:'as many incomplete as completed'});\nreturn [{ json: { ...d, rule_flags: flags } }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -20,
+        0
+      ],
+      "id": "Rule Fla-gs00-0000-0000-0000000000000000",
+      "name": "Rule Flags"
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// Assemble the case file the agents read.\nconst d = $input.first().json; const ev = d.ev || {};\nreturn [{ json: { case_file: {\n  prescription: ev.prescription, metrics: d.metrics, rule_flags: d.rule_flags,\n  session: ev.session, history: ev.history,\n} } }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        160,
+        0
+      ],
+      "id": "Build ca-se_f-ile0-0000-0000000000000000",
+      "name": "Build case_file"
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const input=$input.first().json||{}; const cf=input.case_file||input; const m=(cf&&cf.metrics)||{};\nconst slope=m.rom_slope_deg_per_session; const sessions=(m.sessions_in_history!=null)?m.sessions_in_history:0;\nlet trend; if(slope===null||slope===undefined||sessions<2)trend=\"insufficient_data\";\nelse if(slope>0.5)trend=\"improving\"; else if(slope<-0.5)trend=\"declining\"; else trend=\"stable\";\nreturn [{json:{case_file:cf,trend}}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        340,
+        0
+      ],
+      "id": "Set Tren-d000-0000-0000-0000000000000000",
+      "name": "Set Trend"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=A patient finished a session. Case file:\n{{ JSON.stringify($json.case_file) }}\n\nAssess the movement quality and produce the structured output.",
+        "hasOutputParser": true,
+        "options": {
+          "systemMessage": "You are the Assessment agent. You are GIVEN the case file. Use ONLY its numbers; never calculate new ones. Copy quality_band verbatim. Copy fault labels exactly. Do not diagnose or change the prescription. Return quality_band, 1-3 key_findings naming faults, and a 2-3 sentence summary_for_physio.",
+          "maxIterations": 3
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 1.7,
+      "position": [
+        520,
+        -20
+      ],
+      "id": "Assessme-nt A-gent-0000-0000000000000000",
+      "name": "Assessment Agent"
+    },
+    {
+      "parameters": {
+        "modelName": "models/gemini-2.0-flash",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1,
+      "position": [
+        460,
+        220
+      ],
+      "id": "Gemini (-Asse-ssme-nt)0-0000000000000000",
+      "name": "Gemini (Assessment)",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "REPLACE_WITH_YOUR_CREDENTIAL",
+          "name": "Gemini account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "schemaType": "manual",
+        "inputSchema": "{\n  \"type\": \"object\",\n  \"properties\": {\n    \"quality_band\": {\n      \"type\": \"string\",\n      \"enum\": [\n        \"good\",\n        \"fair\",\n        \"poor\"\n      ]\n    },\n    \"key_findings\": {\n      \"type\": \"array\",\n      \"items\": {\n        \"type\": \"string\"\n      },\n      \"minItems\": 0,\n      \"maxItems\": 3\n    },\n    \"summary_for_physio\": {\n      \"type\": \"string\"\n    }\n  },\n  \"required\": [\n    \"quality_band\",\n    \"key_findings\",\n    \"summary_for_physio\"\n  ],\n  \"additionalProperties\": false\n}"
+      },
+      "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
+      "typeVersion": 1.2,
+      "position": [
+        620,
+        220
+      ],
+      "id": "Parser (-Asse-ssme-nt)0-0000000000000000",
+      "name": "Parser (Assessment)"
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const base=$('Set Trend').first().json; const assessment=$input.first().json.output??$input.first().json;\nreturn [{json:{case_file:base.case_file,trend:base.trend,assessment}}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        760,
+        -20
+      ],
+      "id": "Collect -Asse-ssme-nt00-0000000000000000",
+      "name": "Collect Assessment"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=A patient finished a session. Case file:\n{{ JSON.stringify($json.case_file) }}\n\nThe system decided the trend as: {{ $json.trend }} (copy verbatim).\nAssessment findings: {{ JSON.stringify(($json.assessment||{}).key_findings || []) }}.\nExplain the progress and produce the structured output.",
+        "hasOutputParser": true,
+        "options": {
+          "systemMessage": "You are the Progress agent. The trend is ALREADY decided and given to you; copy it verbatim, never recompute. If insufficient_data: return it, empty findings, one sentence that this is an early session. Otherwise name faults that are new or worsening from the case file. Use only given values. Return trend, 0-3 findings, 2-3 sentence summary_for_physio.",
+          "maxIterations": 3
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 1.7,
+      "position": [
+        940,
+        -20
+      ],
+      "id": "Progress- Age-nt00-0000-0000000000000000",
+      "name": "Progress Agent"
+    },
+    {
+      "parameters": {
+        "modelName": "models/gemini-2.0-flash",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1,
+      "position": [
+        880,
+        220
+      ],
+      "id": "Gemini (-Prog-ress-)000-0000000000000000",
+      "name": "Gemini (Progress)",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "REPLACE_WITH_YOUR_CREDENTIAL",
+          "name": "Gemini account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "schemaType": "manual",
+        "inputSchema": "{\n  \"type\": \"object\",\n  \"properties\": {\n    \"trend\": {\n      \"type\": \"string\",\n      \"enum\": [\n        \"improving\",\n        \"stable\",\n        \"declining\",\n        \"insufficient_data\"\n      ]\n    },\n    \"findings\": {\n      \"type\": \"array\",\n      \"items\": {\n        \"type\": \"string\"\n      },\n      \"minItems\": 0,\n      \"maxItems\": 3\n    },\n    \"summary_for_physio\": {\n      \"type\": \"string\"\n    }\n  },\n  \"required\": [\n    \"trend\",\n    \"findings\",\n    \"summary_for_physio\"\n  ],\n  \"additionalProperties\": false\n}"
+      },
+      "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
+      "typeVersion": 1.2,
+      "position": [
+        1040,
+        220
+      ],
+      "id": "Parser (-Prog-ress-)000-0000000000000000",
+      "name": "Parser (Progress)"
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const prev=$('Collect Assessment').first().json; const progress=$input.first().json.output??$input.first().json;\nreturn [{json:{...prev,progress}}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1180,
+        -20
+      ],
+      "id": "Collect -Prog-ress-0000-0000000000000000",
+      "name": "Collect Progress"
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// Build agent_trace: pipeline steps + the Coaching agent's real tool calls (B3 cues, B5 safety).\nconst d = $input.first().json;\nconst line = (o) => JSON.stringify(o ?? {}).slice(0, 160);\nconst trace = [\n  { from: \"pipeline\", to: \"get_case_file\", message: \"load case file\", reply_summary: line(d.case_file && d.case_file.metrics) },\n  { from: \"pipeline\", to: \"set_trend\", message: \"compute trend\", reply_summary: \"trend=\" + d.trend },\n  { from: \"pipeline\", to: \"assessment\", message: \"assess quality\", reply_summary: line(d.assessment) },\n  { from: \"pipeline\", to: \"progress\", message: \"trend + new/worsening faults\", reply_summary: line(d.progress) },\n  { from: \"pipeline\", to: \"coaching\", message: \"draft patient message\", reply_summary: line({ status: (d.coaching || {}).status, rounds_used: (d.coaching || {}).rounds_used }) },\n];\nfor (const c of ((d.coaching || {}).tool_calls || [])) {\n  trace.push({ from: \"coaching\", to: c.tool, message: c.input, reply_summary: c.reply });\n}\ntrace.forEach((t, i) => { t.step = i + 1; });\nreturn [{ json: { ...d, agent_trace: trace } }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1720,
+        -20
+      ],
+      "id": "Build ag-ent_-trac-e000-0000000000000000",
+      "name": "Build agent_trace"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=http://127.0.0.1:18000/api/sessions/{{ $json.session_id }}/insights",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-Agent-Key",
+              "value": "={{ $env.AGENT_KEY }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json) }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2260,
+        -20
+      ],
+      "id": "http0000-0000-0000-0000-0000000000000000",
+      "name": "POST insights to API"
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "m379M6BnCTFVfZh0",
+          "mode": "list",
+          "cachedResultUrl": "/workflow/m379M6BnCTFVfZh0",
+          "cachedResultName": "B4-Coaching Agent_with_Safety Agent"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "findings": "={{ [].concat(($json.assessment || {}).key_findings || [], ($json.progress || {}).findings || []).join('; ') }}",
+            "rule_flags": "={{ $json.case_file.rule_flags || [] }}",
+            "quality_band": "={{ ($json.case_file.metrics || {}).quality_band || 'unknown' }}",
+            "trend": "={{ $json.trend }}",
+            "fault_codes": "={{ Object.keys(($json.case_file.metrics || {}).fault_counts || {}) }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "findings",
+              "displayName": "findings",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "rule_flags",
+              "displayName": "rule_flags",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "array"
+            },
+            {
+              "id": "quality_band",
+              "displayName": "quality_band",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "trend",
+              "displayName": "trend",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "fault_codes",
+              "displayName": "fault_codes",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "array"
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.4,
+      "position": [
+        1360,
+        -20
+      ],
+      "id": "c8723966-1faf-41e9-8f6d-0ea2d925c43a",
+      "name": "Coaching + Safety (B4)"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Merge B4's result (Coaching agent + Safety reviews) back onto the case.\n// The tool calls come from the agent's intermediate steps, so the trace and\n// rounds_used record what really happened, not what the model says happened.\nconst prev = $('Collect Progress').first().json;\nconst out = $input.first().json || {};\nlet c = out.output ?? out;\nif (typeof c === 'string') { try { c = JSON.parse(c); } catch (e) { c = { patient_message: c }; } }\nconst steps = Array.isArray(out.intermediateSteps) ? out.intermediateSteps : [];\nconst calls = steps.map(s => ({\n  tool: String((s.action && (s.action.tool || s.action.name)) || 'tool'),\n  input: JSON.stringify((s.action && (s.action.toolInput ?? s.action.input)) ?? {}).slice(0, 200),\n  reply: (typeof s.observation === 'string' ? s.observation : JSON.stringify(s.observation ?? '')).slice(0, 200),\n}));\nconst safetyCalls = calls.filter(x => /safety/i.test(x.tool)).length;\nreturn [{ json: { ...prev, coaching: {\n  patient_message: c.patient_message || '',\n  status: c.status || 'pending_review',\n  rounds_used: steps.length ? safetyCalls : (c.rounds_used ?? null),\n  tool_calls: calls,\n} } }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1540,
+        -20
+      ],
+      "id": "70c1967f-afd4-4e61-80b7-6ec377b91554",
+      "name": "Collect Coaching"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Prepare B7's input. Trend, quality band and rule flags come from CODE (case_file),\n// never from the agents. case_numbers lets B7 check numbers in the physio summaries.\nconst MODEL = \"SET_ME: assessment/progress model + coaching/safety model, temperature\";\nconst WORKFLOW_VERSION = \"int-2\";\nconst d = $input.first().json;\nconst ev = $('Webhook').first().json.body || {};\nconst cf = d.case_file || {}, m = cf.metrics || {};\nreturn [{ json: {\n  coaching_output: (d.coaching || {}).patient_message || \"\",\n  coaching_status: (d.coaching || {}).status || \"pending_review\",\n  rounds_used: (d.coaching || {}).rounds_used ?? null,\n  rule_flags: cf.rule_flags || [],\n  metrics: m,\n  case_numbers: { session: cf.session || {}, prescription: cf.prescription || {}, history: cf.history || [] },\n  session_id: ev.session && ev.session.session_id,\n  request_id: ev.request_id,\n  assessment_summary: (d.assessment || {}).summary_for_physio || \"\",\n  progress_summary: (d.progress || {}).summary_for_physio || \"\",\n  quality_band: m.quality_band || \"unknown\",\n  trend: d.trend,\n  agent_trace: d.agent_trace || [],\n  start_time: Date.now(),\n  model: MODEL,\n  workflow_version: WORKFLOW_VERSION\n} }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1900,
+        -20
+      ],
+      "id": "a95f4ced-1549-4d69-8902-e889435a3246",
+      "name": "Prepare B7 input"
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "68hz6JUFTBgXGqw3",
+          "mode": "list",
+          "cachedResultUrl": "/workflow/68hz6JUFTBgXGqw3",
+          "cachedResultName": "B7-Final Check"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {},
+          "matchingColumns": [],
+          "schema": [],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.4,
+      "position": [
+        2080,
+        -20
+      ],
+      "id": "99be02d3-b649-49f0-8d9a-60f6f8c36ce7",
+      "name": "Final Check (B7)"
+    }
+  ],
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "A1 Metrics",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "A1 Metrics": {
+      "main": [
+        [
+          {
+            "node": "Rule Flags",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Rule Flags": {
+      "main": [
+        [
+          {
+            "node": "Build case_file",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build case_file": {
+      "main": [
+        [
+          {
+            "node": "Set Trend",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Set Trend": {
+      "main": [
+        [
+          {
+            "node": "Assessment Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gemini (Assessment)": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Assessment Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parser (Assessment)": {
+      "ai_outputParser": [
+        [
+          {
+            "node": "Assessment Agent",
+            "type": "ai_outputParser",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Assessment Agent": {
+      "main": [
+        [
+          {
+            "node": "Collect Assessment",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Collect Assessment": {
+      "main": [
+        [
+          {
+            "node": "Progress Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gemini (Progress)": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Progress Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parser (Progress)": {
+      "ai_outputParser": [
+        [
+          {
+            "node": "Progress Agent",
+            "type": "ai_outputParser",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Progress Agent": {
+      "main": [
+        [
+          {
+            "node": "Collect Progress",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Collect Progress": {
+      "main": [
+        [
+          {
+            "node": "Coaching + Safety (B4)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build agent_trace": {
+      "main": [
+        [
+          {
+            "node": "Prepare B7 input",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Coaching + Safety (B4)": {
+      "main": [
+        [
+          {
+            "node": "Collect Coaching",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Collect Coaching": {
+      "main": [
+        [
+          {
+            "node": "Build agent_trace",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare B7 input": {
+      "main": [
+        [
+          {
+            "node": "Final Check (B7)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Final Check (B7)": {
+      "main": [
+        [
+          {
+            "node": "POST insights to API",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {},
+  "tags": []
+}
