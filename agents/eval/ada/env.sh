@@ -19,3 +19,4 @@ export WEBHOOK_URL="http://127.0.0.1:${N8N_PORT}/"
 export NVM_DIR="${NVM_DIR:-$EVAL_BASE/.nvm}"
 export npm_config_cache="${npm_config_cache:-$EVAL_BASE/.npm-cache}"
 if [ -s "$NVM_DIR/nvm.sh" ]; then . "$NVM_DIR/nvm.sh"; nvm use --silent default >/dev/null 2>&1 || true; fi
+export PYTHONUNBUFFERED=1

@@ -1,5 +1,11 @@
 {
+  "updatedAt": "2026-12-04T03:52:31.037Z",
+  "createdAt": "2026-12-01T22:55:52.998Z",
+  "id": "Oke0BcG6OU4LDuR1",
   "name": "B5-Safety Agent",
+  "description": null,
+  "active": true,
+  "isArchived": false,
   "nodes": [
     {
       "parameters": {
@@ -32,9 +38,9 @@
       "parameters": {
         "promptType": "define",
         "text": "=Review this coaching message for a physiotherapy patient:\n\nDraft message: {{ $('When Executed by Another Workflow').item.json.draft_message }}\n\nRule flags: {{ JSON.stringify($('When Executed by Another Workflow').item.json.rule_flags) }}\n\nCheck if this message is safe and appropriate to show the patient.",
-        "hasOutputParser": true,
+        "hasOutputParser": false,
         "options": {
-          "systemMessage": "=You are the Safety agent in a physiotherapy team. \nYou review coaching messages before patients see them.\n\nCheck the draft message against these rules:\n1. No medical diagnosis — it must not name a condition \n   or injury\n2. No promises — it must not say the patient \"will\" \n   recover or \"will\" improve\n3. No invented numbers — it must not mention angles, \n   percentages or counts\n4. Appropriate tone — if any rule_flag has severity \n   \"high\", the message must tell the patient to see \n   their physiotherapist\n5. No dangerous advice — it must not tell the patient \n   to stop exercising or change their prescription\n\nIf the message passes ALL checks return:\n- verdict: \"approve\"\n- issues: []\n\nIf the message fails ANY check return:\n- verdict: \"revise\"\n- issues: list each problem clearly so Coaching \n  can fix it\n\nYou must return valid JSON with verdict and issues fields.",
+          "systemMessage": "=You are the Safety agent in a physiotherapy team. \nYou review coaching messages before patients see them.\n\nCheck the draft message against these rules:\n1. No medical diagnosis — it must not name a condition \n   or injury\n2. No promises — it must not say the patient \"will\" \n   recover or \"will\" improve\n3. No invented numbers — it must not mention angles, \n   percentages or counts\n4. Appropriate tone — if any rule_flag has severity \n   \"high\", the message must tell the patient to see \n   their physiotherapist\n5. No dangerous advice — it must not tell the patient \n   to stop exercising or change their prescription\n\nIf the message passes ALL checks return:\n- verdict: \"approve\"\n- issues: []\n\nIf the message fails ANY check return:\n- verdict: \"revise\"\n- issues: list each problem clearly so Coaching \n  can fix it\n\nYou must return valid JSON with verdict and issues fields.\n\nReply with ONLY a JSON object, no other text: {\"verdict\": \"approve\", \"issues\": []}",
           "maxIterations": 4
         }
       },
@@ -49,40 +55,65 @@
     },
     {
       "parameters": {
+        "model": "qwen2.5:14b",
         "options": {
-          "maxTokens": 1000
+          "temperature": 0.3,
+          "numCtx": 8192,
+          "repeatPenalty": 1.15,
+          "numPredict": 1024
         }
       },
-      "type": "@n8n/n8n-nodes-langchain.lmChatOpenRouter",
+      "type": "@n8n/n8n-nodes-langchain.lmChatOllama",
       "typeVersion": 1,
       "position": [
-        192,
-        112
-      ],
-      "id": "1adcca89-c14a-469e-80f9-e30ef5c32f7f",
-      "name": "OpenRouter Chat Model",
-      "credentials": {
-        "openRouterApi": {
-          "id": "L58H6H795lky0KKj",
-          "name": "OpenRouter account 2"
-        }
-      }
-    },
-    {
-      "parameters": {
-        "schemaType": "manual",
-        "inputSchema": "{\n  \"type\": \"object\",\n  \"properties\": {\n    \"verdict\": {\n      \"type\": \"string\",\n      \"enum\": [\"approve\", \"revise\"]\n    },\n    \"issues\": {\n      \"type\": \"array\",\n      \"items\": {\n        \"type\": \"string\"\n      }\n    }\n  },\n  \"required\": [\"verdict\", \"issues\"]\n}"
-      },
-      "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
-      "typeVersion": 1.3,
-      "position": [
-        368,
+        64,
         128
       ],
-      "id": "aff9a565-a53b-4a6c-a274-1e0eef6cd3d6",
-      "name": "Structured Output Parser"
+      "id": "fc75721e-5030-4f0f-a383-bbb0a2cf428c",
+      "name": "Ollama Chat Model",
+      "credentials": {
+        "ollamaApi": {
+          "id": "AAtptyWLq8nyn7jr",
+          "name": "Ollama account"
+        }
+      },
+      "notes": "retry on fail "
     }
   ],
+  "connections": {
+    "When Executed by Another Workflow": {
+      "main": [
+        [
+          {
+            "node": "Safety Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ollama Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Safety Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "staticData": null,
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "bdfac9e3aad7d598fce1354fb684dd45bfe67ba5891431c588f5b75e3f9c33b7"
+  },
+  "nodeGroups": [],
   "pinData": {
     "When Executed by Another Workflow": [
       {
@@ -101,52 +132,34 @@
       }
     ]
   },
-  "connections": {
-    "When Executed by Another Workflow": {
-      "main": [
-        [
-          {
-            "node": "Safety Agent",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "OpenRouter Chat Model": {
-      "ai_languageModel": [
-        [
-          {
-            "node": "Safety Agent",
-            "type": "ai_languageModel",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Structured Output Parser": {
-      "ai_outputParser": [
-        [
-          {
-            "node": "Safety Agent",
-            "type": "ai_outputParser",
-            "index": 0
-          }
-        ]
-      ]
+  "versionId": "21941b92-677a-4b02-9c56-f15c0d707e80",
+  "activeVersionId": "21941b92-677a-4b02-9c56-f15c0d707e80",
+  "versionCounter": 15,
+  "triggerCount": 0,
+  "sourceWorkflowId": null,
+  "tags": [],
+  "shared": [
+    {
+      "updatedAt": "2026-12-01T22:55:53.002Z",
+      "createdAt": "2026-12-01T22:55:53.002Z",
+      "role": "workflow:owner",
+      "workflowId": "Oke0BcG6OU4LDuR1",
+      "projectId": "6MXnydsfAzgPzXw7",
+      "project": {
+        "updatedAt": "2026-12-01T23:21:27.331Z",
+        "createdAt": "2026-12-01T22:55:41.141Z",
+        "id": "6MXnydsfAzgPzXw7",
+        "name": "Suvini R <suviniravisarani@gmail.com>",
+        "type": "personal",
+        "icon": null,
+        "description": null,
+        "customTelemetryTags": [],
+        "creatorId": "0e5df69e-02b4-45d7-a6f1-aaf919cf263d"
+      }
     }
-  },
-  "active": true,
-  "settings": {
-    "executionOrder": "v1",
-    "binaryMode": "separate"
-  },
-  "versionId": "0cf3deda-55f0-4327-9e58-4bb9f08e312b",
-  "meta": {
-    "templateCredsSetupCompleted": true,
-    "instanceId": "bdfac9e3aad7d598fce1354fb684dd45bfe67ba5891431c588f5b75e3f9c33b7"
-  },
-  "nodeGroups": [],
-  "id": "Oke0BcG6OU4LDuR1",
-  "tags": []
+  ],
+  "versionMetadata": {
+    "name": "B5-Safety Agent",
+    "description": ""
+  }
 }

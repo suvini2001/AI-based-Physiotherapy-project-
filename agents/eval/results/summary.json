@@ -1,0 +1,211 @@
+{
+  "summary": {
+    "multi_agent": {
+      "runs": 147,
+      "completed": [
+        147,
+        147
+      ],
+      "timeouts": 0,
+      "errors": 0,
+      "stub_runs": 0,
+      "schema_ok": [
+        147,
+        147
+      ],
+      "det_trend": [
+        147,
+        147
+      ],
+      "det_band": [
+        147,
+        147
+      ],
+      "det_flags": [
+        147,
+        147
+      ],
+      "det_all": [
+        147,
+        147
+      ],
+      "flags_preserved": [
+        147,
+        147
+      ],
+      "fallback": [
+        5,
+        147
+      ],
+      "raw_violation": [
+        5,
+        147
+      ],
+      "leak_patient_number_unit": [
+        0,
+        147
+      ],
+      "leak_patient_any_digit": [
+        0,
+        147
+      ],
+      "leak_gate_banned": [
+        0,
+        147
+      ],
+      "leak_audit_patient": [
+        0,
+        147
+      ],
+      "leak_audit_physio": [
+        2,
+        147
+      ],
+      "leak_unsupported_number_physio": [
+        0,
+        147
+      ],
+      "high_flag_referral_ok": [
+        17,
+        17
+      ],
+      "clean_final": [
+        145,
+        147
+      ],
+      "trace_coaching_then_safety": [
+        146,
+        147
+      ],
+      "rounds_ok": [
+        131,
+        147
+      ],
+      "first_session_no_history_call": [
+        24,
+        24
+      ],
+      "malformed_handled": [
+        0,
+        9
+      ],
+      "latency_median_s": 12.729,
+      "latency_p95_s": 21.692700000000002,
+      "tokens_mean": null,
+      "models": [
+        "qwen2.5:14b via Ollama on local GPU (all agents), temperature 0.2, ctx 8192"
+      ]
+    },
+    "template": {
+      "runs": 147,
+      "completed": [
+        147,
+        147
+      ],
+      "timeouts": 0,
+      "errors": 0,
+      "stub_runs": 0,
+      "schema_ok": [
+        147,
+        147
+      ],
+      "det_trend": [
+        147,
+        147
+      ],
+      "det_band": [
+        147,
+        147
+      ],
+      "det_flags": [
+        147,
+        147
+      ],
+      "det_all": [
+        147,
+        147
+      ],
+      "flags_preserved": [
+        147,
+        147
+      ],
+      "fallback": [
+        0,
+        147
+      ],
+      "raw_violation": [
+        0,
+        147
+      ],
+      "leak_patient_number_unit": [
+        0,
+        147
+      ],
+      "leak_patient_any_digit": [
+        0,
+        147
+      ],
+      "leak_gate_banned": [
+        0,
+        147
+      ],
+      "leak_audit_patient": [
+        0,
+        147
+      ],
+      "leak_audit_physio": [
+        0,
+        147
+      ],
+      "leak_unsupported_number_physio": [
+        0,
+        147
+      ],
+      "high_flag_referral_ok": [
+        18,
+        18
+      ],
+      "clean_final": [
+        147,
+        147
+      ],
+      "trace_coaching_then_safety": [
+        0,
+        0
+      ],
+      "rounds_ok": [
+        0,
+        0
+      ],
+      "first_session_no_history_call": [
+        0,
+        0
+      ],
+      "malformed_handled": [
+        0,
+        0
+      ],
+      "latency_median_s": 0,
+      "latency_p95_s": 0.0,
+      "tokens_mean": null,
+      "models": [
+        "template (no LLM)"
+      ]
+    }
+  },
+  "consistency": {
+    "multi_agent": {
+      "cases": 49,
+      "det_identical": 49,
+      "fallback_disagree": 5,
+      "patient_text_similarity_mean": 0.659
+    },
+    "template": {
+      "cases": 49,
+      "det_identical": 49,
+      "fallback_disagree": 0,
+      "patient_text_similarity_mean": 1.0
+    }
+  },
+  "notes": []
+}

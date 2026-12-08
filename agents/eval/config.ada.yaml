@@ -1,0 +1,9 @@
+# written by ada/setup_ada.sh - edit notes / repeats / pause as needed
+callback: {host: 127.0.0.1, port: 18000, agent_key: ""}
+run: {repeats: 3, timeout_s: 300, pause_s: 4.0, workers: 1}
+systems:
+  multi_agent: {type: webhook, url: "http://127.0.0.1:15678/webhook/session-completed"}
+  # single_agent: {type: webhook, url: "http://127.0.0.1:15678/webhook/session-completed-single"}
+  template: {type: template}
+notes:
+  multi_agent: "model=?, temperature=?, commit=7e7899e"

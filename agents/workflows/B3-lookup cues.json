@@ -1,5 +1,11 @@
 {
+  "updatedAt": "2026-12-01T22:55:50.065Z",
+  "createdAt": "2026-12-01T22:55:50.065Z",
+  "id": "e9n9IuRjcUeVLGEK",
   "name": "B3-lookup cues",
+  "description": null,
+  "active": true,
+  "isArchived": false,
   "nodes": [
     {
       "parameters": {
@@ -35,18 +41,6 @@
       "name": "Code in JavaScript"
     }
   ],
-  "pinData": {
-    "When Executed by Another Workflow": [
-      {
-        "json": {
-          "fault_codes": [
-            "TRUNK_LEAN",
-            "TOO_FAST"
-          ]
-        }
-      }
-    ]
-  },
   "connections": {
     "When Executed by Another Workflow": {
       "main": [
@@ -60,16 +54,55 @@
       ]
     }
   },
-  "active": true,
   "settings": {
     "executionOrder": "v1",
     "binaryMode": "separate"
   },
-  "versionId": "59b01e14-697d-4344-966c-af41461783ae",
+  "staticData": null,
   "meta": {
     "instanceId": "bdfac9e3aad7d598fce1354fb684dd45bfe67ba5891431c588f5b75e3f9c33b7"
   },
   "nodeGroups": [],
-  "id": "e9n9IuRjcUeVLGEK",
-  "tags": []
+  "pinData": {
+    "When Executed by Another Workflow": [
+      {
+        "json": {
+          "fault_codes": [
+            "TRUNK_LEAN",
+            "TOO_FAST"
+          ]
+        }
+      }
+    ]
+  },
+  "versionId": "295700e6-862f-450c-ae2b-db7b73361f10",
+  "activeVersionId": "295700e6-862f-450c-ae2b-db7b73361f10",
+  "versionCounter": 1,
+  "triggerCount": 0,
+  "sourceWorkflowId": null,
+  "tags": [],
+  "shared": [
+    {
+      "updatedAt": "2026-12-01T22:55:50.067Z",
+      "createdAt": "2026-12-01T22:55:50.067Z",
+      "role": "workflow:owner",
+      "workflowId": "e9n9IuRjcUeVLGEK",
+      "projectId": "6MXnydsfAzgPzXw7",
+      "project": {
+        "updatedAt": "2026-12-01T23:21:27.331Z",
+        "createdAt": "2026-12-01T22:55:41.141Z",
+        "id": "6MXnydsfAzgPzXw7",
+        "name": "Suvini R <suviniravisarani@gmail.com>",
+        "type": "personal",
+        "icon": null,
+        "description": null,
+        "customTelemetryTags": [],
+        "creatorId": "0e5df69e-02b4-45d7-a6f1-aaf919cf263d"
+      }
+    }
+  ],
+  "versionMetadata": {
+    "name": "B3-lookup cues",
+    "description": null
+  }
 }

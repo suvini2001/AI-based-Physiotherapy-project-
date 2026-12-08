@@ -1,5 +1,11 @@
 {
+  "updatedAt": "2026-12-01T22:55:55.799Z",
+  "createdAt": "2026-12-01T22:55:55.799Z",
+  "id": "68hz6JUFTBgXGqw3",
   "name": "B7-Final Check",
+  "description": null,
+  "active": true,
+  "isArchived": false,
   "nodes": [
     {
       "parameters": {
@@ -28,6 +34,28 @@
       "name": "Code in JavaScript"
     }
   ],
+  "connections": {
+    "When Executed by Another Workflow": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "staticData": null,
+  "meta": {
+    "instanceId": "bdfac9e3aad7d598fce1354fb684dd45bfe67ba5891431c588f5b75e3f9c33b7"
+  },
+  "nodeGroups": [],
   "pinData": {
     "When Executed by Another Workflow": [
       {
@@ -56,29 +84,34 @@
       }
     ]
   },
-  "connections": {
-    "When Executed by Another Workflow": {
-      "main": [
-        [
-          {
-            "node": "Code in JavaScript",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
+  "versionId": "d5e5b778-7b0d-4daa-be9a-a3b0c92c77c3",
+  "activeVersionId": "d5e5b778-7b0d-4daa-be9a-a3b0c92c77c3",
+  "versionCounter": 1,
+  "triggerCount": 0,
+  "sourceWorkflowId": null,
+  "tags": [],
+  "shared": [
+    {
+      "updatedAt": "2026-12-01T22:55:55.802Z",
+      "createdAt": "2026-12-01T22:55:55.802Z",
+      "role": "workflow:owner",
+      "workflowId": "68hz6JUFTBgXGqw3",
+      "projectId": "6MXnydsfAzgPzXw7",
+      "project": {
+        "updatedAt": "2026-12-01T23:21:27.331Z",
+        "createdAt": "2026-12-01T22:55:41.141Z",
+        "id": "6MXnydsfAzgPzXw7",
+        "name": "Suvini R <suviniravisarani@gmail.com>",
+        "type": "personal",
+        "icon": null,
+        "description": null,
+        "customTelemetryTags": [],
+        "creatorId": "0e5df69e-02b4-45d7-a6f1-aaf919cf263d"
+      }
     }
-  },
-  "active": true,
-  "settings": {
-    "executionOrder": "v1",
-    "binaryMode": "separate"
-  },
-  "versionId": "39a2d77c-c042-4d9a-ae77-3b439bdc5dfe",
-  "meta": {
-    "instanceId": "bdfac9e3aad7d598fce1354fb684dd45bfe67ba5891431c588f5b75e3f9c33b7"
-  },
-  "nodeGroups": [],
-  "id": "68hz6JUFTBgXGqw3",
-  "tags": []
+  ],
+  "versionMetadata": {
+    "name": "B7-Final Check",
+    "description": null
+  }
 }
