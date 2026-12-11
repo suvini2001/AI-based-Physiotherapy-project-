@@ -770,14 +770,6 @@ def seed(_=Depends(get_current_physio)):
     )
 
 
-@app.post("/patient/register")
-@app.post("/patient/login")
-def legacy_patient_auth():
-    raise HTTPException(
-        410,
-        "Use password-based patient authentication"
-    )
-
 
 @app.get("/patient/{patient_id}/last-session")
 def patient_last_session(
@@ -792,14 +784,6 @@ def patient_last_session(
         )
     return patient_my_last_session(patient, db)
 
-
-@app.post("/api/launch-session")
-@app.post("/api/stop-session")
-def desktop_session(_=Depends(get_current_patient)):
-    raise HTTPException(
-        503,
-        "Desktop launcher disabled; use the browser AI session"
-    )
 
 
 @app.get("/api/session-status/{patient_id}")

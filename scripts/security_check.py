@@ -8,6 +8,8 @@ Checks:
   2. .env is not committed to git
   3. Legacy unauthenticated endpoints are removed
   4. BACKUP_PASSWORD is set and strong enough
+  5. Security headers are added to every response
+  6. CORS allows only listed origins (no wildcard)
 """
 import os
 import sys
@@ -125,6 +127,45 @@ check(
     "BACKUP_DIR_2 (second copy) is configured",
     bool(backup_dir_2),
     "Set BACKUP_DIR_2 in backend/.env" if not backup_dir_2 else "",
+)
+
+
+# ── Check 5: Security headers ────────────────────────────────
+print("\n[5] Checking security headers ...")
+
+for header in (
+    "X-Content-Type-Options",
+    "X-Frame-Options",
+    "Referrer-Policy",
+    "Permissions-Policy",
+    "Content-Security-Policy",
+    "Strict-Transport-Security",
+):
+    check(
+        f"Header set in main.py: {header}",
+        header in main_py,
+        f"{header} is not set in backend/main.py" if header not in main_py else "",
+    )
+
+
+# ── Check 6: CORS is not wide open ───────────────────────────
+print("\n[6] Checking CORS ...")
+
+cors_env = os.environ.get("CORS_ORIGINS", "")
+check(
+    "CORS_ORIGINS is set in the environment",
+    bool(cors_env),
+    "Set CORS_ORIGINS in backend/.env to your real site address" if not cors_env else "",
+)
+check(
+    "CORS does not allow every origin (*)",
+    "*" not in cors_env.split(",") and 'allow_origins=["*"]' not in main_py,
+    "Wildcard origin found" if ("*" in cors_env.split(",") or 'allow_origins=["*"]' in main_py) else "",
+)
+check(
+    "CORS has no localhost origin when deployed",
+    not (os.environ.get("DEPLOYED") == "1" and "localhost" in cors_env),
+    "Remove localhost from CORS_ORIGINS on the server" if (os.environ.get("DEPLOYED") == "1" and "localhost" in cors_env) else "",
 )
 
 

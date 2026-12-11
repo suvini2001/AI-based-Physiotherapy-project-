@@ -110,6 +110,46 @@ app.add_middleware(
 
 
 # ============================================================
+# SECURITY HEADERS
+# Added after CORS so they are applied to every HTTP response.
+# ============================================================
+
+_DOC_PATHS = ("/docs", "/redoc", "/openapi.json")
+
+
+@app.middleware("http")
+async def add_security_headers(request, call_next):
+    response = await call_next(request)
+    h = response.headers
+
+    h["X-Content-Type-Options"] = "nosniff"          # no guessing file types
+    h["X-Frame-Options"] = "DENY"                    # cannot be shown inside another site
+    h["Referrer-Policy"] = "no-referrer"             # do not leak page addresses
+    # The exercise page needs the camera; everything else is switched off.
+    h["Permissions-Policy"] = "camera=(self), microphone=(), geolocation=()"
+
+    if not request.url.path.startswith(_DOC_PATHS):
+        # The API only returns data, never pages, so lock everything down.
+        h["Content-Security-Policy"] = (
+            "default-src 'none'; frame-ancestors 'none'"
+        )
+
+    # Health data must not be kept in shared caches or the back button.
+    if request.url.path.startswith(("/api/", "/auth/", "/patient/")):
+        h.setdefault("Cache-Control", "no-store")
+
+    # Tell browsers to use HTTPS only when we really are on HTTPS
+    # (Caddy sets X-Forwarded-Proto).
+    if (
+        request.url.scheme == "https"
+        or request.headers.get("x-forwarded-proto") == "https"
+    ):
+        h["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains"
+
+    return response
+
+
+# ============================================================
 # EXISTING CLINICIAN AUTHENTICATION
 # ============================================================
 

@@ -1,6 +1,6 @@
 # Network-layer evaluation
 
-Run: 2026-12-07T10:58:54, sessions=200, seed=1, runtime 111 s. Database: PostgreSQL 17.11 (throwaway database physio_neteval_27bc1641, dropped afterwards). Fictional data, real routes of backend/sync.py.
+Run: 2026-12-07T14:24:37, sessions=200, seed=1, runtime 103 s. Database: PostgreSQL 17.11 (throwaway database physio_neteval_9129832b, dropped afterwards). Fictional data, real routes of backend/sync.py.
 
 ## N1 Idempotent sync (same session sent repeatedly)
 
@@ -34,7 +34,7 @@ Half the failures lose the request, half lose the response after the server stor
 
 | queued | stored_first_flush | duplicate_second_flush | rows_in_db | flush_seconds |
 |---|---|---|---|---|
-| 200 | 200 | 200 | 200 | 1.524 |
+| 200 | 200 | 200 | 200 | 1.733 |
 
 ## N3 Authentication and authorisation
 
@@ -67,10 +67,10 @@ Passed 11/11.
 
 | reps_in_session | json_bytes | median_ms | p95_ms |
 |---|---|---|---|
-| 5 | 889 | 13.5 | 33.1 |
-| 10 | 1547 | 15.5 | 35.7 |
-| 20 | 2869 | 20.8 | 43.9 |
-| 50 | 6877 | 36.2 | 52.4 |
+| 5 | 889 | 12.9 | 33.7 |
+| 10 | 1547 | 15.2 | 33.8 |
+| 20 | 2869 | 20.2 | 42.0 |
+| 50 | 6877 | 35.5 | 51.7 |
 
 ## N6 Live frame format
 

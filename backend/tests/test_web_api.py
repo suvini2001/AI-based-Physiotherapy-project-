@@ -96,14 +96,14 @@ def test_reads_require_auth(client, path):
     assert client.get(path).status_code == 401
 
 
-@pytest.mark.parametrize('path', ['/api/sessions', '/api/live_frame', '/api/launch-session', '/api/stop-session', '/api/seed', '/api/prescriptions'])
+@pytest.mark.parametrize('path', ['/api/sessions', '/api/live_frame',  '/api/seed', '/api/prescriptions'])
 def test_writes_require_auth(client, path):
     assert client.post(path, json={}).status_code == 401
 
 
 @pytest.mark.parametrize('path', ['/patient/register', '/patient/login'])
 def test_legacy_auth_disabled(client, path):
-    assert client.post(path, json={'name': 'Anyone'}).status_code == 410
+    assert client.post(path, json={'name': 'Anyone'}).status_code == 404
 
 
 def test_simulation_and_forged_uploads_never_persist(client):

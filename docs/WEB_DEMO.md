@@ -43,7 +43,7 @@ Patient tokens are held in sessionStorage; no cached patient profile is trusted.
 
 ## Disabled legacy paths
 
-- `/patient/login` and `/patient/register`: HTTP 410; use password-based endpoints.
+- `/patient/login` and `/patient/register`: HTTP 404; use password-based endpoints.
 - Patient history: authenticated `/patient/me/last-session`; the compatibility ID route checks ownership.
 - Session uploads, desktop launch/stop, and live frame writes: authentication required, then HTTP 503. There is no accepted client payload that saves simulated measurements.
 - Live websocket: closed with policy violation, no shared cross-patient broadcast.
