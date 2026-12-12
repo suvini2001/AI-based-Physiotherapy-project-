@@ -1,5 +1,5 @@
 {
-  "run_at": "2026-12-12T16:37:49+00:00",
+  "run_at": "2026-12-12T18:11:09+00:00",
   "label": "local",
   "rows": [
     {
@@ -11,11 +11,11 @@
       "kbps": "",
       "stall": "",
       "frames_sent": 600,
-      "frames_delivered": 595,
-      "delivered_pct": 99.2,
-      "e2e_p50_ms": 3.7,
-      "e2e_p95_ms": 5.7,
-      "e2e_max_ms": 11.5,
+      "frames_delivered": 591,
+      "delivered_pct": 98.5,
+      "e2e_p50_ms": 6.1,
+      "e2e_p95_ms": 7.9,
+      "e2e_max_ms": 18.9,
       "warmup_excluded_s": 2.0,
       "server_skipped": 0,
       "reps_sent": 23,
@@ -26,17 +26,17 @@
       "level_changes": 0,
       "reconnects": 0,
       "fixed_level": "",
-      "frames_per_s_delivered": 9.92,
+      "frames_per_s_delivered": 9.85,
       "skeleton_source": "real recording",
-      "doctor_wire_kB_per_min": 77.6,
+      "doctor_wire_kB_per_min": 77.4,
       "doctor_wire_up_kB_per_min": 0.6,
-      "publisher_wire_kB_per_min": 80.6,
-      "doctor_app_kB_per_min": 203.2,
-      "doctor_app_frames_kB_per_min": 11.9,
-      "doctor_app_pose_kB_per_min": 180.1,
+      "publisher_wire_kB_per_min": 80.3,
+      "doctor_app_kB_per_min": 202.2,
+      "doctor_app_frames_kB_per_min": 11.8,
+      "doctor_app_pose_kB_per_min": 179.2,
       "doctor_app_events_kB_per_min": 2.7,
-      "doctor_app_control_kB_per_min": 8.4,
-      "publisher_app_kB_per_min": 215.6,
+      "doctor_app_control_kB_per_min": 8.5,
+      "publisher_app_kB_per_min": 214.5,
       "doctor_kbps": 10.3,
       "publisher_kbps": 10.7,
       "crashed": false
@@ -52,9 +52,9 @@
       "frames_sent": 600,
       "frames_delivered": 600,
       "delivered_pct": 100.0,
-      "e2e_p50_ms": 36.9,
-      "e2e_p95_ms": 45.7,
-      "e2e_max_ms": 48.1,
+      "e2e_p50_ms": 39.9,
+      "e2e_p95_ms": 48.4,
+      "e2e_max_ms": 69.6,
       "warmup_excluded_s": 2.0,
       "server_skipped": 0,
       "reps_sent": 23,
@@ -67,9 +67,9 @@
       "fixed_level": "",
       "frames_per_s_delivered": 10.0,
       "skeleton_source": "real recording",
-      "doctor_wire_kB_per_min": 78.6,
+      "doctor_wire_kB_per_min": 78.7,
       "doctor_wire_up_kB_per_min": 0.6,
-      "publisher_wire_kB_per_min": 81.3,
+      "publisher_wire_kB_per_min": 81.4,
       "doctor_app_kB_per_min": 205.5,
       "doctor_app_frames_kB_per_min": 12.0,
       "doctor_app_pose_kB_per_min": 182.2,
@@ -77,7 +77,7 @@
       "doctor_app_control_kB_per_min": 8.5,
       "publisher_app_kB_per_min": 217.4,
       "doctor_kbps": 10.5,
-      "publisher_kbps": 10.8,
+      "publisher_kbps": 10.9,
       "crashed": false
     },
     {
@@ -91,9 +91,48 @@
       "frames_sent": 600,
       "frames_delivered": 600,
       "delivered_pct": 100.0,
-      "e2e_p50_ms": 156.5,
-      "e2e_p95_ms": 188.2,
-      "e2e_max_ms": 200.7,
+      "e2e_p50_ms": 158.1,
+      "e2e_p95_ms": 191.2,
+      "e2e_max_ms": 205.7,
+      "warmup_excluded_s": 2.0,
+      "server_skipped": 0,
+      "reps_sent": 23,
+      "reps_delivered": 23,
+      "events_complete": true,
+      "worst_level": 0,
+      "final_level": 0,
+      "level_changes": 0,
+      "reconnects": 0,
+      "fixed_level": "",
+      "frames_per_s_delivered": 10.0,
+      "skeleton_source": "real recording",
+      "doctor_wire_kB_per_min": 78.7,
+      "doctor_wire_up_kB_per_min": 0.6,
+      "publisher_wire_kB_per_min": 81.4,
+      "doctor_app_kB_per_min": 206.0,
+      "doctor_app_frames_kB_per_min": 12.0,
+      "doctor_app_pose_kB_per_min": 182.6,
+      "doctor_app_events_kB_per_min": 2.7,
+      "doctor_app_control_kB_per_min": 8.6,
+      "publisher_app_kB_per_min": 217.4,
+      "doctor_kbps": 10.5,
+      "publisher_kbps": 10.9,
+      "crashed": false
+    },
+    {
+      "label": "256k",
+      "profile": "256k",
+      "duration_s": 60.0,
+      "delay_ms": 200,
+      "jitter_ms": 60,
+      "kbps": 256,
+      "stall": "",
+      "frames_sent": 600,
+      "frames_delivered": 600,
+      "delivered_pct": 100.0,
+      "e2e_p50_ms": 209.5,
+      "e2e_p95_ms": 259.0,
+      "e2e_max_ms": 264.0,
       "warmup_excluded_s": 2.0,
       "server_skipped": 0,
       "reps_sent": 23,
@@ -108,31 +147,31 @@
       "skeleton_source": "real recording",
       "doctor_wire_kB_per_min": 78.6,
       "doctor_wire_up_kB_per_min": 0.6,
-      "publisher_wire_kB_per_min": 81.2,
-      "doctor_app_kB_per_min": 206.0,
+      "publisher_wire_kB_per_min": 81.4,
+      "doctor_app_kB_per_min": 205.8,
       "doctor_app_frames_kB_per_min": 12.0,
-      "doctor_app_pose_kB_per_min": 182.6,
+      "doctor_app_pose_kB_per_min": 182.3,
       "doctor_app_events_kB_per_min": 2.7,
-      "doctor_app_control_kB_per_min": 8.6,
+      "doctor_app_control_kB_per_min": 8.7,
       "publisher_app_kB_per_min": 217.4,
       "doctor_kbps": 10.5,
-      "publisher_kbps": 10.8,
+      "publisher_kbps": 10.9,
       "crashed": false
     },
     {
-      "label": "256k",
-      "profile": "256k",
+      "label": "64k",
+      "profile": "64k",
       "duration_s": 60.0,
-      "delay_ms": 200,
-      "jitter_ms": 60,
-      "kbps": 256,
+      "delay_ms": 300,
+      "jitter_ms": 80,
+      "kbps": 64,
       "stall": "",
       "frames_sent": 600,
       "frames_delivered": 600,
       "delivered_pct": 100.0,
-      "e2e_p50_ms": 206.4,
-      "e2e_p95_ms": 257.1,
-      "e2e_max_ms": 268.8,
+      "e2e_p50_ms": 311.1,
+      "e2e_p95_ms": 379.1,
+      "e2e_max_ms": 385.4,
       "warmup_excluded_s": 2.0,
       "server_skipped": 0,
       "reps_sent": 23,
@@ -145,56 +184,17 @@
       "fixed_level": "",
       "frames_per_s_delivered": 10.0,
       "skeleton_source": "real recording",
-      "doctor_wire_kB_per_min": 78.5,
+      "doctor_wire_kB_per_min": 78.6,
       "doctor_wire_up_kB_per_min": 0.6,
-      "publisher_wire_kB_per_min": 81.3,
-      "doctor_app_kB_per_min": 205.6,
+      "publisher_wire_kB_per_min": 81.4,
+      "doctor_app_kB_per_min": 205.8,
       "doctor_app_frames_kB_per_min": 12.0,
       "doctor_app_pose_kB_per_min": 182.3,
-      "doctor_app_events_kB_per_min": 2.7,
-      "doctor_app_control_kB_per_min": 8.6,
+      "doctor_app_events_kB_per_min": 2.8,
+      "doctor_app_control_kB_per_min": 8.7,
       "publisher_app_kB_per_min": 217.4,
       "doctor_kbps": 10.5,
-      "publisher_kbps": 10.8,
-      "crashed": false
-    },
-    {
-      "label": "64k",
-      "profile": "64k",
-      "duration_s": 60.0,
-      "delay_ms": 300,
-      "jitter_ms": 80,
-      "kbps": 64,
-      "stall": "",
-      "frames_sent": 407,
-      "frames_delivered": 397,
-      "delivered_pct": 97.5,
-      "e2e_p50_ms": 312.5,
-      "e2e_p95_ms": 379.4,
-      "e2e_max_ms": 919.7,
-      "warmup_excluded_s": 2.0,
-      "server_skipped": 0,
-      "reps_sent": 16,
-      "reps_delivered": 16,
-      "events_complete": true,
-      "worst_level": 0,
-      "final_level": 0,
-      "level_changes": 0,
-      "reconnects": 1,
-      "fixed_level": "",
-      "frames_per_s_delivered": 6.62,
-      "skeleton_source": "real recording",
-      "doctor_wire_kB_per_min": 53.2,
-      "doctor_wire_up_kB_per_min": 1.0,
-      "publisher_wire_kB_per_min": 55.1,
-      "doctor_app_kB_per_min": 136.1,
-      "doctor_app_frames_kB_per_min": 7.9,
-      "doctor_app_pose_kB_per_min": 120.6,
-      "doctor_app_events_kB_per_min": 1.9,
-      "doctor_app_control_kB_per_min": 5.7,
-      "publisher_app_kB_per_min": 145.5,
-      "doctor_kbps": 7.1,
-      "publisher_kbps": 7.3,
+      "publisher_kbps": 10.9,
       "crashed": false
     },
     {
@@ -205,35 +205,35 @@
       "jitter_ms": 150,
       "kbps": 16,
       "stall": "",
-      "frames_sent": 4,
-      "frames_delivered": 0,
-      "delivered_pct": 0.0,
-      "e2e_p50_ms": "",
-      "e2e_p95_ms": "",
-      "e2e_max_ms": "",
+      "frames_sent": 600,
+      "frames_delivered": 600,
+      "delivered_pct": 100.0,
+      "e2e_p50_ms": 573.4,
+      "e2e_p95_ms": 649.3,
+      "e2e_max_ms": 698.4,
       "warmup_excluded_s": 2.0,
       "server_skipped": 0,
-      "reps_sent": 0,
-      "reps_delivered": 0,
+      "reps_sent": 23,
+      "reps_delivered": 23,
       "events_complete": true,
       "worst_level": 0,
       "final_level": 0,
       "level_changes": 0,
-      "reconnects": 1,
+      "reconnects": 0,
       "fixed_level": "",
-      "frames_per_s_delivered": 0.0,
+      "frames_per_s_delivered": 10.0,
       "skeleton_source": "real recording",
-      "doctor_wire_kB_per_min": 1.4,
-      "doctor_wire_up_kB_per_min": 0.9,
-      "publisher_wire_kB_per_min": 1.4,
-      "doctor_app_kB_per_min": 0.2,
-      "doctor_app_frames_kB_per_min": 0.0,
-      "doctor_app_pose_kB_per_min": 0.0,
-      "doctor_app_events_kB_per_min": 0.0,
-      "doctor_app_control_kB_per_min": 0.2,
-      "publisher_app_kB_per_min": 1.3,
-      "doctor_kbps": 0.2,
-      "publisher_kbps": 0.2,
+      "doctor_wire_kB_per_min": 78.6,
+      "doctor_wire_up_kB_per_min": 0.6,
+      "publisher_wire_kB_per_min": 81.4,
+      "doctor_app_kB_per_min": 205.9,
+      "doctor_app_frames_kB_per_min": 12.0,
+      "doctor_app_pose_kB_per_min": 182.3,
+      "doctor_app_events_kB_per_min": 2.8,
+      "doctor_app_control_kB_per_min": 8.8,
+      "publisher_app_kB_per_min": 217.4,
+      "doctor_kbps": 10.5,
+      "publisher_kbps": 10.9,
       "crashed": false
     },
     {
@@ -245,34 +245,34 @@
       "kbps": 6,
       "stall": "",
       "frames_sent": 600,
-      "frames_delivered": 0,
-      "delivered_pct": 0.0,
-      "e2e_p50_ms": "",
-      "e2e_p95_ms": "",
-      "e2e_max_ms": "",
+      "frames_delivered": 153,
+      "delivered_pct": 25.5,
+      "e2e_p50_ms": 3271.4,
+      "e2e_p95_ms": 6549.0,
+      "e2e_max_ms": 7114.5,
       "warmup_excluded_s": 2.0,
       "server_skipped": 0,
       "reps_sent": 23,
-      "reps_delivered": 0,
-      "events_complete": false,
-      "worst_level": 0,
-      "final_level": 0,
-      "level_changes": 0,
+      "reps_delivered": 23,
+      "events_complete": true,
+      "worst_level": 3,
+      "final_level": 3,
+      "level_changes": 3,
       "reconnects": 0,
       "fixed_level": "",
-      "frames_per_s_delivered": 0.0,
+      "frames_per_s_delivered": 2.55,
       "skeleton_source": "real recording",
-      "doctor_wire_kB_per_min": 1.6,
-      "doctor_wire_up_kB_per_min": 0.8,
-      "publisher_wire_kB_per_min": 0.4,
-      "doctor_app_kB_per_min": 14.4,
-      "doctor_app_frames_kB_per_min": 0.0,
-      "doctor_app_pose_kB_per_min": 0.0,
-      "doctor_app_events_kB_per_min": 0.0,
-      "doctor_app_control_kB_per_min": 14.4,
-      "publisher_app_kB_per_min": 0.1,
-      "doctor_kbps": 0.2,
-      "publisher_kbps": 0.1,
+      "doctor_wire_kB_per_min": 13.6,
+      "doctor_wire_up_kB_per_min": 0.6,
+      "publisher_wire_kB_per_min": 14.2,
+      "doctor_app_kB_per_min": 33.5,
+      "doctor_app_frames_kB_per_min": 3.1,
+      "doctor_app_pose_kB_per_min": 24.3,
+      "doctor_app_events_kB_per_min": 2.8,
+      "doctor_app_control_kB_per_min": 3.3,
+      "publisher_app_kB_per_min": 33.6,
+      "doctor_kbps": 1.8,
+      "publisher_kbps": 1.9,
       "crashed": false
     },
     {
@@ -284,34 +284,34 @@
       "kbps": 1500,
       "stall": "5s every 20s",
       "frames_sent": 600,
-      "frames_delivered": 0,
-      "delivered_pct": 0.0,
-      "e2e_p50_ms": "",
-      "e2e_p95_ms": "",
-      "e2e_max_ms": "",
+      "frames_delivered": 235,
+      "delivered_pct": 39.2,
+      "e2e_p50_ms": 107.0,
+      "e2e_p95_ms": 4205.6,
+      "e2e_max_ms": 5097.2,
       "warmup_excluded_s": 2.0,
       "server_skipped": 0,
       "reps_sent": 23,
-      "reps_delivered": 0,
-      "events_complete": false,
+      "reps_delivered": 23,
+      "events_complete": true,
       "worst_level": 3,
       "final_level": 3,
       "level_changes": 3,
       "reconnects": 0,
       "fixed_level": "",
-      "frames_per_s_delivered": 0.0,
+      "frames_per_s_delivered": 3.92,
       "skeleton_source": "real recording",
-      "doctor_wire_kB_per_min": 1.1,
-      "doctor_wire_up_kB_per_min": 0.8,
-      "publisher_wire_kB_per_min": 0.0,
-      "doctor_app_kB_per_min": 5.7,
-      "doctor_app_frames_kB_per_min": 0.0,
-      "doctor_app_pose_kB_per_min": 0.0,
-      "doctor_app_events_kB_per_min": 0.0,
-      "doctor_app_control_kB_per_min": 5.7,
-      "publisher_app_kB_per_min": 0.0,
-      "doctor_kbps": 0.2,
-      "publisher_kbps": 0.0,
+      "doctor_wire_kB_per_min": 26.5,
+      "doctor_wire_up_kB_per_min": 0.6,
+      "publisher_wire_kB_per_min": 28.5,
+      "doctor_app_kB_per_min": 67.9,
+      "doctor_app_frames_kB_per_min": 4.7,
+      "doctor_app_pose_kB_per_min": 56.0,
+      "doctor_app_events_kB_per_min": 2.8,
+      "doctor_app_control_kB_per_min": 4.5,
+      "publisher_app_kB_per_min": 72.8,
+      "doctor_kbps": 3.5,
+      "publisher_kbps": 3.8,
       "crashed": false
     }
   ],
@@ -588,7 +588,7 @@
         0
       ],
       [
-        7.3,
+        7.2,
         0
       ],
       [
@@ -596,7 +596,745 @@
         0
       ],
       [
-        9.3,
+        9.2,
+        0
+      ],
+      [
+        10.2,
+        0
+      ],
+      [
+        11.2,
+        0
+      ],
+      [
+        12.2,
+        0
+      ],
+      [
+        13.2,
+        0
+      ],
+      [
+        14.3,
+        0
+      ],
+      [
+        15.3,
+        0
+      ],
+      [
+        16.2,
+        0
+      ],
+      [
+        17.2,
+        0
+      ],
+      [
+        18.3,
+        0
+      ],
+      [
+        19.2,
+        0
+      ],
+      [
+        20.2,
+        0
+      ],
+      [
+        21.2,
+        0
+      ],
+      [
+        22.2,
+        0
+      ],
+      [
+        23.2,
+        0
+      ],
+      [
+        24.2,
+        0
+      ],
+      [
+        25.2,
+        0
+      ],
+      [
+        26.2,
+        0
+      ],
+      [
+        27.2,
+        0
+      ],
+      [
+        28.2,
+        0
+      ],
+      [
+        29.2,
+        0
+      ],
+      [
+        30.2,
+        0
+      ],
+      [
+        31.2,
+        0
+      ],
+      [
+        32.2,
+        0
+      ],
+      [
+        33.2,
+        0
+      ],
+      [
+        34.2,
+        0
+      ],
+      [
+        35.2,
+        0
+      ],
+      [
+        36.2,
+        0
+      ],
+      [
+        37.2,
+        0
+      ],
+      [
+        38.2,
+        0
+      ],
+      [
+        39.2,
+        0
+      ],
+      [
+        40.2,
+        0
+      ],
+      [
+        41.2,
+        0
+      ],
+      [
+        42.2,
+        0
+      ],
+      [
+        43.2,
+        0
+      ],
+      [
+        44.2,
+        0
+      ],
+      [
+        45.2,
+        0
+      ],
+      [
+        46.3,
+        0
+      ],
+      [
+        47.2,
+        0
+      ],
+      [
+        48.2,
+        0
+      ],
+      [
+        49.2,
+        0
+      ],
+      [
+        50.2,
+        0
+      ],
+      [
+        51.2,
+        0
+      ],
+      [
+        52.2,
+        0
+      ],
+      [
+        53.2,
+        0
+      ],
+      [
+        54.2,
+        0
+      ],
+      [
+        55.2,
+        0
+      ],
+      [
+        56.2,
+        0
+      ],
+      [
+        57.2,
+        0
+      ],
+      [
+        58.2,
+        0
+      ],
+      [
+        59.2,
+        0
+      ],
+      [
+        60.2,
+        0
+      ],
+      [
+        61.3,
+        0
+      ]
+    ],
+    "3g": [
+      [
+        1.7,
+        0
+      ],
+      [
+        2.7,
+        0
+      ],
+      [
+        3.6,
+        0
+      ],
+      [
+        4.7,
+        0
+      ],
+      [
+        5.7,
+        0
+      ],
+      [
+        6.7,
+        0
+      ],
+      [
+        7.7,
+        0
+      ],
+      [
+        8.7,
+        0
+      ],
+      [
+        9.8,
+        0
+      ],
+      [
+        10.7,
+        0
+      ],
+      [
+        11.8,
+        0
+      ],
+      [
+        12.7,
+        0
+      ],
+      [
+        13.7,
+        0
+      ],
+      [
+        14.7,
+        0
+      ],
+      [
+        15.7,
+        0
+      ],
+      [
+        16.7,
+        0
+      ],
+      [
+        17.7,
+        0
+      ],
+      [
+        18.7,
+        0
+      ],
+      [
+        19.7,
+        0
+      ],
+      [
+        20.7,
+        0
+      ],
+      [
+        21.7,
+        0
+      ],
+      [
+        22.7,
+        0
+      ],
+      [
+        23.7,
+        0
+      ],
+      [
+        24.7,
+        0
+      ],
+      [
+        25.7,
+        0
+      ],
+      [
+        26.7,
+        0
+      ],
+      [
+        27.8,
+        0
+      ],
+      [
+        28.7,
+        0
+      ],
+      [
+        29.7,
+        0
+      ],
+      [
+        30.7,
+        0
+      ],
+      [
+        31.8,
+        0
+      ],
+      [
+        32.7,
+        0
+      ],
+      [
+        33.7,
+        0
+      ],
+      [
+        34.7,
+        0
+      ],
+      [
+        35.7,
+        0
+      ],
+      [
+        36.7,
+        0
+      ],
+      [
+        37.7,
+        0
+      ],
+      [
+        38.8,
+        0
+      ],
+      [
+        39.7,
+        0
+      ],
+      [
+        40.7,
+        0
+      ],
+      [
+        41.8,
+        0
+      ],
+      [
+        42.7,
+        0
+      ],
+      [
+        43.8,
+        0
+      ],
+      [
+        44.7,
+        0
+      ],
+      [
+        45.7,
+        0
+      ],
+      [
+        46.7,
+        0
+      ],
+      [
+        47.7,
+        0
+      ],
+      [
+        48.8,
+        0
+      ],
+      [
+        49.7,
+        0
+      ],
+      [
+        50.7,
+        0
+      ],
+      [
+        51.8,
+        0
+      ],
+      [
+        52.7,
+        0
+      ],
+      [
+        53.7,
+        0
+      ],
+      [
+        54.7,
+        0
+      ],
+      [
+        55.7,
+        0
+      ],
+      [
+        56.7,
+        0
+      ],
+      [
+        57.7,
+        0
+      ],
+      [
+        58.7,
+        0
+      ],
+      [
+        59.7,
+        0
+      ],
+      [
+        60.8,
+        0
+      ],
+      [
+        61.7,
+        0
+      ]
+    ],
+    "256k": [
+      [
+        1.9,
+        0
+      ],
+      [
+        2.9,
+        0
+      ],
+      [
+        3.9,
+        0
+      ],
+      [
+        5.0,
+        0
+      ],
+      [
+        5.9,
+        0
+      ],
+      [
+        6.9,
+        0
+      ],
+      [
+        7.9,
+        0
+      ],
+      [
+        8.9,
+        0
+      ],
+      [
+        9.9,
+        0
+      ],
+      [
+        10.9,
+        0
+      ],
+      [
+        11.9,
+        0
+      ],
+      [
+        12.9,
+        0
+      ],
+      [
+        13.9,
+        0
+      ],
+      [
+        14.9,
+        0
+      ],
+      [
+        15.9,
+        0
+      ],
+      [
+        16.9,
+        0
+      ],
+      [
+        17.9,
+        0
+      ],
+      [
+        18.9,
+        0
+      ],
+      [
+        20.0,
+        0
+      ],
+      [
+        20.9,
+        0
+      ],
+      [
+        21.9,
+        0
+      ],
+      [
+        22.9,
+        0
+      ],
+      [
+        23.9,
+        0
+      ],
+      [
+        24.9,
+        0
+      ],
+      [
+        25.9,
+        0
+      ],
+      [
+        26.9,
+        0
+      ],
+      [
+        27.9,
+        0
+      ],
+      [
+        28.9,
+        0
+      ],
+      [
+        29.9,
+        0
+      ],
+      [
+        30.9,
+        0
+      ],
+      [
+        31.9,
+        0
+      ],
+      [
+        32.9,
+        0
+      ],
+      [
+        33.9,
+        0
+      ],
+      [
+        34.9,
+        0
+      ],
+      [
+        35.8,
+        0
+      ],
+      [
+        36.9,
+        0
+      ],
+      [
+        37.9,
+        0
+      ],
+      [
+        38.9,
+        0
+      ],
+      [
+        39.9,
+        0
+      ],
+      [
+        40.9,
+        0
+      ],
+      [
+        41.9,
+        0
+      ],
+      [
+        42.9,
+        0
+      ],
+      [
+        43.9,
+        0
+      ],
+      [
+        44.9,
+        0
+      ],
+      [
+        45.9,
+        0
+      ],
+      [
+        46.9,
+        0
+      ],
+      [
+        47.9,
+        0
+      ],
+      [
+        48.9,
+        0
+      ],
+      [
+        50.0,
+        0
+      ],
+      [
+        50.9,
+        0
+      ],
+      [
+        51.8,
+        0
+      ],
+      [
+        52.9,
+        0
+      ],
+      [
+        53.9,
+        0
+      ],
+      [
+        54.9,
+        0
+      ],
+      [
+        55.9,
+        0
+      ],
+      [
+        56.9,
+        0
+      ],
+      [
+        57.9,
+        0
+      ],
+      [
+        58.9,
+        0
+      ],
+      [
+        59.9,
+        0
+      ],
+      [
+        60.9,
+        0
+      ],
+      [
+        61.9,
+        0
+      ],
+      [
+        62.9,
+        0
+      ]
+    ],
+    "64k": [
+      [
+        2.3,
+        0
+      ],
+      [
+        3.3,
+        0
+      ],
+      [
+        4.3,
+        0
+      ],
+      [
+        5.3,
+        0
+      ],
+      [
+        6.3,
+        0
+      ],
+      [
+        7.3,
+        0
+      ],
+      [
+        8.2,
+        0
+      ],
+      [
+        9.2,
         0
       ],
       [
@@ -616,15 +1354,15 @@
         0
       ],
       [
-        14.3,
+        14.2,
         0
       ],
       [
-        15.3,
+        15.2,
         0
       ],
       [
-        16.3,
+        16.2,
         0
       ],
       [
@@ -648,11 +1386,11 @@
         0
       ],
       [
-        22.3,
+        22.2,
         0
       ],
       [
-        23.3,
+        23.2,
         0
       ],
       [
@@ -696,39 +1434,39 @@
         0
       ],
       [
-        34.3,
+        34.2,
         0
       ],
       [
-        35.3,
+        35.2,
         0
       ],
       [
-        36.4,
+        36.3,
         0
       ],
       [
-        37.4,
+        37.2,
         0
       ],
       [
-        38.4,
+        38.2,
         0
       ],
       [
-        39.4,
+        39.3,
         0
       ],
       [
-        40.4,
+        40.3,
         0
       ],
       [
-        41.4,
+        41.3,
         0
       ],
       [
-        42.4,
+        42.3,
         0
       ],
       [
@@ -736,23 +1474,23 @@
         0
       ],
       [
-        44.4,
+        44.3,
         0
       ],
       [
-        45.4,
+        45.3,
         0
       ],
       [
-        46.4,
+        46.3,
         0
       ],
       [
-        47.4,
+        47.3,
         0
       ],
       [
-        48.4,
+        48.3,
         0
       ],
       [
@@ -760,561 +1498,73 @@
         0
       ],
       [
-        50.5,
+        50.3,
         0
       ],
       [
-        51.5,
+        51.3,
         0
       ],
       [
-        52.5,
+        52.3,
         0
       ],
       [
-        53.5,
+        53.2,
         0
       ],
       [
-        54.5,
+        54.3,
         0
       ],
       [
-        55.5,
+        55.2,
         0
       ],
       [
-        56.5,
+        56.2,
         0
       ],
       [
-        57.5,
+        57.2,
         0
       ],
       [
-        58.5,
+        58.2,
         0
       ],
       [
-        59.5,
+        59.2,
         0
       ],
       [
-        60.5,
+        60.3,
         0
       ],
       [
-        61.5,
+        61.3,
+        0
+      ],
+      [
+        62.3,
+        0
+      ],
+      [
+        63.3,
         0
       ]
     ],
-    "3g": [
-      [
-        1.7,
-        0
-      ],
-      [
-        2.7,
-        0
-      ],
-      [
-        3.7,
-        0
-      ],
-      [
-        4.7,
-        0
-      ],
-      [
-        5.7,
-        0
-      ],
-      [
-        6.7,
-        0
-      ],
-      [
-        7.7,
-        0
-      ],
-      [
-        8.7,
-        0
-      ],
-      [
-        9.8,
-        0
-      ],
-      [
-        10.7,
-        0
-      ],
-      [
-        11.7,
-        0
-      ],
-      [
-        12.7,
-        0
-      ],
-      [
-        13.7,
-        0
-      ],
-      [
-        14.8,
-        0
-      ],
-      [
-        15.7,
-        0
-      ],
-      [
-        16.7,
-        0
-      ],
-      [
-        17.8,
-        0
-      ],
-      [
-        18.7,
-        0
-      ],
-      [
-        19.7,
-        0
-      ],
-      [
-        20.7,
-        0
-      ],
-      [
-        21.8,
-        0
-      ],
-      [
-        22.7,
-        0
-      ],
-      [
-        23.8,
-        0
-      ],
-      [
-        24.8,
-        0
-      ],
-      [
-        25.8,
-        0
-      ],
-      [
-        26.8,
-        0
-      ],
-      [
-        27.8,
-        0
-      ],
-      [
-        28.9,
-        0
-      ],
-      [
-        29.8,
-        0
-      ],
-      [
-        30.9,
-        0
-      ],
-      [
-        31.9,
-        0
-      ],
-      [
-        32.9,
-        0
-      ],
-      [
-        33.9,
-        0
-      ],
-      [
-        34.9,
-        0
-      ],
-      [
-        35.8,
-        0
-      ],
-      [
-        36.9,
-        0
-      ],
-      [
-        37.8,
-        0
-      ],
-      [
-        38.9,
-        0
-      ],
-      [
-        39.9,
-        0
-      ],
-      [
-        40.9,
-        0
-      ],
-      [
-        41.9,
-        0
-      ],
-      [
-        42.9,
-        0
-      ],
-      [
-        43.9,
-        0
-      ],
-      [
-        45.0,
-        0
-      ],
-      [
-        45.9,
-        0
-      ],
-      [
-        47.0,
-        0
-      ],
-      [
-        47.9,
-        0
-      ],
-      [
-        48.9,
-        0
-      ],
-      [
-        49.9,
-        0
-      ],
-      [
-        50.9,
-        0
-      ],
-      [
-        52.0,
-        0
-      ],
-      [
-        52.9,
-        0
-      ],
-      [
-        53.9,
-        0
-      ],
-      [
-        54.9,
-        0
-      ],
-      [
-        55.9,
-        0
-      ],
-      [
-        56.9,
-        0
-      ],
-      [
-        57.9,
-        0
-      ],
-      [
-        59.0,
-        0
-      ],
-      [
-        59.9,
-        0
-      ],
-      [
-        60.9,
-        0
-      ],
-      [
-        61.9,
-        0
-      ]
-    ],
-    "256k": [
-      [
-        1.8,
-        0
-      ],
-      [
-        2.9,
-        0
-      ],
-      [
-        3.9,
-        0
-      ],
-      [
-        4.8,
-        0
-      ],
-      [
-        5.9,
-        0
-      ],
-      [
-        6.9,
-        0
-      ],
-      [
-        7.8,
-        0
-      ],
-      [
-        8.9,
-        0
-      ],
-      [
-        10.0,
-        0
-      ],
-      [
-        10.9,
-        0
-      ],
-      [
-        12.0,
-        0
-      ],
-      [
-        12.9,
-        0
-      ],
-      [
-        13.9,
-        0
-      ],
-      [
-        15.0,
-        0
-      ],
-      [
-        16.0,
-        0
-      ],
-      [
-        17.0,
-        0
-      ],
-      [
-        17.9,
-        0
-      ],
-      [
-        19.0,
-        0
-      ],
-      [
-        19.9,
-        0
-      ],
-      [
-        21.0,
-        0
-      ],
-      [
-        21.9,
-        0
-      ],
-      [
-        23.0,
-        0
-      ],
-      [
-        24.0,
-        0
-      ],
-      [
-        24.9,
-        0
-      ],
-      [
-        26.0,
-        0
-      ],
-      [
-        26.9,
-        0
-      ],
-      [
-        28.0,
-        0
-      ],
-      [
-        29.0,
-        0
-      ],
-      [
-        30.0,
-        0
-      ],
-      [
-        31.0,
-        0
-      ],
-      [
-        32.0,
-        0
-      ],
-      [
-        33.0,
-        0
-      ],
-      [
-        34.0,
-        0
-      ],
-      [
-        34.9,
-        0
-      ],
-      [
-        36.0,
-        0
-      ],
-      [
-        37.0,
-        0
-      ],
-      [
-        38.0,
-        0
-      ],
-      [
-        38.9,
-        0
-      ],
-      [
-        40.0,
-        0
-      ],
-      [
-        41.0,
-        0
-      ],
-      [
-        41.9,
-        0
-      ],
-      [
-        43.1,
-        0
-      ],
-      [
-        43.9,
-        0
-      ],
-      [
-        45.0,
-        0
-      ],
-      [
-        46.0,
-        0
-      ],
-      [
-        47.0,
-        0
-      ],
-      [
-        48.0,
-        0
-      ],
-      [
-        49.0,
-        0
-      ],
-      [
-        50.1,
-        0
-      ],
-      [
-        51.0,
-        0
-      ],
-      [
-        52.0,
-        0
-      ],
-      [
-        53.0,
-        0
-      ],
-      [
-        54.0,
-        0
-      ],
-      [
-        54.9,
-        0
-      ],
-      [
-        56.0,
-        0
-      ],
-      [
-        57.0,
-        0
-      ],
-      [
-        58.0,
-        0
-      ],
-      [
-        59.0,
-        0
-      ],
-      [
-        60.0,
-        0
-      ],
-      [
-        61.0,
-        0
-      ],
-      [
-        62.0,
-        0
-      ]
-    ],
-    "64k": [
-      [
-        2.4,
-        0
-      ],
+    "2g": [
       [
         3.3,
         0
       ],
       [
-        4.4,
+        4.3,
         0
       ],
       [
-        5.4,
+        5.2,
         0
       ],
       [
@@ -1322,15 +1572,15 @@
         0
       ],
       [
-        7.4,
+        7.2,
         0
       ],
       [
-        8.4,
+        8.3,
         0
       ],
       [
-        9.4,
+        9.3,
         0
       ],
       [
@@ -1338,15 +1588,15 @@
         0
       ],
       [
-        11.3,
+        11.1,
         0
       ],
       [
-        12.4,
+        12.3,
         0
       ],
       [
-        13.4,
+        13.3,
         0
       ],
       [
@@ -1354,519 +1604,286 @@
         0
       ],
       [
-        15.3,
+        15.2,
         0
       ],
       [
-        16.4,
+        16.2,
         0
       ],
       [
-        17.4,
+        17.3,
         0
       ],
       [
-        18.4,
+        18.3,
         0
       ],
       [
-        19.4,
+        19.1,
         0
       ],
       [
-        20.4,
+        20.3,
         0
       ],
       [
-        21.4,
+        21.2,
         0
       ],
       [
-        22.4,
+        22.2,
         0
       ],
       [
-        23.5,
+        23.2,
         0
       ],
       [
-        24.4,
+        24.2,
         0
       ],
       [
-        25.5,
+        25.3,
         0
       ],
       [
-        26.4,
+        26.2,
         0
       ],
       [
-        27.5,
+        27.3,
         0
       ],
       [
-        28.5,
+        28.3,
         0
       ],
       [
-        29.5,
+        29.3,
         0
       ],
       [
-        30.5,
+        30.2,
         0
       ],
       [
-        31.5,
+        31.2,
         0
       ],
       [
-        32.5,
+        32.3,
         0
       ],
       [
-        33.5,
+        33.2,
         0
       ],
       [
-        34.6,
+        34.3,
         0
       ],
       [
-        35.4,
+        35.2,
         0
       ],
       [
-        37.0,
+        36.1,
         0
       ],
       [
-        37.6,
+        37.3,
         0
       ],
       [
-        38.5,
+        38.2,
         0
       ],
       [
-        39.5,
+        39.3,
         0
       ],
       [
-        40.5,
+        40.3,
         0
       ],
       [
-        41.6,
+        41.2,
+        0
+      ],
+      [
+        42.2,
+        0
+      ],
+      [
+        43.3,
+        0
+      ],
+      [
+        44.3,
+        0
+      ],
+      [
+        45.3,
+        0
+      ],
+      [
+        46.3,
+        0
+      ],
+      [
+        47.3,
+        0
+      ],
+      [
+        48.2,
+        0
+      ],
+      [
+        49.3,
+        0
+      ],
+      [
+        50.3,
+        0
+      ],
+      [
+        51.3,
+        0
+      ],
+      [
+        52.3,
+        0
+      ],
+      [
+        53.3,
+        0
+      ],
+      [
+        54.3,
+        0
+      ],
+      [
+        55.2,
+        0
+      ],
+      [
+        56.2,
+        0
+      ],
+      [
+        57.3,
+        0
+      ],
+      [
+        58.1,
+        0
+      ],
+      [
+        59.2,
+        0
+      ],
+      [
+        60.2,
+        0
+      ],
+      [
+        61.3,
+        0
+      ],
+      [
+        62.2,
+        0
+      ],
+      [
+        63.1,
+        0
+      ],
+      [
+        64.1,
         0
       ]
     ],
-    "2g": [],
     "2g-weak": [
       [
-        6867.8,
+        4.0,
         0
       ],
       [
-        6868.6,
+        5.7,
         0
       ],
       [
-        6869.6,
+        7.4,
         0
       ],
       [
-        6870.9,
+        9.2,
         0
       ],
       [
-        6871.9,
+        10.9,
         0
       ],
       [
-        6872.8,
+        12.8,
         0
       ],
       [
-        6873.9,
+        14.8,
         0
       ],
       [
-        6874.7,
-        0
-      ],
-      [
-        6876.0,
-        0
-      ],
-      [
-        6877.0,
-        0
-      ],
-      [
-        6877.8,
-        0
-      ],
-      [
-        6879.0,
-        0
-      ],
-      [
-        6879.8,
-        0
-      ],
-      [
-        6880.7,
-        0
-      ],
-      [
-        6881.8,
-        0
-      ],
-      [
-        6882.8,
-        0
-      ],
-      [
-        6883.8,
-        0
-      ],
-      [
-        6884.7,
-        0
-      ],
-      [
-        6885.8,
-        0
-      ],
-      [
-        6887.0,
-        0
-      ],
-      [
-        6887.8,
-        0
-      ],
-      [
-        6889.1,
-        0
-      ],
-      [
-        6890.1,
-        0
-      ],
-      [
-        6890.8,
-        0
-      ],
-      [
-        6891.9,
-        0
-      ],
-      [
-        6893.0,
-        0
-      ],
-      [
-        6894.1,
-        0
-      ],
-      [
-        6894.9,
-        0
-      ],
-      [
-        6896.1,
-        0
-      ],
-      [
-        6897.1,
-        0
-      ],
-      [
-        6898.2,
-        0
-      ],
-      [
-        6899.2,
-        0
-      ],
-      [
-        6900.0,
-        0
-      ],
-      [
-        6901.1,
-        0
-      ],
-      [
-        6902.0,
-        0
-      ],
-      [
-        6903.0,
-        0
-      ],
-      [
-        6903.9,
-        0
-      ],
-      [
-        6905.2,
-        0
-      ],
-      [
-        6906.0,
-        0
-      ],
-      [
-        6907.2,
-        0
-      ],
-      [
-        6908.0,
-        0
-      ],
-      [
-        6909.1,
-        0
-      ],
-      [
-        6909.9,
-        0
-      ],
-      [
-        6910.9,
-        0
-      ],
-      [
-        6912.3,
-        0
-      ],
-      [
-        6913.1,
-        0
-      ],
-      [
-        6914.0,
-        0
-      ],
-      [
-        6915.1,
-        0
-      ],
-      [
-        6916.3,
-        0
-      ],
-      [
-        6917.2,
-        0
-      ],
-      [
-        6918.0,
-        0
-      ],
-      [
-        6919.1,
-        0
-      ],
-      [
-        6920.3,
-        0
-      ],
-      [
-        6921.1,
-        0
-      ],
-      [
-        6922.1,
-        0
-      ],
-      [
-        6923.1,
-        0
-      ],
-      [
-        6923.9,
-        0
-      ],
-      [
-        6925.3,
-        0
-      ],
-      [
-        6926.2,
-        0
-      ],
-      [
-        6927.2,
-        0
-      ],
-      [
-        6928.1,
-        0
-      ],
-      [
-        6929.2,
-        0
-      ],
-      [
-        6930.0,
-        0
-      ],
-      [
-        6931.1,
-        0
-      ],
-      [
-        6932.1,
-        0
-      ],
-      [
-        6933.1,
-        0
-      ],
-      [
-        6934.2,
-        0
-      ],
-      [
-        6935.2,
-        0
-      ],
-      [
-        6936.1,
-        0
-      ],
-      [
-        6937.0,
-        0
-      ],
-      [
-        6938.0,
-        0
-      ],
-      [
-        6939.2,
-        0
-      ],
-      [
-        6940.3,
-        0
-      ],
-      [
-        6941.3,
-        0
-      ],
-      [
-        6942.3,
-        0
-      ],
-      [
-        6943.1,
-        0
-      ],
-      [
-        6944.3,
-        0
-      ],
-      [
-        6945.0,
-        0
-      ],
-      [
-        6946.0,
-        0
-      ],
-      [
-        6947.1,
-        0
-      ],
-      [
-        6948.0,
-        0
-      ],
-      [
-        6949.2,
-        0
-      ],
-      [
-        6950.1,
-        0
-      ],
-      [
-        6951.3,
-        0
-      ],
-      [
-        6952.2,
-        0
-      ],
-      [
-        6953.1,
-        0
-      ],
-      [
-        6954.2,
-        0
-      ],
-      [
-        6955.2,
-        0
-      ],
-      [
-        6956.2,
-        0
+        17.1,
+        1
       ],
       [
-        6957.1,
-        0
+        17.4,
+        2
       ],
       [
-        6958.0,
-        0
+        17.7,
+        2
       ],
       [
-        6959.4,
-        0
+        18.0,
+        3
       ],
       [
-        6960.2,
-        0
+        20.7,
+        3
       ],
       [
-        6961.3,
-        0
+        25.8,
+        3
       ],
       [
-        6962.0,
-        0
+        30.8,
+        3
       ],
       [
-        6963.0,
-        0
+        35.6,
+        3
       ],
       [
-        6964.1,
-        0
+        40.6,
+        3
       ],
       [
-        6965.2,
-        0
+        45.8,
+        3
       ],
       [
-        6966.2,
-        0
+        50.6,
+        3
       ],
       [
-        6967.3,
-        0
+        55.7,
+        3
       ],
       [
-        6968.2,
-        0
+        60.7,
+        3
       ]
     ],
     "flaky": [
@@ -1907,7 +1924,7 @@
         0
       ],
       [
-        10.5,
+        10.4,
         0
       ],
       [
@@ -1923,7 +1940,11 @@
         0
       ],
       [
-        14.5,
+        14.4,
+        0
+      ],
+      [
+        20.0,
         0
       ],
       [
@@ -1943,19 +1964,15 @@
         2
       ],
       [
-        20.0,
+        20.4,
         3
       ],
       [
-        24.5,
+        25.4,
         3
       ],
       [
-        29.5,
-        3
-      ],
-      [
-        34.5,
+        30.5,
         3
       ],
       [
@@ -1963,15 +1980,15 @@
         3
       ],
       [
-        44.5,
+        40.5,
         3
       ],
       [
-        49.5,
+        45.5,
         3
       ],
       [
-        54.5,
+        50.6,
         3
       ],
       [
@@ -1979,39 +1996,11 @@
         3
       ],
       [
-        64.6,
+        60.6,
         3
       ],
       [
-        69.6,
-        3
-      ],
-      [
-        74.6,
-        3
-      ],
-      [
-        80.0,
-        3
-      ],
-      [
-        84.6,
-        3
-      ],
-      [
-        89.6,
-        3
-      ],
-      [
-        94.6,
-        3
-      ],
-      [
-        100.0,
-        3
-      ],
-      [
-        104.7,
+        65.6,
         3
       ]
     ]
