@@ -77,6 +77,17 @@ def pct(values, q):
 
 
 # ---------------------------------------------------------------- shaping proxy
+async def sleep_until(t):
+    """Wait until perf_counter() reaches t, precisely. On Windows an asyncio
+    sleep lasts at least one 15.6 ms clock tick, so many 2 ms waits in a row
+    became 15.6 ms each and built a queue (LAN delay 80 ms instead of 5 ms).
+    Sleep for the coarse part, then yield to other tasks until the moment."""
+    wait = t - time.perf_counter()
+    if wait > 0.02:
+        await asyncio.sleep(wait - 0.016)
+    while time.perf_counter() < t:
+        await asyncio.sleep(0)
+
 class Shaper:
     def __init__(self, delay_ms=0, jitter_ms=0, kbps=None, stall=None, seed=1):
         import random
@@ -134,9 +145,8 @@ async def _pipe(reader, writer, shaper: Shaper, limited: bool):
             release, chunk = await q.get()
             if chunk is None:
                 break
-            wait = release - time.perf_counter()
-            if wait > 0:
-                await asyncio.sleep(wait)
+            if release > time.perf_counter():
+                await sleep_until(release)
             queued[0] -= len(chunk)
             writer.write(chunk)
             await writer.drain()
@@ -264,6 +274,9 @@ def synthetic_pose(angle):
     return [[i, min(1, max(0, x)), min(1, max(0, y))] for i, x, y in pts]
 
 
+WARMUP_S = 2.0       # first seconds of each run: connections and caches warming up, left out of delay figures
+
+
 async def run_profile(base, name, prof, duration, patient_token, pid, clinician_token, uplink=False, verbose=True,
                       fixed_level=None):
     import requests
@@ -342,7 +355,7 @@ async def run_profile(base, name, prof, duration, patient_token, pid, clinician_
         pub.send_pose(pose_at(frames_sent, angle))
         # Fixed schedule (frame n at start + n/10 s): sleeping 0.1 s each time
         # drifts on Windows, whose timers tick every 15.6 ms.
-        await asyncio.sleep(max(0.0, start + frames_sent * 0.1 - time.perf_counter()))
+        await sleep_until(start + frames_sent * 0.1)
 
     # Let in-flight messages arrive: wait until every rep event is in, or 30 s.
     await asyncio.sleep(max(2.0, prof["delay_ms"] / 1000 * 4 + (prof["stall"][1] if prof["stall"] else 0)))
@@ -356,7 +369,8 @@ async def run_profile(base, name, prof, duration, patient_token, pid, clinician_
         if px:
             px.close()
 
-    delays = [d for _, d in arrivals]
+    warm = {seq for seq, t in sent_at.items() if t - start < WARMUP_S}
+    delays = [d for s, d in arrivals if s not in warm]
     delivered_seqs = {s for s, _ in arrivals}
     per_min = 60.0 / duration
     app_down = sum(sub.bytes_in.values())
@@ -370,6 +384,7 @@ async def run_profile(base, name, prof, duration, patient_token, pid, clinician_
         "e2e_p50_ms": round(pct(delays, 0.5), 1) if delays else "",
         "e2e_p95_ms": round(pct(delays, 0.95), 1) if delays else "",
         "e2e_max_ms": round(max(delays), 1) if delays else "",
+        "warmup_excluded_s": WARMUP_S,
         "server_skipped": sum(s.get("dropped", 0) for s in stats_rows),
         "reps_sent": reps_sent, "reps_delivered": len(events_seen),
         "events_complete": reps_sent == len(events_seen),

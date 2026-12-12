@@ -127,7 +127,7 @@ def _section_1(md, tex):
                              f"{r['delivered_pct']}", f"{r['e2e_p50_ms']} / {r['e2e_p95_ms']}",
                              f"{r['reps_delivered']}/{r['reps_sent']}", r["worst_level"], r["doctor_kbps"]])
             dur = n7["rows"][0]["duration_s"] if n7["rows"] else ""
-            md.append(f"\n{dur:.0f} s per link, 10 frames/s published. End-to-end delay is publisher → server → "
+            md.append(f"\n{dur:.0f} s per link, 10 frames/s published (first 2 s are warm-up and left out of the delay figures). End-to-end delay is publisher → server → "
                       "doctor on one clock. Delivered = share of published frames the doctor received (the server "
                       "skips stale frames on purpose). Every rep event must arrive.\n")
             tex.append(tex_table("tab:n7", "Live monitoring under emulated network links", "llrrcrr",
