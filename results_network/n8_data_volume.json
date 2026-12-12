@@ -1,0 +1,123 @@
+{
+  "run_at": "2026-12-12T11:16:30+00:00",
+  "skeleton_source": "data/elbow_A_landmarks.npy (real)",
+  "duration_per_level_s": 60.0,
+  "live": [
+    {
+      "level": 0,
+      "frames_per_s": 8.85,
+      "wire_kB_per_min": 69.2,
+      "kbit_per_s": 9.2,
+      "frames_kB_per_min": 10.6,
+      "skeleton_kB_per_min": 159.3,
+      "events_kB_per_min": 2.7,
+      "control_kB_per_min": 8.4,
+      "publisher_kB_per_min": 72.9,
+      "publisher_kbit_per_s": 9.7,
+      "uncompressed_kB_per_min": 181.0,
+      "reps_delivered": "23/23"
+    },
+    {
+      "level": 1,
+      "frames_per_s": 8.77,
+      "wire_kB_per_min": 41.7,
+      "kbit_per_s": 5.6,
+      "frames_kB_per_min": 10.5,
+      "skeleton_kB_per_min": 80.3,
+      "events_kB_per_min": 2.7,
+      "control_kB_per_min": 8.4,
+      "publisher_kB_per_min": 44.0,
+      "publisher_kbit_per_s": 5.9,
+      "uncompressed_kB_per_min": 101.8,
+      "reps_delivered": "23/23"
+    },
+    {
+      "level": 2,
+      "frames_per_s": 4.87,
+      "wire_kB_per_min": 6.5,
+      "kbit_per_s": 0.9,
+      "frames_kB_per_min": 5.8,
+      "skeleton_kB_per_min": 0.0,
+      "events_kB_per_min": 2.7,
+      "control_kB_per_min": 4.5,
+      "publisher_kB_per_min": 7.3,
+      "publisher_kbit_per_s": 1.0,
+      "uncompressed_kB_per_min": 13.0,
+      "reps_delivered": "23/23"
+    },
+    {
+      "level": 3,
+      "frames_per_s": 1.05,
+      "wire_kB_per_min": 2.7,
+      "kbit_per_s": 0.4,
+      "frames_kB_per_min": 1.3,
+      "skeleton_kB_per_min": 0.0,
+      "events_kB_per_min": 2.7,
+      "control_kB_per_min": 2.2,
+      "publisher_kB_per_min": 2.8,
+      "publisher_kbit_per_s": 0.4,
+      "uncompressed_kB_per_min": 6.1,
+      "reps_delivered": "23/23"
+    }
+  ],
+  "browser_jpeg": {
+    "video": "Project-demo.mp4",
+    "frames_sampled": 300,
+    "jpeg_quality": 70,
+    "median_bytes": 18367,
+    "mean_bytes": 18737,
+    "p95_bytes": 24378,
+    "kB_per_min": {
+      "10": 11020.5,
+      "17": 18734.8,
+      "20": 22041.0
+    },
+    "kbit_per_s": {
+      "10": 1469.4,
+      "17": 2498.0,
+      "20": 2938.8
+    }
+  },
+  "browser_response_bytes": 973,
+  "stored": {
+    "session_records": [
+      {
+        "reps": 5,
+        "json_bytes": 797,
+        "gzip_bytes": 276
+      },
+      {
+        "reps": 10,
+        "json_bytes": 1379,
+        "gzip_bytes": 295
+      },
+      {
+        "reps": 20,
+        "json_bytes": 2564,
+        "gzip_bytes": 327
+      },
+      {
+        "reps": 50,
+        "json_bytes": 6089,
+        "gzip_bytes": 426
+      }
+    ],
+    "skeleton_minute": {
+      "json_bytes": 169720,
+      "gzip_bytes": 45482
+    }
+  },
+  "month": {
+    "assumptions": {
+      "sessions_per_month": 30.3,
+      "minutes_per_session": 5,
+      "reps_per_session": 10,
+      "live_view_open": "whole session (worst case)"
+    },
+    "laptop_sync_MB": 0.042,
+    "laptop_live_upload_MB": 11.06,
+    "doctor_live_download_MB": 10.5,
+    "skeleton_recordings_gzip_MB": 6.9,
+    "browser_mode_upload_MB_at_17fps": 2841.4
+  }
+}

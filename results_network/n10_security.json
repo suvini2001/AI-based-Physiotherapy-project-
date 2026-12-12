@@ -1,0 +1,62 @@
+{
+  "run_at": "2026-12-12T11:18:41+00:00",
+  "server": "http://127.0.0.1:54985",
+  "checks": [
+    {
+      "check": 1,
+      "owner": "A",
+      "name": "Every data route needs a login",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "check": 2,
+      "owner": "A",
+      "name": "Forged and misused tokens are refused",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "check": 3,
+      "owner": "A",
+      "name": "A patient cannot read another patient's data",
+      "passed": true,
+      "detail": "403, 403"
+    },
+    {
+      "check": 4,
+      "owner": "A",
+      "name": "Old unauthenticated routes are gone",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "check": 5,
+      "owner": "B",
+      "name": "Live channel: only the right people get in",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "check": 6,
+      "owner": "B",
+      "name": "Security headers (and HTTPS when deployed)",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "check": 7,
+      "owner": "B",
+      "name": "CORS allows our site and no other",
+      "passed": true,
+      "detail": "evil allowed=False, ours allowed=True"
+    },
+    {
+      "check": 8,
+      "owner": "B",
+      "name": "Repeated bad device logins are slowed down (429)",
+      "passed": true,
+      "detail": "codes [401, 401, 401, 401, 401, 429, 429, 429, 429, 429, 429, 429]"
+    }
+  ]
+}
