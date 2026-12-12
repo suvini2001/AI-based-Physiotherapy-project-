@@ -1,6 +1,6 @@
 {
-  "started_at": "2026-12-11T07:57:47",
-  "api_base": "http://localhost:8000",
+  "started_at": "2026-12-12T10:17:41",
+  "api_base": "http://127.0.0.1:8000",
   "patient_id": 1,
   "unique_sessions": 20,
   "sent_online": 5,
@@ -9,26 +9,24 @@
   "killed_uploads": 3,
   "expired_token_used": true,
   "upload_times_ms": [
-    2126.2,
-    2089.6,
-    2075.8,
-    2063.6,
-    2076.8
+    56.3,
+    29.4,
+    25.4,
+    27.8,
+    35.4
   ],
-  "flush_time_ms": 52092.2,
+  "flush_time_ms": 1211.3,
   "replies_lost": 3,
-  "rows_before": null,
-  "rows_after": null,
-  "new_rows": null,
+  "rows_before": 70,
+  "rows_after": 90,
+  "new_rows": 20,
   "found_on_server": 20,
   "lost": 0,
-  "duplicates_on_server": null,
+  "duplicates_on_server": 0,
   "queue_remaining": 0,
-  "mean_upload_ms": 2086.4,
-  "median_upload_ms": 2076.8,
-  "max_upload_ms": 2126.2,
-  "notes": [
-    "Row count not checked (set E4_PHYSIO_ID / E4_PHYSIO_PASSWORD); uniqueness is still enforced by the database on session_uuid."
-  ],
+  "mean_upload_ms": 34.9,
+  "median_upload_ms": 29.4,
+  "max_upload_ms": 56.3,
+  "notes": [],
   "passed": true
 }

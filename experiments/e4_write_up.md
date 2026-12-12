@@ -1,91 +1,74 @@
-# E4 — Offline Sync Experiment: Results
+# E4: Offline sync experiment
 
-**Date:** 26 November 2026  
-**Environment:** Local (Windows, localhost, PostgreSQL)
+**Date of run:** 12 Dec 2026 (a first run on 11 Dec gave the same pass result)  
+**Result:** PASSED (20 sessions arrived, 0 lost, 0 duplicates, queue empty)  
+**Script:** `experiments/e4_offline_sync.py` (results in `experiments/e4_results.json`)
 
----
+## Question
 
-## Objective
+If a patient's laptop loses its connection, or the connection breaks in the middle of an upload, do any sessions get lost or stored twice when the connection comes back?
 
-To verify that exercise sessions queued during an offline period are
-delivered to the server without loss or duplication when connectivity
-is restored.
+## How it was tested
 
----
+The test ran against the real server, using the real laptop uploader (`session_packager.py`) and the real routes `/api/device/login` and `/api/sync`. A test device key was used, so the laptop logged in the same way a real one would.
 
-## Method
-
-1. **20 unique sessions** were generated with unique UUIDs.
-2. **5 sessions** were sent immediately while the server was reachable
-   (online phase).
-3. **15 sessions** were written directly to `offline_queue.json`,
-   simulating no network connectivity.
-4. **5 duplicate sessions** (same UUIDs as the first 5 offline sessions)
-   were also added to the queue, simulating a retry scenario where the
-   client does not know whether a previous send succeeded.
-5. The queue was flushed using `session_packager.flush_queue()`,
-   simulating connectivity being restored.
-6. The server session count was checked before and after.
-
----
+| Step | What happened |
+|---|---|
+| 1 | 5 sessions were sent while the server was reachable. |
+| 2 | 15 sessions were written to the offline queue (no connection). |
+| 3 | 5 of those 15 were queued a second time (duplicate uploads). |
+| 4 | For 3 sessions the server stored the session but the reply was dropped, so the laptop did not know it had worked (a "killed" upload). |
+| 5 | The laptop's login pass was replaced by an expired one. |
+| 6 | The queue was flushed. |
+| 7 | All 20 unique sessions were sent again to check what the server holds. |
 
 ## Results
 
-| Metric | Value |
+| Measure | Result |
 |---|---|
-| Sessions generated (unique) | 20 |
-| Sessions sent online | 5 |
-| Sessions queued offline | 15 |
-| Duplicate entries in queue | 5 |
-| Sessions on server (after) | 25 (20 unique + 5 duplicates) |
-| Sessions lost | 0 |
-| Queue after flush | Empty |
-| Mean upload time (online phase) | ~2,075 ms |
-| Queue flush time (20 entries) | ~41,490 ms |
+| Unique sessions created | 20 |
+| Found on the server afterwards | 20 |
+| Lost | 0 |
+| Duplicate uploads sent | 5 (all answered "duplicate", none stored twice) |
+| Uploads whose reply was lost | 3 (retried, server answered "duplicate") |
+| Expired login pass | renewed automatically, nothing lost |
+| Rows for the test patient on the server | 70 before, 90 after (exactly 20 new) |
+| Duplicates stored on the server | 0 |
+| Queue after flush | 0 entries, 0 rejected |
+| Flush: sent / rejected / remaining | 20 / 0 / 0 |
 
----
+## What this shows
 
-## Analysis
+- **Nothing is lost.** A session that cannot be sent stays in the queue until the server accepts it.
+- **Nothing is stored twice.** Each session carries a unique id. If the same id arrives again, because it was queued twice or because a reply was lost, the server says "duplicate" and keeps one copy.
+- **A lost reply is safe.** The laptop cannot tell "the server never got it" from "the server got it but I never heard back", so it sends again. The duplicate rule makes that harmless.
+- **An expired login pass is not treated as a bad session.** The laptop gets a new pass and continues.
 
-**Zero data loss:** All 20 unique sessions arrived at the server
-after the queue flush. The offline queue correctly preserved sessions
-across a simulated connectivity outage.
+## Timing
 
-**Duplicate handling (partial):** The current `/api/sessions` endpoint
-does not enforce UUID uniqueness, so the 5 duplicate entries were
-accepted as new sessions (server IDs 46–50). Full duplicate rejection
-requires the idempotent `POST /api/sync` endpoint (Week 3 pair task),
-which checks `session_uuid` against the database before inserting.
-Once that endpoint is in place, re-running this experiment should show
-exactly 20 sessions on the server regardless of duplicates sent.
+| Measure | Value |
+|---|---|
+| Upload time while online (5 sessions) | mean 34.9 ms, median 29.4 ms, max 56.3 ms |
+| Flush of the 20-entry queue (includes 3 retries of 0.2 s and the login renewal) | 1,211 ms |
 
-**Upload latency:** Online uploads averaged ~2,075 ms per session on
-localhost. This is higher than expected for a local connection and is
-likely due to cold connection overhead and the development server.
-On a production server over a real network, latency is expected to be
-lower, though mobile network conditions (measured in E5) will vary.
+Server and laptop program ran on the same computer, over `127.0.0.1`. An earlier run that used `localhost` showed about 2.1 s per upload and 52 s for the flush. That was a Windows quirk (it tries an IPv6 route first and waits about 2 s), not a real network cost, so those figures were discarded.
 
-**Queue flush time:** Flushing 20 queued sessions took ~41.5 seconds
-total (~2 seconds per session). With the exponential back-off in place,
-a failed flush would wait up to 60 seconds between retries. For a
-patient who has queued several days of sessions, this could take
-several minutes on a poor connection — acceptable given the offline
-use case.
+## Limits of this run
 
----
+- **One machine, no real network loss.** The lost connection and the lost replies were simulated on one computer. The timing above is therefore the cost of the software only. Behaviour on a weak mobile network (the 256 kbps profile in the plan) was not tested in this experiment.
+- **Small test.** 20 sessions, one device, one patient.
+- **Retry wait was shortened.** The wait between retries was set to 0.2 s so the experiment finishes quickly. The real uploader waits longer between retries.
 
-## Conclusion
+## How to repeat it
 
-The offline sync mechanism successfully delivers sessions without loss.
-The remaining gap — duplicate rejection — is a server-side concern
-addressed by the idempotent sync endpoint, not a client-side failure.
-The outbox pattern is working correctly.
+```
+python scripts/create_device.py <test_patient_id> "E4 laptop"
+$env:DEVICE_TOKEN="<token printed above>"
+$env:API_BASE="http://127.0.0.1:8000"   # use 127.0.0.1, not localhost
+$env:E4_PHYSIO_ID="DR001"
+$env:E4_PHYSIO_PASSWORD="<doctor password>"
+python experiments/e4_offline_sync.py run
+python experiments/e4_offline_sync.py report
+```
 
----
-
-## Next Steps
-
-- Implement `POST /api/sync` with `INSERT OR IGNORE` on `session_uuid`
-  (Week 3 pair task with Person B)
-- Re-run E4 after that endpoint is in place to confirm 0 duplicates
-- Run E5 (live channel experiment) under real network conditions
+The experiment adds 20 fictional sessions to the patient that owns the key, so use a test patient.
