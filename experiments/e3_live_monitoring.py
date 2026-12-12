@@ -1,5 +1,6 @@
 """
-experiments/e3_live_monitoring.py — E3: live monitoring under network profiles.
+experiments/e3_live_monitoring.py — live monitoring under network profiles.
+Plan name E3; in the paper this is N7 (the paper's E-numbers are the angle experiments).
 
 What it measures, per network profile
   * end-to-end delay of each frame, publisher -> server -> doctor (p50, p95, max)
@@ -23,8 +24,11 @@ Against a deployed server (field runs: run it on a laptop tethered to each phone
   E3_PATIENT_ID=PT123456 E3_PATIENT_PASSWORD=... E3_CLINICIAN_ID=DR001 E3_CLINICIAN_PASSWORD=... \\
   python experiments/e3_live_monitoring.py --url https://your.server --profiles none --label dialog-4g
 
-Writes results_network/e3_live.csv (one row per run), results_network/e3_results.json
-and appends a table to results_network/e3_live.md.
+Also counts data volume: bytes on the wire through the proxy (both directions,
+WebSocket framing included, TLS not) and application bytes by message type.
+
+Writes results_network/n7_live.csv (one row per run), n7_live.json and appends a
+table to n7_live.md.
 """
 import argparse
 import asyncio
@@ -54,7 +58,14 @@ PROFILES = {
     "3g":    dict(delay_ms=150, jitter_ms=40, kbps=750,  stall=None),
     "256k":  dict(delay_ms=200, jitter_ms=60, kbps=256,  stall=None),
     "64k":   dict(delay_ms=300, jitter_ms=80, kbps=64,   stall=None),
+    # 2G / GPRS-like, and the same at the edge of coverage: the second is too
+    # slow for full quality (about 11 kbit/s), so the levels must step down
+    "2g":    dict(delay_ms=500, jitter_ms=150, kbps=16,  stall=None),
+    "2g-weak": dict(delay_ms=600, jitter_ms=200, kbps=6, stall=None),
     "flaky": dict(delay_ms=80,  jitter_ms=30, kbps=1500, stall=(20, 5)),
+    # link freezes 7 s out of every 10 s: longer than the uploader's 5 s timeout,
+    # so some uploads are stored by the server but their reply never arrives
+    "outage": dict(delay_ms=80, jitter_ms=30, kbps=1500, stall=(10, 7)),
 }
 
 
@@ -69,6 +80,8 @@ def pct(values, q):
 class Shaper:
     def __init__(self, delay_ms=0, jitter_ms=0, kbps=None, stall=None, seed=1):
         import random
+        self.bytes_up = 0          # client -> server, on the wire
+        self.bytes_down = 0        # server -> client, on the wire
         self.delay = delay_ms / 1000
         self.jitter = jitter_ms / 1000
         self.bps = kbps * 1000 if kbps else None
@@ -88,19 +101,30 @@ class Shaper:
 async def _pipe(reader, writer, shaper: Shaper, limited: bool):
     q = asyncio.Queue()
     last_release = [0.0]
+    queued = [0]
+    # A real bottleneck has a bounded buffer: when it is full, the sender's TCP
+    # window closes and its writes block. About 2 s of the link's capacity here.
+    cap = max(4_000, int(2 * shaper.bps / 8)) if (limited and shaper.bps) else None
 
     async def read():
         try:
             while True:
+                while cap is not None and queued[0] > cap:
+                    await asyncio.sleep(0.01)
                 chunk = await reader.read(4096)
                 if not chunk:
                     break
+                if limited:
+                    shaper.bytes_down += len(chunk)
+                else:
+                    shaper.bytes_up += len(chunk)
                 now = time.monotonic()
                 release = now + shaper.delay + shaper.rng.uniform(-shaper.jitter, shaper.jitter)
                 if limited and shaper.bps:
                     release = max(release, last_release[0] + len(chunk) * 8 / shaper.bps)
                 release = shaper.stalled_until(max(release, last_release[0]))
                 last_release[0] = release
+                queued[0] += len(chunk)
                 await q.put((release, chunk))
         finally:
             await q.put((0, None))
@@ -113,6 +137,7 @@ async def _pipe(reader, writer, shaper: Shaper, limited: bool):
             wait = release - time.monotonic()
             if wait > 0:
                 await asyncio.sleep(wait)
+            queued[0] -= len(chunk)
             writer.write(chunk)
             await writer.drain()
         writer.close()
@@ -150,7 +175,7 @@ def start_local_server(workdir: Path):
         "CLINICIAN_JWT_SECRET": secrets.token_urlsafe(48),
         "CLINICIAN_ID": "DRE3",
         "CLINICIAN_PASSWORD_HASH": PasswordHasher().hash(password),
-        "LIVE_LOG_PATH": str(OUT / "e3_server_frame_log.csv"),
+        "LIVE_LOG_PATH": str(OUT / "n7_server_frame_log.csv"),
         "UPLOAD_DIR": str(workdir / "uploads"), "REPLAY_DIR": str(workdir / "replays"),
         "RATE_LOGIN_PER_MIN": "1000",
     })
@@ -190,28 +215,77 @@ def accounts(base, clinician_password=None):
     return p.json()["access_token"], pid, c.json()["access_token"]
 
 
+# ---------------------------------------------------------------- skeleton content
+REAL_LANDMARKS = ROOT / "data" / "elbow_A_landmarks.npy"
+_pose_frames = None
+
+
+def real_pose_frames():
+    """Landmarks from a real recording, in the exact form the live pipeline sends
+    (ai_worker.landmark_points: points 11-32, visibility >= 0.5, 4 decimals).
+    Real landmarks jitter from frame to frame, which matters for compression."""
+    global _pose_frames
+    if _pose_frames is None:
+        try:
+            import numpy as np
+            arr = np.load(REAL_LANDMARKS)
+            _pose_frames = [[[i, round(float(f[i, 0]), 4), round(float(f[i, 1]), 4)] for i in range(11, 33)
+                             if f[i, 3] >= 0.5 and 0 <= f[i, 0] <= 1 and 0 <= f[i, 1] <= 1] for f in arr]
+        except Exception:
+            _pose_frames = []
+    return _pose_frames
+
+
+def pose_at(k, angle):
+    """Skeleton for the k-th 10 Hz frame: the real recording (30 fps, every 3rd
+    frame, looped) when available, otherwise a synthetic one."""
+    frames = real_pose_frames()
+    if not frames:
+        return synthetic_pose(angle)
+    idx = k * 3
+    loop = idx // len(frames)
+    if loop == 0:
+        return frames[idx]
+    # Later loops are shifted slightly so no message repeats exactly: a repeat
+    # would let the WebSocket compression look better than with a real session.
+    dx = 0.0013 * (loop % 40) - 0.026
+    return [[i, round(min(1, max(0, x + dx)), 4), y] for i, x, y in frames[idx % len(frames)]]
+
+
 # ---------------------------------------------------------------- one run
 def synthetic_pose(angle):
     # 22 points like the real pipeline (landmarks 11-32), arm bent to `angle`
+    import random
     a = math.radians(angle)
-    pts = [[i, 0.3 + 0.02 * (i % 11), 0.3 + 0.025 * (i - 11)] for i in range(11, 33)]
+    jit = lambda: random.uniform(-0.004, 0.004)  # noqa: E731  (landmark noise, as in real tracking)
+    pts = [[i, round(0.3 + 0.02 * (i % 11) + jit(), 4), round(0.3 + 0.025 * (i - 11) + jit(), 4)] for i in range(11, 33)]
     pts[3] = [14, 0.40, 0.52]
     pts[5] = [16, round(0.40 + 0.16 * math.cos(math.pi - a), 4), round(0.52 - 0.16 * math.sin(math.pi - a), 4)]
     return [[i, min(1, max(0, x)), min(1, max(0, y))] for i, x, y in pts]
 
 
-async def run_profile(base, name, prof, duration, patient_token, pid, clinician_token, uplink=False, verbose=True):
+async def run_profile(base, name, prof, duration, patient_token, pid, clinician_token, uplink=False, verbose=True,
+                      fixed_level=None):
     import requests
     from network.live_publisher import AsyncLiveClient
 
     ws_base = base.replace("http", "ws", 1)
     host, port = base.split("//")[1].split("/")[0].split(":") if ":" in base.split("//")[1] else (base.split("//")[1], 443)
-    proxy = None
-    sub_base = ws_base
-    if name != "none" and base.startswith("http://"):
-        proxy, pport = await start_proxy(host, int(port), Shaper(**prof))
+    proxy = pub_proxy = None
+    shaper = pub_shaper = None
+    sub_base = pub_base = ws_base
+    if fixed_level is None:
+        os.environ.pop("LIVE_FIXED_LEVEL", None)
+    else:
+        os.environ["LIVE_FIXED_LEVEL"] = str(fixed_level)     # read by the local server (backend/live.py)
+    if base.startswith("http://"):                           # local or plain-http server: shape and count
+        shaper = Shaper(**prof)
+        proxy, pport = await start_proxy(host, int(port), shaper)
         sub_base = f"ws://127.0.0.1:{pport}"
-    pub_base = sub_base if uplink else ws_base
+        # the patient side gets its own proxy: shaped with --uplink, otherwise only counted
+        pub_shaper = Shaper(**(prof if uplink else PROFILES["none"]), seed=2)
+        pub_proxy, ppport = await start_proxy(host, int(port), pub_shaper)
+        pub_base = f"ws://127.0.0.1:{ppport}"
 
     loop = asyncio.get_running_loop()
 
@@ -265,18 +339,26 @@ async def run_profile(base, name, prof, duration, patient_token, pid, clinician_
         pub.send_frame(t, angle, "COUNT", reps)
         sent_at[pub.frame_seq] = time.monotonic()
         frames_sent += 1
-        pub.send_pose(synthetic_pose(angle))
+        pub.send_pose(pose_at(frames_sent, angle))
         await asyncio.sleep(0.1)
 
+    # Let in-flight messages arrive: wait until every rep event is in, or 30 s.
     await asyncio.sleep(max(2.0, prof["delay_ms"] / 1000 * 4 + (prof["stall"][1] if prof["stall"] else 0)))
+    deadline = time.monotonic() + 30
+    while len(events_seen) < reps_sent and time.monotonic() < deadline:
+        await asyncio.sleep(0.2)
     pub.stop()
     sub.stop()
     await asyncio.gather(*tasks, return_exceptions=True)
-    if proxy:
-        proxy.close()
+    for px in (proxy, pub_proxy):
+        if px:
+            px.close()
 
     delays = [d for _, d in arrivals]
     delivered_seqs = {s for s, _ in arrivals}
+    per_min = 60.0 / duration
+    app_down = sum(sub.bytes_in.values())
+    app_up = sum(pub.bytes_out.values())
     row = {
         "label": name, "profile": name, "duration_s": duration,
         "delay_ms": prof["delay_ms"], "jitter_ms": prof["jitter_ms"], "kbps": prof["kbps"] or "",
@@ -293,6 +375,21 @@ async def run_profile(base, name, prof, duration, patient_token, pid, clinician_
         "final_level": levels[-1][1] if levels else 0,
         "level_changes": sum(1 for i in range(1, len(levels)) if levels[i][1] != levels[i - 1][1]),
         "reconnects": sub.reconnects,
+        "fixed_level": "" if fixed_level is None else fixed_level,
+        "frames_per_s_delivered": round(len(delivered_seqs) / duration, 2),
+        # data volume, per minute of live monitoring
+        "skeleton_source": "real recording" if real_pose_frames() else "synthetic",
+        "doctor_wire_kB_per_min": round(shaper.bytes_down * per_min / 1000, 1) if shaper else "",
+        "doctor_wire_up_kB_per_min": round(shaper.bytes_up * per_min / 1000, 1) if shaper else "",
+        "publisher_wire_kB_per_min": round(pub_shaper.bytes_up * per_min / 1000, 1) if pub_shaper else "",
+        "doctor_app_kB_per_min": round(app_down * per_min / 1000, 1),
+        "doctor_app_frames_kB_per_min": round(sub.bytes_in["frame"] * per_min / 1000, 1),
+        "doctor_app_pose_kB_per_min": round(sub.bytes_in["pose"] * per_min / 1000, 1),
+        "doctor_app_events_kB_per_min": round(sub.bytes_in["event"] * per_min / 1000, 1),
+        "doctor_app_control_kB_per_min": round(sub.bytes_in["control"] * per_min / 1000, 1),
+        "publisher_app_kB_per_min": round(app_up * per_min / 1000, 1),
+        "doctor_kbps": round(((shaper.bytes_down if shaper else app_down) * 8 / duration) / 1000, 1),
+        "publisher_kbps": round(((pub_shaper.bytes_up if pub_shaper else app_up) * 8 / duration) / 1000, 1),
         "crashed": any(isinstance(t.exception(), Exception) for t in tasks if t.done() and not t.cancelled()),
     }
     if verbose:
@@ -305,7 +402,7 @@ async def run_profile(base, name, prof, duration, patient_token, pid, clinician_
 def write_results(rows, extra, label):
     OUT.mkdir(exist_ok=True)
     stamp = datetime.now(timezone.utc).isoformat(timespec="seconds")
-    csv_path = OUT / "e3_live.csv"
+    csv_path = OUT / "n7_live.csv"
     new = not csv_path.exists()
     with csv_path.open("a", newline="") as f:
         w = csv.DictWriter(f, fieldnames=["run_at", "run_label"] + list(rows[0].keys()))
@@ -313,19 +410,20 @@ def write_results(rows, extra, label):
             w.writeheader()
         for r in rows:
             w.writerow({"run_at": stamp, "run_label": label, **r})
-    (OUT / "e3_results.json").write_text(json.dumps(
+    (OUT / "n7_live.json").write_text(json.dumps(
         {"run_at": stamp, "label": label, "rows": rows, "level_timelines": extra}, indent=2))
-    md = OUT / "e3_live.md"
-    lines = [f"\n## E3 run {stamp} ({label})\n",
-             "| profile | delay / jitter / cap | stalls | delivered | e2e p50 | e2e p95 | reps | worst level | reconnects |",
-             "|---|---|---|---|---|---|---|---|---|"]
+    md = OUT / "n7_live.md"
+    lines = [f"\n## N7 run {stamp} ({label})\n",
+             "| profile | delay / jitter / cap | stalls | duration | delivered | e2e p50 | e2e p95 | reps | worst level | reconnects | to doctor |",
+             "|---|---|---|---|---|---|---|---|---|---|---|"]
     for r in rows:
         lines.append(f"| {r['profile']} | {r['delay_ms']} / {r['jitter_ms']} ms / {r['kbps'] or '∞'} kbps | {r['stall'] or '—'} "
-                     f"| {r['delivered_pct']}% | {r['e2e_p50_ms']} ms | {r['e2e_p95_ms']} ms | "
-                     f"{r['reps_delivered']}/{r['reps_sent']} | {r['worst_level']} | {r['reconnects']} |")
+                     f"| {r['duration_s']:.0f} s | {r['delivered_pct']}% | {r['e2e_p50_ms']} ms | {r['e2e_p95_ms']} ms | "
+                     f"{r['reps_delivered']}/{r['reps_sent']} | {r['worst_level']} | {r['reconnects']} | {r['doctor_kbps']} kbit/s |")
     with md.open("a") as f:
         if new:
-            f.write("# E3 live monitoring results\n\nEnd-to-end delay is publisher -> server -> doctor, measured on one clock. "
+            f.write("# N7 live monitoring under network profiles\n\nEnd-to-end delay is publisher -> server -> doctor, measured on one clock. "
+                    "'to doctor' is the average data rate the doctor received. "
                     "Generated by experiments/e3_live_monitoring.py.\n")
         f.write("\n".join(lines) + "\n")
 
@@ -341,11 +439,12 @@ async def main_async(args):
     rows, extra = [], {}
     for name in args.profiles:
         row, more = await run_profile(base, name, PROFILES[name], args.duration, patient_token, pid,
-                                      clinician_token, uplink=args.uplink)
+                                      clinician_token, uplink=args.uplink, fixed_level=args.fixed_level)
         row["label"] = args.label or name
         rows.append(row)
         extra[name] = more["levels"]
     write_results(rows, extra, args.label or ("local" if not args.url else args.url))
+    os.environ.pop("LIVE_FIXED_LEVEL", None)
     return rows
 
 
@@ -356,6 +455,7 @@ def main():
     ap.add_argument("--url", help="deployed server, e.g. https://physio.example.org (needs E3_* env vars)")
     ap.add_argument("--label", help="name for this run, e.g. dialog-4g")
     ap.add_argument("--uplink", action="store_true", help="shape the publisher's link too")
+    ap.add_argument("--fixed-level", type=int, choices=[0, 1, 2, 3], help="pin the quality level (local server only)")
     args = ap.parse_args()
     rows = asyncio.run(main_async(args))
     bad = [r for r in rows if not r["events_complete"] or r["crashed"]]

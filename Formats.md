@@ -106,9 +106,15 @@ Close codes: 4400 protocol error, 4401 bad / used / expired ticket, 4403 wrong p
 | 2 | 5 Hz | off | |
 | 3 | 1 Hz | off | very weak link; events still always sent |
 
-Down one level at once after one bad second (over 20% frames skipped, RTT over 800 ms, or a send
-over 500 ms). Up one level only after 10 good seconds in a row (under 5% skipped, RTT under 300 ms,
-sends under 150 ms). The publisher sends at the best level any doctor in the room can use.
+Down one level at once after one bad second (over 20% frames skipped, a send over 500 ms, or an
+RTT above both 800 ms and 2 × the lowest RTT seen on that connection + 200 ms). Up one level only
+after 10 good seconds in a row (under 5% skipped, sends under 150 ms, RTT within both 300 ms or
+1.3 × the lowest RTT + 100 ms, whichever is larger). The RTT limits follow the link's own minimum
+because a long link is not an overloaded one: only RTT growth means messages are queueing.
+The server pings once straight after `welcome` (the empty link's RTT, the baseline), then every
+heartbeat. A ping still unanswered counts as at least that slow, so a choked link is noticed
+before its reply arrives. `stats` go out every 1 s at levels 0–1, every 2 s at level 2 and every
+5 s at level 3 (one message a second costs about 1.5 kbit/s). The publisher sends at the best level any doctor in the room can use.
 
 # Offline sync — contract_version 1
 

@@ -62,6 +62,7 @@ MAX_TEXT_BYTES = 8 * 1024
 MAX_PUBLISH_HZ = 30
 PRESENCE_TIMEOUT_S = 3.0        # no frame for this long -> publisher shown offline
 EVENT_HISTORY = 500             # events kept per room for resume
+STATS_EVERY_TICKS = {0: 1, 1: 1, 2: 2, 3: 5}   # a stats message costs ~1.5 kbit/s at one a second
 
 
 def heartbeat_s() -> float:
@@ -70,6 +71,13 @@ def heartbeat_s() -> float:
 
 def tick_s() -> float:
     return float(os.getenv("LIVE_TICK_S", "1"))
+
+
+def fixed_level() -> Optional[int]:
+    """Experiments only (N8 data volume): pin every connection to one quality
+    level. Unset in normal use, so the level adapts to the network."""
+    v = os.getenv("LIVE_FIXED_LEVEL", "")
+    return max(0, min(3, int(v))) if v.strip().isdigit() else None
 
 
 def now() -> float:
@@ -121,6 +129,7 @@ class Conn:
     w_ages: list = field(default_factory=list)
     total_sent: int = 0
     total_dropped: int = 0
+    stats_due: int = 0
     # heartbeat
     pings: dict = field(default_factory=dict)      # id -> sent time
     ping_seq: int = 0
@@ -400,23 +409,35 @@ class LiveHub:
                     conn.pings.pop(min(conn.pings))
                 self._send_reliable(conn, {"type": "ping", "id": conn.ping_seq})
 
+            # A ping still unanswered counts as at least that slow: on a choked
+            # link the reply may take many seconds, and waiting for it would
+            # react far too late.
+            waiting_ms = (t - min(conn.pings.values())) * 1000 if conn.pings else None
+            rtt_now = max(v for v in (conn.rtt_ms, waiting_ms) if v is not None) if (conn.rtt_ms or waiting_ms) else None
+
             if conn.role == "subscriber":
                 ages = sorted(conn.w_ages)
                 w = Window(offered=conn.w_offered, dropped=conn.w_dropped,
-                           rtt_ms=conn.rtt_ms, max_send_ms=conn.w_max_send_ms)
+                           rtt_ms=rtt_now, max_send_ms=conn.w_max_send_ms)
                 before = conn.controller.level
-                level = conn.controller.update(w)
+                pinned = fixed_level()
+                if pinned is not None:
+                    conn.controller.level = pinned
+                level = pinned if pinned is not None else conn.controller.update(w)
                 p50 = statistics.median(ages) if ages else None
                 p95 = ages[min(len(ages) - 1, int(round(0.95 * (len(ages) - 1))))] if ages else None
                 if level != before:
                     self._send_reliable(conn, {"type": "level", "level": level, **LEVELS[level]})
                     live_log.log_event(conn.patient_id, conn.name, conn.role, f"level {before}->{level}", level)
-                self._send_reliable(conn, {
+                conn.stats_due -= 1
+                if conn.stats_due <= 0 or level != before:
+                    conn.stats_due = STATS_EVERY_TICKS[level]       # fewer stats on a weak link
+                    self._send_reliable(conn, {
                     "type": "stats", "level": level, "frame_age_p50_ms": _round(p50),
                     "frame_age_p95_ms": _round(p95), "rtt_ms": _round(conn.rtt_ms),
                     "sent": len(ages), "dropped": conn.w_dropped,
                     "publisher_online": room.publisher_online(),
-                })
+                    })
                 if ages or conn.w_dropped:
                     live_log.log_window(conn.patient_id, conn.name, conn.role, len(ages), conn.w_dropped,
                                         p50, p95, conn.rtt_ms, level)
@@ -436,11 +457,12 @@ class LiveHub:
             else:
                 # Publisher: send at the rate the best-connected doctor can use,
                 # but never faster than the publisher's own link allows.
-                uplink = conn.controller.update(Window(rtt_ms=conn.rtt_ms))
+                pinned = fixed_level()
+                uplink = pinned if pinned is not None else conn.controller.update(Window(rtt_ms=rtt_now))
                 with self.lock:
                     subs = list(room.subscribers)
                 want = min((s.controller.level for s in subs), default=3)
-                level = max(uplink, want)
+                level = pinned if pinned is not None else max(uplink, want)
                 if level != conn.sent_level:
                     conn.sent_level = level
                     self._send_reliable(conn, {"type": "level", "level": level, **LEVELS[level],
@@ -538,6 +560,8 @@ class LiveHub:
                     client=str(hello.get("client", "unknown"))[:32])
         conn.loop = asyncio.get_running_loop()
         conn.wake = asyncio.Event()
+        if fixed_level() is not None:
+            conn.controller.level = fixed_level()
         with self.lock:
             (room.publishers if conn.role == "publisher" else room.subscribers).add(conn)
             online = room.publisher_online()
@@ -552,6 +576,12 @@ class LiveHub:
             "event_seq": room.event_seq, "publisher_online": online,
             "resumed": last_seq is not None,
         })
+        # Ping at once, before any frame is queued: this RTT is the empty link's,
+        # the baseline the quality rules compare later RTTs against.
+        conn.ping_seq += 1
+        conn.pings[conn.ping_seq] = now()
+        conn.last_ping = now()
+        self._send_reliable(conn, {"type": "ping", "id": conn.ping_seq})
         for e in backlog:
             self._send_reliable(conn, e)
         if conn.role == "subscriber":

@@ -27,7 +27,7 @@ Run against a local server (started for you, temporary database, fictional data)
 Run against the deployed server (makes two fictional test patients):
   python scripts/security_check_live.py --url https://your.server --origin https://your.site \\
       --clinician DR001 --clinician-password '...'
-Writes results_network/e5_security.md and e5_security.json. Exit code 1 if any check fails.
+Writes results_network/n10_security.md and n10_security.json (paper: N10; plan: E5). Exit code 1 if any check fails.
 """
 import argparse
 import asyncio
@@ -188,13 +188,13 @@ def run(base, origin, clinician, clinician_password):
 def write(base):
     OUT.mkdir(exist_ok=True)
     stamp = datetime.now(timezone.utc).isoformat(timespec="seconds")
-    (OUT / "e5_security.json").write_text(json.dumps({"run_at": stamp, "server": base, "checks": results}, indent=2))
-    lines = [f"# E5 security checks\n", f"Run {stamp} against `{base}` with scripts/security_check_live.py.\n",
+    (OUT / "n10_security.json").write_text(json.dumps({"run_at": stamp, "server": base, "checks": results}, indent=2))
+    lines = [f"# N10 security checks (plan: E5)\n", f"Run {stamp} against `{base}` with scripts/security_check_live.py.\n",
              "| # | Owner | Check | Result | Detail |", "|---|---|---|---|---|"]
     for r in results:
         lines.append(f"| {r['check']} | {r['owner']} | {r['name']} | {'PASS' if r['passed'] else 'FAIL'} | {r['detail'] or ''} |")
     lines.append(f"\n{sum(r['passed'] for r in results)} of {len(results)} passed.\n")
-    (OUT / "e5_security.md").write_text("\n".join(lines))
+    (OUT / "n10_security.md").write_text("\n".join(lines))
 
 
 def main():

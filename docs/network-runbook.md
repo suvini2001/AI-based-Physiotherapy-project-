@@ -115,6 +115,29 @@ place, time and signal bars for each run in `e3_live.md`.
 3. `python experiments/parity_test.py --pair <clip>_browser_angles.csv <clip>_python.csv` (once per clip, or all
    pairs in one command) → `results_network/parity_v0.md`
 
+## 5b. Paper results in one command
+
+The paper numbers the network experiments N1–N10 (its E1–E3 are the angle experiments):
+
+| Paper | What | Script |
+|---|---|---|
+| N1–N6 | idempotent sync, delivery under loss, auth, chunk upload, request size, frame format | `backend/tests/network_eval.py` (PostgreSQL) |
+| N7 | live monitoring on emulated links: lan, 4g, 3g, 256k, 64k, 2g, 2g-weak, flaky | `experiments/e3_live_monitoring.py` |
+| N7L | 10 minutes at 256 kbit/s without failure | same, `--full` |
+| N8 | data volume per quality level, browser JPEG mode, session records, per month | `experiments/n8_data_volume.py` |
+| N9 | offline queue drain over slow links and outages, real laptop uploader | `experiments/n9_sync_slow_link.py` |
+| N10 | 8 access-control checks against a running server | `scripts/security_check_live.py` |
+
+```bash
+python experiments/run_network_paper.py --quick       # 5 min smoke test, numbers not for the paper
+python experiments/run_network_paper.py --full --db-url postgresql://physio:PW@localhost:5432/physio
+```
+
+The full run takes about 40 minutes. Close other heavy programs while it runs, because the
+delay numbers include this computer's own processing. It writes `results_network/paper_network.md`
+(all tables, with run settings and the limits to state) and `results_network/paper_network_tables.tex`
+(IEEE tables: `\input{paper_network_tables}`). Commit the results files from the run you cite.
+
 ## 6. Week gates
 
 | Week | Gate | How to check |

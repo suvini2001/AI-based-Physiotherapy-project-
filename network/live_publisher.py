@@ -47,6 +47,9 @@ class AsyncLiveClient:
         self.last_seq = None
         self.unacked: dict[str, dict] = {}
         self.sent = self.dropped = self.reconnects = 0
+        # Application bytes (WebSocket payloads, before framing/TLS), by kind.
+        self.bytes_out = {"frame": 0, "pose": 0, "event": 0, "control": 0}
+        self.bytes_in = {"frame": 0, "pose": 0, "event": 0, "control": 0}
         self.frame_seq = 0
         self._ws = None
         self._stop = asyncio.Event()
@@ -107,7 +110,7 @@ class AsyncLiveClient:
                              "role": self.role, "client": self.client}
                     if self.role == "subscriber" and self.last_seq is not None:
                         hello["last_seq"] = self.last_seq
-                    await ws.send(json.dumps(hello))
+                    await self._send(ws, json.dumps(hello), "control")
                     await self._session(ws)
             except PermissionError as e:
                 self._set("refused", str(e))
@@ -140,7 +143,7 @@ class AsyncLiveClient:
             task.cancel()
         if stopper in done:
             try:
-                await ws.send(json.dumps({"type": "bye"}))
+                await self._send(ws, json.dumps({"type": "bye"}), "control")
             except Exception:
                 pass
         for task in done:
@@ -154,6 +157,7 @@ class AsyncLiveClient:
             except asyncio.TimeoutError:
                 raise ConnectionError("heartbeat lost")
             if isinstance(raw, bytes):
+                self.bytes_in["frame"] += len(raw)
                 try:
                     self.on_frame(decode_frame(raw), raw)
                 except ValueError:
@@ -161,6 +165,7 @@ class AsyncLiveClient:
                 continue
             msg = json.loads(raw)
             kind = msg.get("type")
+            self.bytes_in["pose" if kind == "pose" else "event" if kind in ("event", "ack") else "control"] += len(raw.encode())
             if kind == "welcome":
                 self._attempt = 0
                 self.heartbeat_s = float(msg.get("heartbeat_s", 5))
@@ -168,7 +173,7 @@ class AsyncLiveClient:
                 self._set("live")
                 self._wake.set()                         # sender re-sends unacked events
             elif kind == "ping":
-                await ws.send(json.dumps({"type": "pong", "id": msg.get("id")}))
+                await self._send(ws, json.dumps({"type": "pong", "id": msg.get("id")}), "control")
             elif kind == "ack":
                 self.unacked.pop(msg.get("id"), None)
             elif kind in ("level", "stats"):
@@ -178,6 +183,10 @@ class AsyncLiveClient:
                     continue
                 self.last_seq = msg["seq"]
             self.on_message(msg)
+
+    async def _send(self, ws, data, kind):
+        await ws.send(data)
+        self.bytes_out[kind] += len(data) if isinstance(data, bytes) else len(data.encode())
 
     async def _sender(self, ws):
         if self.role != "publisher":
@@ -192,7 +201,7 @@ class AsyncLiveClient:
                 continue
             for eid, ev in list(self.unacked.items()):
                 if eid not in sent_events:
-                    await ws.send(json.dumps(ev))
+                    await self._send(ws, json.dumps(ev), "event")
                     sent_events.add(eid)
             now = time.monotonic()
             rates = LEVELS[self.level]
@@ -200,7 +209,7 @@ class AsyncLiveClient:
                 gap = 1.0 / rates["frame_hz"]
                 if now - self._last_frame >= gap * 0.9:
                     frame, self._slot = self._slot, None
-                    await ws.send(frame)
+                    await self._send(ws, frame, "frame")
                     self.sent += 1
                     self._last_frame = now
                 else:
@@ -208,7 +217,7 @@ class AsyncLiveClient:
             if self._pose is not None and rates["pose_hz"]:
                 if now - self._last_pose >= (1.0 / rates["pose_hz"]) * 0.9:
                     pose, self._pose = self._pose, None
-                    await ws.send(json.dumps({"type": "pose", "landmarks": pose}))
+                    await self._send(ws, json.dumps({"type": "pose", "landmarks": pose}), "pose")
                     self._last_pose = now
             elif self._pose is not None:
                 self._pose = None

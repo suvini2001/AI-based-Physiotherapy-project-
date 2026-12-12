@@ -266,9 +266,19 @@ def test_newest_frame_only():
 def test_quality_steps_down_fast_up_slow():
     q = QualityController()
     assert q.update(Window(offered=10, dropped=5)) == 1        # one bad window: down at once
-    assert q.update(Window(rtt_ms=2000)) == 2
+    assert q.update(Window(offered=10, rtt_ms=40)) == 1        # good, sets the link's lowest RTT
+    assert q.update(Window(rtt_ms=2000)) == 2                  # RTT grew far above it: queueing
     for _ in range(UP_AFTER - 1):
         assert q.update(Window(offered=10, rtt_ms=50)) == 2    # good, but not long enough
     assert q.update(Window(offered=10, rtt_ms=50)) == 1        # 10th good window: up one
     assert q.update(Window(offered=10, rtt_ms=500)) == 1       # in-between keeps level...
     assert q.good_streak == 0                                  # ...and resets the streak
+
+
+def test_long_link_is_not_treated_as_overloaded():
+    """2G: RTT around 1 s even when idle. That alone must not pin the lowest level."""
+    q = QualityController()
+    for _ in range(3):
+        q.update(Window(offered=10, rtt_ms=1000))              # steady high RTT, no drops
+    assert q.level == 0
+    assert q.update(Window(offered=10, rtt_ms=3000)) == 1      # RTT tripled: now it is queueing
