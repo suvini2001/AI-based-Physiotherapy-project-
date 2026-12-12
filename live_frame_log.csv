@@ -3,3 +3,5 @@ iso_time,patient_id,server_ts,client_ts,frame_age_ms,rtt_ms,joint_angle,state,re
 2026-11-25T05:53:29.513318+00:00,1,1795586009.5103,,,42.5,,RTT,,
 2026-11-25T05:53:29.523836+00:00,1,1795586009.5218,,,-5.0,,RTT,,
 2026-11-25T05:57:10.427117+00:00,1,1795586230.4191,,,42.5,,RTT,,
+2026-12-12T10:15:56.961766+00:00,event,1,sub-804e8f4a,subscriber,,,,,,,,,connect dashboard clinician:DR001
+2026-12-12T10:16:09.258259+00:00,event,1,sub-804e8f4a,subscriber,,,,,,,,,disconnect sent=0 dropped=0

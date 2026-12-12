@@ -58,6 +58,7 @@ backend/physio.db
 *.db
 
 live_frame_log.csv
+results_network/n7_server_frame_log.csv
 
 # Isolated browser inference runtime
 .venv-ai/
