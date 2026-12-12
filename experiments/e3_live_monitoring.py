@@ -77,16 +77,31 @@ def pct(values, q):
 
 
 # ---------------------------------------------------------------- shaping proxy
+_SLEEPER = None
+
+
 async def sleep_until(t):
-    """Wait until perf_counter() reaches t, precisely. On Windows an asyncio
-    sleep lasts at least one 15.6 ms clock tick, so many 2 ms waits in a row
-    became 15.6 ms each and built a queue (LAN delay 80 ms instead of 5 ms).
-    Sleep for the coarse part, then yield to other tasks until the moment."""
+    """Wait until perf_counter() reaches t, precisely, without keeping the CPU busy.
+
+    On Windows an asyncio sleep is only accurate to one 15.6 ms clock tick, so
+    many 2 ms proxy waits in a row became 15.6 ms each and built a queue. A
+    busy wait fixed the timing but kept a core busy and, on Windows, starved
+    the server thread in this same process. So: asyncio sleep for the coarse
+    part, then time.sleep (accurate to ~1 ms on Python 3.11+ on Windows) in a
+    helper thread for the rest."""
+    global _SLEEPER
     wait = t - time.perf_counter()
-    if wait > 0.02:
-        await asyncio.sleep(wait - 0.016)
-    while time.perf_counter() < t:
-        await asyncio.sleep(0)
+    if wait <= 0:
+        return
+    if wait > 0.05:
+        await asyncio.sleep(wait - 0.035)
+        wait = t - time.perf_counter()
+    if wait > 0:
+        if _SLEEPER is None:
+            from concurrent.futures import ThreadPoolExecutor
+            _SLEEPER = ThreadPoolExecutor(max_workers=16, thread_name_prefix="shaper-sleep")
+        await asyncio.get_running_loop().run_in_executor(_SLEEPER, time.sleep, wait)
+
 
 class Shaper:
     def __init__(self, delay_ms=0, jitter_ms=0, kbps=None, stall=None, seed=1):
@@ -455,8 +470,22 @@ async def main_async(args):
     patient_token, pid, clinician_token = await loop.run_in_executor(None, accounts, base, clinician_password)
     rows, extra = [], {}
     for name in args.profiles:
-        row, more = await run_profile(base, name, PROFILES[name], args.duration, patient_token, pid,
-                                      clinician_token, uplink=args.uplink, fixed_level=args.fixed_level)
+        limit = args.duration * 2 + 180          # a run that takes far longer than planned has gone wrong
+        try:
+            row, more = await asyncio.wait_for(
+                run_profile(base, name, PROFILES[name], args.duration, patient_token, pid,
+                            clinician_token, uplink=args.uplink, fixed_level=args.fixed_level),
+                timeout=limit)
+        except asyncio.TimeoutError:
+            print(f"[e3] {name}: stopped after {limit:.0f} s (planned {args.duration:.0f} s). Marked as failed.")
+            prof = PROFILES[name]
+            row = {"label": name, "profile": name, "duration_s": args.duration, "delay_ms": prof["delay_ms"],
+                   "jitter_ms": prof["jitter_ms"], "kbps": prof["kbps"] or "", "stall": "", "frames_sent": 0,
+                   "frames_delivered": 0, "delivered_pct": 0, "e2e_p50_ms": "", "e2e_p95_ms": "", "e2e_max_ms": "",
+                   "server_skipped": 0, "reps_sent": 0, "reps_delivered": 0, "events_complete": False,
+                   "worst_level": "", "final_level": "", "level_changes": "", "reconnects": "", "crashed": True,
+                   "doctor_kbps": "", "timed_out": True}
+            more = {"levels": []}
         row["label"] = args.label or name
         rows.append(row)
         extra[name] = more["levels"]
