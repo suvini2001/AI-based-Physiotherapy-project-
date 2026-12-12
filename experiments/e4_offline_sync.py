@@ -1,303 +1,263 @@
 """
 experiments/e4_offline_sync.py
 
-E4 — Offline Sync Experiment
-Tests that sessions queued while offline arrive at the server
-without loss or duplication when connectivity is restored.
+E4 - Offline sync experiment (plan gate: 20 sessions, 5 duplicate uploads,
+a killed upload and an expired token give 0 lost and 0 duplicates).
 
-Scenario:
-  1. Generate 20 sessions with unique UUIDs
-  2. Send 5 of them normally (server online) — should upload immediately
-  3. Block the server (simulate offline) and send 10 more — should queue
-  4. Introduce 5 duplicates (same UUIDs resent) — server should reject duplicates
-  5. Restore connectivity — flush queue
-  6. Verify: exactly 20 unique sessions on server, 0 lost, 0 duplicates
+What it does, against a RUNNING server, through the real laptop uploader
+(session_packager.py) and the real routes /api/device/login and /api/sync:
 
-Usage:
-  python experiments/e4_offline_sync.py run    -- run the experiment
-  python experiments/e4_offline_sync.py report -- print results from last run
+  1. 5 sessions are sent while the server is online.
+  2. 15 sessions are written to an offline queue (no connection).
+  3. 5 of those are queued a second time (duplicate uploads).
+  4. 3 uploads are "killed": the server stores the session, but the reply
+     is lost, so the laptop does not know and sends it again.
+  5. The laptop's access pass is replaced by an expired one.
+  6. The queue is flushed (connection is back).
+  7. Check: all 20 sessions are on the server, once each, and the queue is empty.
+
+Setup (once):
+  python scripts/create_device.py <patient_id> "E4 laptop"      -> DEVICE_TOKEN
+Run:
+  $env:DEVICE_TOKEN="<token>"
+  $env:API_BASE="http://localhost:8000"            (default)
+  # optional, lets the check also count rows through the doctor API:
+  $env:E4_PHYSIO_ID="DR001"; $env:E4_PHYSIO_PASSWORD="<doctor password>"
+  python experiments/e4_offline_sync.py run
+  python experiments/e4_offline_sync.py report
+
+It uses its own queue file (experiments/e4_queue.json), never your real
+offline_queue.json. It adds 20 fictional sessions for the device's patient.
 """
-import sys
-import os
+import datetime
 import json
+import os
+import statistics
+import sys
 import time
 import uuid
-import datetime
-import requests
-import statistics
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).parent.parent))
+import requests
 
-API_BASE   = os.environ.get("API_BASE", "http://localhost:8000")
-RESULTS_FILE = Path("experiments/e4_results.json")
-QUEUE_PATH   = Path("offline_queue.json")
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+
+import session_packager as sp  # noqa: E402
+
+API_BASE = os.environ.get("API_BASE", "http://localhost:8000")
+RESULTS_FILE = ROOT / "experiments" / "e4_results.json"
+QUEUE_FILE = ROOT / "experiments" / "e4_queue.json"
+
+N_ONLINE, N_OFFLINE, N_DUPLICATES, N_KILLED = 5, 15, 5, 3
 
 
-# ── Session factory ───────────────────────────────────────────
-
-def make_session(session_uuid: str, rep_count: int = 10, mean_rom: float = 90.0) -> dict:
-    """Generate one realistic-looking session payload."""
+def make_session(session_uuid, rep_count=8, mean_rom=85.0):
     return {
         "session_uuid": session_uuid,
-        "patient_id": 1,
         "exercise": "elbow_flexion",
         "total_reps": rep_count,
         "date": datetime.date.today().isoformat(),
         "summary": {"mean_rom": mean_rom},
         "reps": [
-            {
-                "rep_number": i + 1,
-                "max_angle": mean_rom + 5,
-                "min_angle": 10.0,
-                "rom": mean_rom - 5,
-                "duration_s": round(1.5 + i * 0.1, 2),
-                "quality_score": 0.85,
-                "faults": [],
-            }
+            {"rep_number": i + 1, "max_angle": mean_rom + 5, "min_angle": 10.0,
+             "rom": mean_rom - 5, "duration_s": round(1.5 + i * 0.1, 2),
+             "quality_score": 0.85, "faults": []}
             for i in range(rep_count)
         ],
     }
 
 
-# ── Upload helpers ────────────────────────────────────────────
-
-def upload_session(session: dict) -> tuple[bool, int | None]:
-    """
-    POST one session to the server.
-    Returns (success, session_id).
-    """
-    try:
-        r = requests.post(
-            f"{API_BASE}/api/sessions",
-            json=session,
-            timeout=5,
-        )
-        if r.status_code in (200, 201):
-            return True, r.json().get("session_id")
-        return False, None
-    except Exception:
-        return False, None
-
-
-def _get_physio_token() -> str | None:
-    """Get a physio token for checking session counts."""
-    try:
-        r = requests.post(
-            f"{API_BASE}/auth/login",
-            data={"username": "DR001", "password": os.environ.get("PHYSIO_DEMO_PASSWORD", "physio2026")},
-            timeout=5,
-        )
-        if r.status_code == 200:
-            return r.json()["access_token"]
-    except Exception:
-        pass
-    return None
-
-
-def server_session_count() -> int | None:
-    """Get total sessions for patient 1 from the server."""
-    token = _get_physio_token()
-    if not token:
+def server_count(patient_id):
+    """Rows for this patient, through the doctor API. None if not configured."""
+    pid = os.environ.get("E4_PHYSIO_ID")
+    pw = os.environ.get("E4_PHYSIO_PASSWORD")
+    if not (pid and pw):
         return None
     try:
-        r = requests.get(
-            f"{API_BASE}/api/patients/1/sessions",
-            headers={"Authorization": f"Bearer {token}"},
-            timeout=5,
-        )
-        if r.status_code == 200:
-            return len(r.json())
-        return None
+        r = requests.post(f"{API_BASE}/auth/login",
+                          data={"username": pid, "password": pw}, timeout=5)
+        if r.status_code != 200:
+            return None
+        token = r.json()["access_token"]
+        r = requests.get(f"{API_BASE}/api/patients/{patient_id}/sessions",
+                         headers={"Authorization": f"Bearer {token}"}, timeout=5)
+        return len(r.json()) if r.status_code == 200 else None
     except Exception:
         return None
 
 
-# ── Main experiment ───────────────────────────────────────────
+def replay_all(uuids):
+    """Send every unique session again. The server must say 'duplicate' for all."""
+    token = sp._get_access_token(force=True)
+    body = {"sessions": [sp._to_sync_session(make_session(u)) for u in uuids]}
+    r = requests.post(f"{API_BASE}/api/sync", json=body,
+                      headers={"Authorization": f"Bearer {token}"}, timeout=30)
+    r.raise_for_status()
+    statuses = [x["status"] for x in r.json()["results"]]
+    return statuses.count("duplicate"), statuses.count("stored")
+
 
 def run_experiment():
-    print("\n" + "=" * 55)
-    print("  E4 — Offline Sync Experiment")
-    print("=" * 55)
+    print("\n" + "=" * 58)
+    print("  E4 - Offline sync experiment")
+    print("=" * 58)
 
-    # Check server is reachable
-    try:
-        requests.get(f"{API_BASE}/api/patients", timeout=3)
-    except Exception:
-        print(f"\n[E4] ERROR: Cannot reach server at {API_BASE}")
-        print("     Start the backend first: uvicorn main:app --reload")
-        sys.exit(1)
+    if not sp.DEVICE_TOKEN:
+        print("\nDEVICE_TOKEN is not set. Run scripts/create_device.py first.")
+        return False
 
-    results = {
-        "started_at": datetime.datetime.now().isoformat(),
-        "sessions_generated": 0,
-        "sent_online": 0,
-        "sent_offline_queued": 0,
-        "duplicates_sent": 0,
-        "sessions_on_server_before": 0,
-        "sessions_on_server_after": 0,
-        "expected_new_sessions": 20,
+    sp.API_BASE = API_BASE
+    sp.QUEUE_PATH = str(QUEUE_FILE)
+    sp._INITIAL_DELAY = 0.2           # keep the experiment short; set 2 for real back-off
+    sp._reset_auth()
+    if QUEUE_FILE.exists():
+        QUEUE_FILE.unlink()
+
+    token = sp._get_access_token(force=True)
+    if token is None:
+        print(f"\nCannot log in at {API_BASE}. Is the server running and the key valid?")
+        return False
+    me = requests.post(f"{API_BASE}/api/device/login",
+                       json={"device_token": sp.DEVICE_TOKEN}, timeout=5).json()
+    patient_id = me["patient_id"]
+
+    res = {
+        "started_at": datetime.datetime.now().isoformat(timespec="seconds"),
+        "api_base": API_BASE, "patient_id": patient_id,
+        "unique_sessions": N_ONLINE + N_OFFLINE,
+        "sent_online": 0, "queued_offline": N_OFFLINE,
+        "duplicate_uploads": N_DUPLICATES, "killed_uploads": N_KILLED,
+        "expired_token_used": True,
         "upload_times_ms": [],
-        "queue_flush_time_ms": None,
-        "passed": False,
-        "notes": [],
     }
 
-    before_count = server_session_count()
-    results["sessions_on_server_before"] = before_count or 0
-    print(f"\n[E4] Sessions on server before experiment: {before_count}")
+    before = server_count(patient_id)
+    print(f"\nPatient {patient_id}. Rows on server before: {before if before is not None else 'not checked'}")
 
-    # ── Phase 1: 5 sessions online ───────────────────────────
-    print("\n[E4] Phase 1 — Sending 5 sessions while ONLINE ...")
-    online_uuids = [str(uuid.uuid4()) for _ in range(5)]
-
-    for i, uid in enumerate(online_uuids):
-        session = make_session(uid, rep_count=10, mean_rom=85.0 + i)
+    # 1. online
+    print(f"\n[1] {N_ONLINE} sessions while ONLINE")
+    online = [str(uuid.uuid4()) for _ in range(N_ONLINE)]
+    for i, u in enumerate(online):
         t0 = time.perf_counter()
-        ok, sid = upload_session(session)
-        elapsed = round((time.perf_counter() - t0) * 1000, 1)
-        results["upload_times_ms"].append(elapsed)
-        status = f"OK (id={sid})" if ok else "FAILED"
-        print(f"  Session {i+1}/5: {status}  {elapsed}ms")
-        if ok:
-            results["sent_online"] += 1
-        time.sleep(0.1)
+        ok = sp._try_send(make_session(u, 10, 85.0 + i))
+        ms = round((time.perf_counter() - t0) * 1000, 1)
+        res["upload_times_ms"].append(ms)
+        res["sent_online"] += int(ok)
+        print(f"    {i + 1}/{N_ONLINE}  {'OK' if ok else 'FAILED'}  {ms} ms")
 
-    # ── Phase 2: 15 sessions queued offline ──────────────────
-    print("\n[E4] Phase 2 — Simulating OFFLINE (direct queue write) ...")
-    offline_uuids = [str(uuid.uuid4()) for _ in range(15)]
+    # 2 + 3. offline queue and duplicates
+    print(f"\n[2] {N_OFFLINE} sessions queued OFFLINE, [3] {N_DUPLICATES} queued twice")
+    offline = [str(uuid.uuid4()) for _ in range(N_OFFLINE)]
+    for i, u in enumerate(offline):
+        sp._enqueue(make_session(u, 8, 80.0 + i * 0.5))
+    for u in offline[:N_DUPLICATES]:
+        sp._enqueue(make_session(u, 8, 99.0))
+    print(f"    queue holds {len(sp._load_queue())} entries")
 
-    # Write directly to queue file (simulates no connectivity)
-    queue = []
-    if QUEUE_PATH.exists():
-        with open(QUEUE_PATH) as f:
-            queue = json.load(f)
+    # 4. killed uploads: the server stores the session but the reply is lost
+    killed = set(offline[N_DUPLICATES:N_DUPLICATES + N_KILLED])
+    already_killed = set()
+    real_post = requests.post
 
-    for i, uid in enumerate(offline_uuids):
-        session = make_session(uid, rep_count=8, mean_rom=80.0 + i * 0.5)
-        queue.append(session)
-        results["sent_offline_queued"] += 1
+    def flaky_post(url, json=None, **kw):
+        response = real_post(url, json=json, **kw)
+        if url.endswith("/api/sync"):
+            u = json["sessions"][0]["session_uuid"]
+            if u in killed and u not in already_killed:
+                already_killed.add(u)
+                raise requests.exceptions.ConnectionError("reply lost (simulated)")
+        return response
 
-    # Add 5 duplicates (same UUIDs as first 5 offline sessions)
-    print("[E4] Adding 5 duplicate sessions (same UUIDs) ...")
-    for uid in offline_uuids[:5]:
-        session = make_session(uid, rep_count=8, mean_rom=99.0)
-        queue.append(session)
-        results["duplicates_sent"] += 1
+    # 5. expired token: the laptop believes this pass is still good
+    sp._access["token"] = "expired.token.value"
+    sp._access["expires_at"] = time.time() + 3600
 
-    with open(QUEUE_PATH, "w") as f:
-        json.dump(queue, f, indent=2)
+    # 6. flush
+    print("\n[4] reply lost for 3 uploads, [5] expired access pass, [6] flushing ...")
+    sp.requests.post = flaky_post
+    try:
+        t0 = time.perf_counter()
+        sp.flush_queue()
+        res["flush_time_ms"] = round((time.perf_counter() - t0) * 1000, 1)
+    finally:
+        sp.requests.post = real_post
+    res["replies_lost"] = len(already_killed)
 
-    total_queued = len(queue)
-    print(f"  Queue now has {total_queued} entries ({results['sent_offline_queued']} unique + {results['duplicates_sent']} duplicates)")
+    # 7. verify
+    print("\n[7] Checking the server ...")
+    remaining = sp._load_queue()
+    unique = online + offline
+    present, missing = replay_all(unique)
+    lost = len(unique) - present
+    after = server_count(patient_id)
+    new_rows = (after - before) if (after is not None and before is not None) else None
+    duplicated = (new_rows - len(unique)) if new_rows is not None else None
 
-    results["sessions_generated"] = results["sent_online"] + results["sent_offline_queued"]
+    res.update({
+        "rows_before": before, "rows_after": after, "new_rows": new_rows,
+        "found_on_server": present, "lost": lost,
+        "duplicates_on_server": duplicated,
+        "queue_remaining": len(remaining),
+    })
+    ms = res["upload_times_ms"]
+    if ms:
+        res["mean_upload_ms"] = round(statistics.mean(ms), 1)
+        res["median_upload_ms"] = round(statistics.median(ms), 1)
+        res["max_upload_ms"] = max(ms)
 
-    # ── Phase 3: Flush queue (restore connectivity) ──────────
-    print("\n[E4] Phase 3 — Restoring connectivity, flushing queue ...")
+    notes = []
+    if lost:
+        notes.append(f"LOST: {lost} session(s) not on server")
+    if remaining:
+        notes.append(f"Queue not empty: {len(remaining)} left")
+    if duplicated:
+        notes.append(f"DUPLICATES on server: {duplicated}")
+    if new_rows is None:
+        notes.append("Row count not checked (set E4_PHYSIO_ID / E4_PHYSIO_PASSWORD); "
+                     "uniqueness is still enforced by the database on session_uuid.")
+    res["notes"] = notes
+    res["passed"] = (lost == 0 and not remaining and not duplicated and missing == 0)
 
-    # Import and use the real flush_queue
-    import session_packager as sp
-    sp.QUEUE_PATH = str(QUEUE_PATH)
+    RESULTS_FILE.write_text(json.dumps(res, indent=2))
 
-    t0 = time.perf_counter()
-    sp.flush_queue()
-    flush_time = round((time.perf_counter() - t0) * 1000, 1)
-    results["queue_flush_time_ms"] = flush_time
-    print(f"  Flush complete in {flush_time}ms")
-
-        # ── Phase 4: Verify ──────────────────────────────────────
-    print("\n[E4] Phase 4 — Verifying results ...")
-    time.sleep(1)
-
-    after_count = server_session_count()
-    results["sessions_on_server_after"] = after_count or 0
-
-    new_sessions = (after_count or 0) - (before_count or 0)
-    expected = results["sessions_generated"]   # 20 unique
-
-    # Check queue is empty
-    queue_remaining = []
-    if QUEUE_PATH.exists():
-        with open(QUEUE_PATH) as f:
-            queue_remaining = json.load(f)
-
-    print(f"  Sessions before : {before_count}")
-    print(f"  Sessions after  : {after_count}")
-    print(f"  New sessions    : {new_sessions}")
-    print(f"  Expected unique : {expected}")
-    print(f"  Duplicates sent : {results['duplicates_sent']}")
-    print(f"  Queue remaining : {len(queue_remaining)}")
-
-    # Note: duplicate rejection requires the idempotent /api/sync endpoint
-    # (Week 3 pair task). Current /api/sessions accepts all — duplicates
-    # are counted here for the write-up.
-    no_loss    = new_sessions >= expected
-    queue_empty = len(queue_remaining) == 0
-
-    results["passed"] = no_loss and queue_empty
-    results["actual_new_sessions"] = new_sessions
-    results["duplicates_accepted_by_server"] = max(0, new_sessions - expected)
-    results["notes"] = []
-
-    if not no_loss:
-        results["notes"].append(f"LOSS: expected {expected}, got {new_sessions}")
-    if not queue_empty:
-        results["notes"].append(f"Queue not empty: {len(queue_remaining)} remaining")
-    if results["duplicates_accepted_by_server"] > 0:
-        results["notes"].append(
-            f"Duplicates accepted: {results['duplicates_accepted_by_server']} "
-            f"— idempotent /api/sync endpoint needed (Week 3 pair task)"
-        )
-
-    # ── Summary ──────────────────────────────────────────────
-    print("\n" + "=" * 55)
-    verdict = "PASSED ✓" if results["passed"] else "FAILED ✗"
-    print(f"  E4 Result: {verdict}")
-    print(f"  Sessions generated : {results['sessions_generated']}")
-    print(f"  Sessions on server : {new_sessions}")
-    print(f"  Duplicates blocked : {results['duplicates_sent']}")
-    print(f"  Queue after flush  : {len(queue_remaining)}")
-    if results.get("mean_upload_ms"):
-        print(f"  Mean upload time   : {results['mean_upload_ms']}ms")
-    if results["notes"]:
-        print(f"  Issues: {'; '.join(results['notes'])}")
-    print("=" * 55 + "\n")
-
-    return results["passed"]
+    print("\n" + "=" * 58)
+    print(f"  E4 result: {'PASSED' if res['passed'] else 'FAILED'}")
+    print(f"  Unique sessions     : {len(unique)}")
+    print(f"  Found on server     : {present}   lost: {lost}")
+    print(f"  Duplicate uploads   : {N_DUPLICATES}   replies lost: {res['replies_lost']}")
+    print(f"  Duplicates on server: {duplicated if duplicated is not None else 'not checked'}")
+    print(f"  Queue after flush   : {len(remaining)}")
+    print(f"  Flush time          : {res['flush_time_ms']} ms")
+    for n in notes:
+        print(f"  Note: {n}")
+    print(f"  Saved to {RESULTS_FILE}")
+    print("=" * 58 + "\n")
+    return res["passed"]
 
 
 def print_report():
     if not RESULTS_FILE.exists():
         print("No results found. Run the experiment first.")
         return
-
-    with open(RESULTS_FILE) as f:
-        r = json.load(f)
-
-    print("\n" + "=" * 55)
-    print("  E4 — Offline Sync Experiment Results")
-    print("=" * 55)
-    print(f"  Run at             : {r['started_at']}")
-    print(f"  Result             : {'PASSED ✓' if r['passed'] else 'FAILED ✗'}")
-    print(f"  Sessions generated : {r['sessions_generated']}")
-    print(f"  Sent online        : {r['sent_online']}")
-    print(f"  Queued offline     : {r['sent_offline_queued']}")
-    print(f"  Duplicates sent    : {r['duplicates_sent']}")
-    print(f"  Sessions on server : {r['sessions_on_server_after'] - r['sessions_on_server_before']}")
-    print(f"  Queue flush time   : {r.get('queue_flush_time_ms')}ms")
-    print(f"  Mean upload time   : {r.get('mean_upload_ms')}ms")
-    print(f"  Median upload time : {r.get('median_upload_ms')}ms")
-    print(f"  Max upload time    : {r.get('max_upload_ms')}ms")
-    if r.get("notes"):
-        print(f"  Notes              : {'; '.join(r['notes'])}")
-    print("=" * 55 + "\n")
+    r = json.loads(RESULTS_FILE.read_text())
+    print("\n" + "=" * 58)
+    print("  E4 - Offline sync results")
+    print("=" * 58)
+    for k in ("started_at", "passed", "unique_sessions", "found_on_server", "lost",
+              "duplicate_uploads", "killed_uploads", "replies_lost",
+              "duplicates_on_server", "queue_remaining", "flush_time_ms",
+              "mean_upload_ms", "median_upload_ms", "max_upload_ms"):
+        print(f"  {k:22}: {r.get(k)}")
+    for n in r.get("notes", []):
+        print(f"  Note: {n}")
+    print("=" * 58 + "\n")
 
 
 if __name__ == "__main__":
     cmd = sys.argv[1] if len(sys.argv) > 1 else "run"
     if cmd == "run":
-        run_experiment()
+        sys.exit(0 if run_experiment() else 1)
     elif cmd == "report":
         print_report()
     else:

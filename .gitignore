@@ -70,3 +70,6 @@ live_frame_log.csv
 
 # stray archives
 *.zip
+
+# E4 experiment working queue
+experiments/e4_queue.json
