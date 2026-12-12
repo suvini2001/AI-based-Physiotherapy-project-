@@ -274,9 +274,13 @@ class Physio(Base):
         default=datetime.datetime.utcnow,
     )
 
+    # physio_patient.physio_id holds the clinician's string id (e.g. "DR001").
+    # Demo clinicians come from .env and have no row here, so there is no
+    # database foreign key; the join is declared by hand instead.
     patients = relationship(
         "PhysioPatient",
-        back_populates="physio",
+        primaryjoin="Physio.physio_id == foreign(PhysioPatient.physio_id)",
+        viewonly=True,
     )
 
 
@@ -341,26 +345,24 @@ class PhysioPatient(Base):
         primary_key=True,
     )
 
+    # Clinician id string, the same value as in the clinician's JWT "sub"
+    # (and audit_log.physio_id). See backend/assignments.py.
     physio_id = Column(
-        Integer,
-        ForeignKey("physios.id"),
+        String(20),
         nullable=False,
+        index=True,
     )
 
     patient_id = Column(
         Integer,
         ForeignKey("patients.id"),
         nullable=False,
+        index=True,
     )
 
     assigned_at = Column(
         DateTime,
         default=datetime.datetime.utcnow,
-    )
-
-    physio = relationship(
-        "Physio",
-        back_populates="patients",
     )
 
     patient = relationship("Patient")

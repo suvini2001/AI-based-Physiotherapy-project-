@@ -20,6 +20,7 @@ from jose import JWTError, jwt
 
 from database import get_db
 from models import Session as SessionModel, Rep, Fault, Device
+from ratelimit import device_login_limiter
 
 router = APIRouter(tags=["sync"])
 
@@ -74,9 +75,12 @@ class DeviceLogin(BaseModel):
 
 
 @router.post("/api/device/login")
-def device_login(body: DeviceLogin, db=Depends(get_db)):
+def device_login(body: DeviceLogin, request: Request, db=Depends(get_db)):
+    # Rate limit: a stolen token list cannot be tried at full speed.
+    client = device_login_limiter.check(request)
     dev = db.query(Device).filter(Device.device_token == body.device_token).first()
     if dev is None or dev.revoked_at is not None:
+        device_login_limiter.failed(client)
         raise HTTPException(401, "Unknown or revoked device")
     dev.last_seen_at = datetime.datetime.utcnow()
     db.commit()

@@ -1,0 +1,22 @@
+# Keep the API image small and free of private data.
+.git
+**/node_modules
+dashboard/dist
+project/
+notebooks/
+data/
+dataset/
+results/
+MLflow/
+*.mp4
+*.zip
+*.ipynb
+**/__pycache__
+.venv*/
+venv/
+**/.env
+**/.env.*
+backups/
+replays/
+uploads_chunks/
+offline_queue.json

@@ -12,6 +12,8 @@ from starlette.concurrency import run_in_threadpool
 
 from ai_adapter import adapter, AIError, MAX_FRAME_BYTES
 from models import Patient, Prescription, Session as SessionModel, Rep, Fault
+from live import hub
+import replay
 
 
 class StartAI(BaseModel):
@@ -37,7 +39,7 @@ def result_summary(summary):
                 reps=summary.get('reps', []))
 
 
-def install_ai_routes(app, current_patient, current_physio, get_db, latest_prescription):
+def install_ai_routes(app, current_patient, current_physio, get_db, latest_prescription, is_assigned=None):
     @app.exception_handler(AIError)
     async def ai_error_handler(request, error):
         headers = {'Retry-After': '1'} if error.status == 429 else None
@@ -71,7 +73,19 @@ def install_ai_routes(app, current_patient, current_physio, get_db, latest_presc
                             raise HTTPException(413, 'Frame exceeds 256 KiB')
             except TimeoutError:
                 raise HTTPException(408, 'Frame upload timed out')
-            return await run_in_threadpool(adapter.frame_locked, entry, bytes(raw))
+            result = await run_in_threadpool(adapter.frame_locked, entry, bytes(raw))
+            if not entry.prescription.get('self_selected'):
+                # Prescribed sessions: keep a skeleton recording for replay and
+                # publish this frame to the doctor's live view. Practice
+                # sessions stay private, as in /ai-live.
+                if entry.recorder is None:
+                    entry.recorder = replay.Recorder()
+                entry.recorder.add(result)
+                try:
+                    hub.publish_measurement(patient.id, entry.id, result)
+                except Exception:
+                    pass        # the live view must never break the exercise itself
+            return result
 
     @app.delete('/patient/me/ai-sessions/{session_id}')
     def discard(session_id: str, patient: Patient = Depends(current_patient)):
@@ -117,6 +131,11 @@ def install_ai_routes(app, current_patient, current_physio, get_db, latest_presc
                 db.rollback()
                 raise
             entry.saved_id = saved.id
+            try:
+                replay.save(patient.id, saved.id, entry.recorder,
+                            exercise=entry.prescription.get('exercise'), side=entry.prescription.get('side'))
+            except OSError:
+                pass            # the session is saved; only the replay is missing
             # Practice sessions are saved too; raw_json carries prescription.self_selected=True,
             # which the clinician dashboard shows as "Practice".
             return {'saved': True, 'practice': bool(entry.prescription.get('self_selected')),
@@ -124,5 +143,8 @@ def install_ai_routes(app, current_patient, current_physio, get_db, latest_presc
                     'summary': result_summary(summary)}
 
     @app.get('/api/patients/{patient_id}/ai-live')
-    def live(patient_id: int, _=Depends(current_physio)):
+    def live(patient_id: int, physio=Depends(current_physio), db: Session = Depends(get_db)):
+        # Same rule as the live WebSocket: only the assigned clinician may watch.
+        if is_assigned is not None and not is_assigned(db, physio['id'], patient_id):
+            raise HTTPException(403, 'Not assigned to this patient')
         return adapter.live(patient_id)

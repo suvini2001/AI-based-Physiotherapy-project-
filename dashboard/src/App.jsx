@@ -12,6 +12,7 @@ import PatientLogin from './pages/PatientLogin'
 import PatientSession from './pages/PatientSession'
 import CameraTest from './components/CameraTest'
 import ExerciseSession from './pages/ExerciseSession'
+import LiveTestPublisher from './pages/LiveTestPublisher'
 
 
 function PrivateRoute({ children }) {
@@ -49,6 +50,9 @@ export default function App() {
           <Route path="/patient" element={<PatientLogin />} />
           <Route path="/patient/session" element={
             <PatientRoute><PatientSession /></PatientRoute>
+          } />
+          <Route path="/patient/live-test" element={
+            <PatientRoute><LiveTestPublisher /></PatientRoute>
           } />
         </Routes>
       </BrowserRouter>

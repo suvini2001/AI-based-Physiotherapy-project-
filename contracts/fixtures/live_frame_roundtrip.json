@@ -1,0 +1,94 @@
+{
+  "description": "Live frame v1 round trip. Python writes these bytes (tests/test_contracts.py checks); JavaScript must decode them to 'decoded' and encode 'input' back to the same bytes (dashboard/tests/unit/contract.test.js).",
+  "frame_size": 20,
+  "cases": [
+    {
+      "input": {
+        "timestamp": 1.5,
+        "joint_angle": 92.25,
+        "state": "COUNT",
+        "rep_count": 3,
+        "fault": null,
+        "seq": 7,
+        "level": 0
+      },
+      "hex": "010000c03f0080b8420203000007000000000000",
+      "decoded": {
+        "version": 1,
+        "timestamp": 1.5,
+        "joint_angle": 92.25,
+        "state": "COUNT",
+        "rep_count": 3,
+        "fault": null,
+        "seq": 7,
+        "level": 0
+      }
+    },
+    {
+      "input": {
+        "timestamp": 12.75,
+        "joint_angle": null,
+        "state": "TRACKING_LOST",
+        "rep_count": 4,
+        "fault": null,
+        "seq": 128,
+        "level": 2
+      },
+      "hex": "0100004c410000c07f0404000080000000020000",
+      "decoded": {
+        "version": 1,
+        "timestamp": 12.75,
+        "joint_angle": null,
+        "state": "TRACKING_LOST",
+        "rep_count": 4,
+        "fault": null,
+        "seq": 128,
+        "level": 2
+      }
+    },
+    {
+      "input": {
+        "timestamp": 0.0,
+        "joint_angle": 45.5,
+        "state": "COUNT",
+        "rep_count": 65535,
+        "fault": "body_sway",
+        "seq": 4294967295,
+        "level": 3
+      },
+      "hex": "01000000000000364202ffff02ffffffff030000",
+      "decoded": {
+        "version": 1,
+        "timestamp": 0.0,
+        "joint_angle": 45.5,
+        "state": "COUNT",
+        "rep_count": 65535,
+        "fault": "body_sway",
+        "seq": 4294967295,
+        "level": 3
+      }
+    },
+    {
+      "input": {
+        "timestamp": 3.25,
+        "joint_angle": 170.0,
+        "state": "CALIB",
+        "rep_count": 0,
+        "fault": "Too fast",
+        "seq": 1,
+        "level": 1
+      },
+      "hex": "010000504000002a43010000ff01000000010000",
+      "decoded": {
+        "version": 1,
+        "timestamp": 3.25,
+        "joint_angle": 170.0,
+        "state": "CALIB",
+        "rep_count": 0,
+        "fault": "other",
+        "seq": 1,
+        "level": 1
+      }
+    }
+  ]
+}

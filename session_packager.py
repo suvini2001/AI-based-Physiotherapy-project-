@@ -292,29 +292,54 @@ def post_session(session_dict, patient_id=1):
 
 
 # ------------------------------------------------------------------ #
-# Live frame push (called every 3rd frame from demo_cv.py)            #
+# Live frames (called for every video frame from demo_cv.py)           #
 # ------------------------------------------------------------------ #
+# Frames go over the live WebSocket (network/live_publisher.py): the
+# laptop logs in with its device token, gets a single-use ticket for its
+# own patient room, and publishes. A background thread does the network
+# work; the video loop only drops the newest frame in a slot.
 
-_frame_counter = 0
+_live = {"publisher": None, "failed_at": 0.0}
 
-def push_live_frame(state, angle, rep_count, timestamp, fault=None, patient_id=None):
-    global _frame_counter
-    _frame_counter += 1
-    if _frame_counter % 3 != 0:
+
+def _live_ticket():
+    token = _get_access_token()
+    if not token:
+        raise ConnectionError("no access token (device offline or not set up)")
+    r = requests.post(f"{API_BASE}/patient/me/ws-ticket",
+                      headers={"Authorization": f"Bearer {token}"}, timeout=5)
+    if r.status_code == 401:
+        _reset_auth()
+    r.raise_for_status()
+    return r.json()
+
+
+def _live_publisher():
+    if _live["publisher"] is None:
+        if not DEVICE_TOKEN or time.time() - _live["failed_at"] < 30:
+            return None
+        try:
+            from network.live_publisher import LivePublisherThread
+            ws_base = os.environ.get("WS_BASE", API_BASE.replace("http", "ws", 1))
+            _live["publisher"] = LivePublisherThread(ws_base, _live_ticket, client="laptop").start()
+        except Exception as e:                  # websockets missing etc.: live view off, exercise goes on
+            _live["failed_at"] = time.time()
+            print(f"[packager] live view unavailable: {e}")
+            return None
+    return _live["publisher"]
+
+
+def push_live_frame(state, angle, rep_count, timestamp, fault=None, patient_id=None, landmarks=None):
+    """Never blocks the video loop. patient_id is ignored: the device token decides the room."""
+    pub = _live_publisher()
+    if pub is None:
         return
-    payload = {
-        "timestamp":   round(timestamp, 2),
-        "joint_angle": angle,
-        "state":       state,
-        "rep_count":   rep_count,
-        "fault":       fault,
-        "patient_id":  patient_id,
-    }
-    try:
-        requests.post(
-            f"{API_BASE}/api/live_frame",
-            json=payload,
-            timeout=0.04,
-        )
-    except Exception:
-        pass   # never block the video loop
+    pub.frame(timestamp, angle, state, rep_count, fault)
+    if landmarks is not None:
+        pub.pose(landmarks)
+
+
+def stop_live():
+    if _live["publisher"] is not None:
+        _live["publisher"].stop()
+        _live["publisher"] = None

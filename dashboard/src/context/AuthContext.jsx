@@ -1,4 +1,5 @@
 import { createContext, useContext, useState, useCallback } from 'react'
+import { clearDoctorCache } from '../api'
 
 const AuthContext = createContext(null)
 
@@ -16,6 +17,7 @@ export function AuthProvider({ children }) {
   }, [])
 
   const logout = useCallback(() => {
+    clearDoctorCache()               // patient data must not stay on a shared computer
     localStorage.removeItem('physio_token')
     localStorage.removeItem('physio_user')
     setToken(null)

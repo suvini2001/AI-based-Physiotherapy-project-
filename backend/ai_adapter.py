@@ -135,6 +135,7 @@ class ActiveSession:
     latest: dict = field(default_factory=dict)
     summary: dict | None = None
     saved_id: int | None = None
+    recorder: object = None        # replay.Recorder, set by ai_routes
 
 
 class AIAdapter:

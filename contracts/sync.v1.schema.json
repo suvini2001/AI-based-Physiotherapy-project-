@@ -1,0 +1,80 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "physiotrack/sync.v1",
+  "title": "Offline sync: POST /api/sync request and response, contract_version 1",
+  "description": "A device uploads finished sessions. session_uuid is made once on the device and never changes: it is the receipt number that makes a retried upload safe (same uuid -> same row, status 'duplicate'). Must match backend/sync.py SessionIn/RepIn; tests/test_contracts.py checks they agree.",
+  "type": "object",
+  "$defs": {
+    "rep": {
+      "type": "object",
+      "required": ["rep_number"],
+      "properties": {
+        "rep_number": {"type": "integer", "minimum": 1},
+        "max_angle": {"type": ["number", "null"]},
+        "min_angle": {"type": ["number", "null"]},
+        "rom": {"type": ["number", "null"]},
+        "duration_s": {"type": ["number", "null"]},
+        "quality_score": {"type": ["number", "null"]},
+        "faults": {"type": "array", "items": {"type": "string"}}
+      },
+      "additionalProperties": false
+    },
+    "session": {
+      "type": "object",
+      "required": ["session_uuid", "exercise", "total_reps", "date"],
+      "properties": {
+        "session_uuid": {"type": "string", "minLength": 8, "maxLength": 36},
+        "exercise": {"type": "string"},
+        "total_reps": {"type": "integer", "minimum": 0},
+        "mean_rom": {"type": ["number", "null"]},
+        "mean_quality": {"type": ["number", "null"]},
+        "date": {"type": "string", "description": "ISO 8601 date or date-time on the device"},
+        "prescription_version": {"type": ["integer", "null"], "minimum": 1, "maximum": 100000},
+        "reps": {"type": "array", "items": {"$ref": "#/$defs/rep"}}
+      },
+      "additionalProperties": false
+    },
+    "request": {
+      "type": "object",
+      "required": ["sessions"],
+      "properties": {"sessions": {"type": "array", "items": {"$ref": "#/$defs/session"}}},
+      "additionalProperties": false
+    },
+    "result": {
+      "type": "object",
+      "required": ["session_uuid", "status", "session_id"],
+      "properties": {
+        "session_uuid": {"type": "string"},
+        "status": {"enum": ["stored", "duplicate"]},
+        "session_id": {"type": ["integer", "null"]}
+      },
+      "additionalProperties": false
+    },
+    "response": {
+      "type": "object",
+      "required": ["results"],
+      "properties": {"results": {"type": "array", "items": {"$ref": "#/$defs/result"}}},
+      "additionalProperties": false
+    },
+    "device_login_request": {
+      "type": "object", "required": ["device_token"],
+      "properties": {"device_token": {"type": "string"}},
+      "additionalProperties": false
+    },
+    "device_login_response": {
+      "type": "object",
+      "required": ["access_token", "token_type", "patient_id", "expires_in"],
+      "properties": {
+        "access_token": {"type": "string"},
+        "token_type": {"const": "bearer"},
+        "patient_id": {"type": "integer"},
+        "expires_in": {"type": "integer", "description": "seconds; 900 = 15 minutes"}
+      },
+      "additionalProperties": false
+    }
+  },
+  "oneOf": [
+    {"$ref": "#/$defs/request"},
+    {"$ref": "#/$defs/response"}
+  ]
+}

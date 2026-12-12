@@ -1,0 +1,34 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "physiotrack/skeleton_recording.v1",
+  "title": "Skeleton recording for replay (GET /api/sessions/{id}/replay)",
+  "description": "Written by the server for browser sessions (backend/replay.py) or uploaded by a device through the chunk upload with upload_id = session_uuid (plain or gzip JSON).",
+  "type": "object",
+  "required": ["format", "fps", "frames"],
+  "properties": {
+    "format": {"const": "skeleton.v1"},
+    "exercise": {"type": ["string", "null"]},
+    "side": {"enum": ["left", "right", null]},
+    "joint_ids": {"type": ["array", "null"], "items": {"type": "integer"}, "maxItems": 3,
+                  "description": "The three landmarks that make the measured angle, e.g. shoulder, elbow, wrist."},
+    "fps": {"type": "number", "exclusiveMinimum": 0},
+    "frames": {
+      "type": "array",
+      "items": {
+        "type": "array",
+        "description": "[t seconds, angle degrees or null, rep_count, state code (Formats.md), landmarks]",
+        "prefixItems": [
+          {"type": "number"},
+          {"type": ["number", "null"]},
+          {"type": "integer", "minimum": 0},
+          {"type": "integer", "minimum": 0, "maximum": 5},
+          {"type": "array", "maxItems": 33, "items": {
+            "type": "array", "minItems": 3, "maxItems": 3,
+            "prefixItems": [{"type": "integer"}, {"type": "number"}, {"type": "number"}]}}
+        ],
+        "minItems": 5, "maxItems": 5
+      }
+    }
+  },
+  "additionalProperties": false
+}

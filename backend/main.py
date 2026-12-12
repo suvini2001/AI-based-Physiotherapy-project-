@@ -21,7 +21,7 @@ from argon2.exceptions import (
 
 from fastapi import (
     FastAPI,
-    WebSocket,
+    Request,
     Depends,
     HTTPException,
     Query,
@@ -45,8 +45,17 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 from pydantic import BaseModel, Field
 
-from database import get_db, engine
+from database import get_db, engine, SessionLocal
 from prescription_versions import ensure_prescription_version_columns
+from assignments import (
+    is_assigned,
+    ensure_assignment,
+    assigned_patient_ids,
+    backfill_from_prescriptions,
+    fix_physio_id_column,
+)
+import attention
+from ratelimit import password_login_limiter
 from models import (
     Base,
     Patient,
@@ -68,6 +77,12 @@ from models import (
 # The password_hash column was added through PostgreSQL.
 Base.metadata.create_all(bind=engine)
 ensure_prescription_version_columns(engine)   # adds the version columns to older databases
+fix_physio_id_column(engine)                  # physio_patient.physio_id -> string clinician id
+try:
+    with SessionLocal() as _db:
+        backfill_from_prescriptions(_db)      # prescribing clinicians are assigned to their patients
+except Exception as _err:                     # never block start-up on this
+    print(f"[startup] assignment backfill skipped: {_err}")
 
 
 # ============================================================
@@ -239,9 +254,11 @@ def get_current_physio(
 
 @app.post("/auth/login")
 def login(
+    request: Request,
     form_data: OAuth2PasswordRequestForm = Depends(),
 ):
     require_clinician_config()
+    client = password_login_limiter.check(request)
     physio = PHYSIO_ACCOUNTS.get(
         form_data.username.upper()
     )
@@ -253,6 +270,7 @@ def login(
             physio["password_hash"],
         )
     ):
+        password_login_limiter.failed(client)
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Incorrect ID or password",
@@ -557,9 +575,11 @@ def patient_register_secure(
 @app.post("/patient/login-secure")
 def patient_login_secure(
     data: SecurePatientLogin,
+    request: Request,
     db: Session = Depends(get_db),
 ):
     require_patient_secret()
+    client = password_login_limiter.check(request)
 
     patient_id = data.patient_id.strip().upper()
 
@@ -575,6 +595,7 @@ def patient_login_secure(
         )
     ):
         # Same error for unknown ID and wrong password.
+        password_login_limiter.failed(client)
         raise HTTPException(
             status_code=401,
             detail="Incorrect patient ID or password",
@@ -657,9 +678,11 @@ def patient_my_last_session(
 @app.get("/api/patients")
 def list_patients(
     db: Session = Depends(get_db),
-    _=Depends(get_current_physio),
+    physio=Depends(get_current_physio),
 ):
+    """All patients, those needing attention first (see backend/attention.py)."""
     patients = db.query(Patient).all()
+    mine = assigned_patient_ids(db, physio["id"])
 
     result = []
 
@@ -694,16 +717,29 @@ def list_patients(
                 "target_reps": presc.target_reps,
                 "target_rom": presc.target_rom,
             } if presc else None,
+            "assigned_to_me": p.id in mine,
+            **_attention_fields(db, p.id),
         })
 
+    result.sort(key=attention.sort_key)
     return result
+
+
+def _attention_fields(db: Session, patient_id: int) -> dict:
+    a = attention.evaluate(db, patient_id)
+    return {
+        "needs_attention": a["needs_attention"],
+        "attention_reasons": a["attention_reasons"],
+        "adherence_pct": a["adherence_pct"],
+        "last_synced": a["last_synced"],
+    }
 
 
 @app.post("/api/patients")
 def create_patient(
     data: dict,
     db: Session = Depends(get_db),
-    _=Depends(get_current_physio),
+    physio=Depends(get_current_physio),
 ):
     p = Patient(
         name=data["name"],
@@ -712,6 +748,8 @@ def create_patient(
     )
 
     db.add(p)
+    db.flush()
+    ensure_assignment(db, physio["id"], p.id)   # the creating clinician looks after them
     db.commit()
     db.refresh(p)
 
@@ -823,6 +861,7 @@ def set_prescription(
         target_rom=data.target_rom,
         prescribed_by=physio["id"],
     )
+    ensure_assignment(db, physio["id"], data.patient_id)
     audit(db, physio_id=physio["id"], action="set_prescription",
           patient_id=data.patient_id, detail=f"version={row.version}")
     db.commit()
@@ -873,28 +912,8 @@ def my_prescription(
 # The browser AI uses authenticated routes in ai_routes.py.
 # ============================================================
 
-@app.websocket("/ws/live/{patient_id}")
-async def ws_live(ws: WebSocket, patient_id: int):
-    await ws.close(
-        code=1008,
-        reason="Legacy WebSocket unavailable"
-    )
-
-
-@app.post("/api/live_frame")
-def push_frame(_=Depends(get_current_patient)):
-    raise HTTPException(
-        503,
-        "Legacy live frame uploads are disabled"
-    )
-
-
-@app.post("/api/seed")
-def seed(_=Depends(get_current_physio)):
-    raise HTTPException(
-        410,
-        "Register fictional patients through the patient portal"
-    )
+# The live WebSocket (/ws/live/{patient_id}) and its tickets are in live.py.
+# The old unauthenticated /api/live_frame and /api/seed routes were removed.
 
 
 @app.get("/patient/{patient_id}/last-session")
@@ -963,12 +982,9 @@ def patient_summary(
 ):
     """
     Returns the last 30 days of sessions, adherence score,
-    and a needs_attention flag for this patient.
+    and a needs_attention flag for this patient (rules: backend/attention.py).
     Also writes an audit log entry.
     """
-    from datetime import date
-    import json
-
     patient = db.query(Patient).filter(
         Patient.id == patient_id
     ).first()
@@ -984,77 +1000,19 @@ def patient_summary(
         patient_id=patient_id,
     )
 
-    # Last 30 days of sessions
-    thirty_days_ago = (
-        datetime.now(timezone.utc).date() -
-        timedelta(days=30)
-    ).isoformat()
-
-    sessions = db.query(SessionModel).filter(
-        SessionModel.patient_id == patient_id,
-        SessionModel.date >= thirty_days_ago,
-    ).order_by(SessionModel.date.desc()).all()
-
-    presc = latest_prescription(db, patient_id)
-    target_reps = presc.target_reps if presc else 10
-
-    # Adherence: percentage of sessions where total_reps >= target
-    if sessions:
-        met = sum(
-            1 for s in sessions
-            if s.total_reps is not None and s.total_reps >= target_reps
-        )
-        adherence_pct = round(met / len(sessions) * 100)
-    else:
-        adherence_pct = 0
-
-    # Last synced
+    a = attention.evaluate(db, patient_id)
+    sessions = a["sessions"]
     last_session = sessions[0] if sessions else None
-
-    # Needs attention rules:
-    # 1. No session in the last 7 days
-    # 2. Adherence below 60%
-    # 3. Mean ROM dropping (last session ROM < average of previous 5)
-    needs_attention = False
-    attention_reasons = []
-
-    if not sessions:
-        needs_attention = True
-        attention_reasons.append("no_sessions_in_30_days")
-    else:
-        seven_days_ago = (
-            datetime.now(timezone.utc).date() -
-            timedelta(days=7)
-        ).isoformat()
-        recent = [s for s in sessions if s.date >= seven_days_ago]
-        if not recent:
-            needs_attention = True
-            attention_reasons.append("no_session_in_7_days")
-
-    if adherence_pct < 60:
-        needs_attention = True
-        attention_reasons.append("low_adherence")
-
-    if len(sessions) >= 6:
-        last_rom = sessions[0].mean_rom
-        prev_roms = [
-            s.mean_rom for s in sessions[1:6]
-            if s.mean_rom is not None
-        ]
-        if last_rom is not None and prev_roms:
-            avg_prev = sum(prev_roms) / len(prev_roms)
-            if last_rom < avg_prev * 0.85:   # ROM dropped >15%
-                needs_attention = True
-                attention_reasons.append("rom_declining")
 
     return {
         "patient_id": patient_id,
         "name": patient.name,
-        "needs_attention": needs_attention,
-        "attention_reasons": attention_reasons,
-        "adherence_pct": adherence_pct,
+        "needs_attention": a["needs_attention"],
+        "attention_reasons": a["attention_reasons"],
+        "adherence_pct": a["adherence_pct"],
         "sessions_last_30_days": len(sessions),
-        "last_synced": last_session.date if last_session else None,
+        "last_synced": a["last_synced"],
+        "last_session_date": last_session.date if last_session else None,
         "last_rom": last_session.mean_rom if last_session else None,
         "sessions": [
             {
@@ -1075,47 +1033,25 @@ def patients_needing_attention(
     physio=Depends(get_current_physio),
 ):
     """
-    Returns all patients assigned to this physio
-    who currently need attention.
+    Patients assigned to this physio who currently need attention,
+    most urgent first (rules: backend/attention.py).
     """
-    # Get patients assigned to this physio
-    assignments = db.query(PhysioPatient).filter(
-        PhysioPatient.physio_id == physio["id"],
-    ).all()
-
     result = []
-    for a in assignments:
-        patient = db.query(Patient).filter(
-            Patient.id == a.patient_id
-        ).first()
+    for patient_id in assigned_patient_ids(db, physio["id"]):
+        patient = db.get(Patient, patient_id)
         if patient is None:
             continue
-
-        last = db.query(SessionModel).filter(
-            SessionModel.patient_id == a.patient_id
-        ).order_by(SessionModel.date.desc()).first()
-
-        seven_days_ago = (
-            datetime.now(timezone.utc).date() -
-            timedelta(days=7)
-        ).isoformat()
-
-        needs_attention = (
-            last is None or
-            last.date < seven_days_ago
-        )
-
-        if needs_attention:
+        a = attention.evaluate(db, patient_id)
+        if a["needs_attention"]:
             result.append({
                 "patient_id": patient.id,
                 "name": patient.name,
-                "last_synced": last.date if last else None,
-                "reason": (
-                    "no_sessions_ever" if last is None
-                    else "no_session_in_7_days"
-                ),
+                "needs_attention": True,
+                "attention_reasons": a["attention_reasons"],
+                "reason": a["attention_reasons"][0],
+                "last_synced": a["last_synced"],
             })
-
+    result.sort(key=attention.sort_key)
     return result
 
 
@@ -1320,7 +1256,30 @@ def patient_fault_counts(
 
 
 from ai_routes import install_ai_routes
-install_ai_routes(app, get_current_patient, get_current_physio, get_db, latest_prescription)
+install_ai_routes(app, get_current_patient, get_current_physio, get_db, latest_prescription, is_assigned)
+
+from live import install_live_routes
+install_live_routes(app, get_current_patient, get_current_physio, get_db, audit, is_assigned, Patient)
+
+import replay
+
+
+@app.get("/api/sessions/{session_id}/replay")
+def session_replay(
+    session_id: int,
+    db: Session = Depends(get_db),
+    physio=Depends(get_current_physio),
+):
+    """Skeleton recording of one session (format skeleton.v1), for replay."""
+    s = db.get(SessionModel, session_id)
+    if s is None:
+        raise HTTPException(404, "Session not found")
+    doc = replay.load(s)
+    if doc is None:
+        raise HTTPException(404, "No skeleton recording for this session")
+    audit(db, physio_id=physio["id"], action="view_replay", patient_id=s.patient_id,
+          detail=f"session={session_id}")
+    return doc
 
 from doctor_routes import install_doctor_routes
 install_doctor_routes(app, get_current_physio, get_db, latest_prescription, audit)

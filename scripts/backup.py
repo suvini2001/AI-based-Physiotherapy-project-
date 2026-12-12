@@ -7,6 +7,17 @@ Usage:
   python scripts/backup.py backup   -- create a backup
   python scripts/backup.py restore <file>  -- restore from a backup file
   python scripts/backup.py list     -- list available backups
+  python scripts/backup.py verify <meta.json>  -- compare the database with a backup's row counts
+
+What is in a backup: the whole PostgreSQL database (patients, prescriptions
+and their versions, sessions, reps, faults, devices, assignments, audit log,
+AI insights). NOT in it: skeleton recordings and chunk uploads (REPLAY_DIR,
+UPLOAD_DIR) — copy those folders separately — and the secrets in .env, which
+must be kept somewhere safe on their own (a password manager).
+
+The .meta.json next to each backup records how many rows every table had, so
+a restore can be checked: after restoring on a clean machine, run
+"verify" and every count must match. See docs/network-runbook.md.
 """
 import os
 import sys
@@ -37,6 +48,42 @@ def _parse_pg_url(url: str) -> dict:
     host, port = host_port.split(":", 1) if ":" in host_port else (host_port, "5432")
     return {"user": user, "password": password,
             "host": host, "port": port, "dbname": dbname}
+
+
+def _table_counts(url: str) -> dict:
+    """Row count of every table, to prove a restore brought everything back."""
+    try:
+        from sqlalchemy import create_engine, inspect, text
+    except ImportError:
+        return {}
+    engine = create_engine(url)
+    try:
+        with engine.connect() as conn:
+            names = sorted(inspect(conn).get_table_names())
+            return {n: conn.execute(text(f'SELECT COUNT(*) FROM "{n}"')).scalar() for n in names}
+    except Exception as e:
+        print(f"[backup] could not count rows: {e}")
+        return {}
+    finally:
+        engine.dispose()
+
+
+def cmd_verify(meta_path: str) -> bool:
+    meta = json.loads(Path(meta_path).read_text())
+    expected = meta.get("row_counts") or {}
+    if not expected:
+        print("[verify] This backup has no row counts (made by an older backup.py).")
+        return False
+    actual = _table_counts(DATABASE_URL)
+    ok = True
+    print(f"{'table':<28}{'backup':>10}{'now':>10}")
+    for table in sorted(set(expected) | set(actual)):
+        a, e = actual.get(table), expected.get(table)
+        mark = "" if a == e else "   <-- differs"
+        ok &= a == e
+        print(f"{table:<28}{str(e):>10}{str(a):>10}{mark}")
+    print(f"[verify] {'PASS: every table matches' if ok else 'FAIL: some tables differ'}")
+    return ok
 
 
 def _checksum(path: Path) -> str:
@@ -127,6 +174,7 @@ def cmd_backup():
         "file": enc_file.name,
         "size_bytes": enc_file.stat().st_size,
         "sha256": checksum,
+        "row_counts": _table_counts(DATABASE_URL),
     }
     meta_file.write_text(json.dumps(meta, indent=2))
 
@@ -214,6 +262,8 @@ def cmd_restore(enc_path: str):
         sys.exit(1)
 
     print(f"[restore] Done — database restored from {enc_file.name}")
+    if meta_file.exists():
+        cmd_verify(str(meta_file))
 
 
 def cmd_list():
@@ -244,6 +294,11 @@ if __name__ == "__main__":
         cmd_restore(sys.argv[2])
     elif cmd == "list":
         cmd_list()
+    elif cmd == "verify":
+        if len(sys.argv) < 3:
+            print("Usage: python scripts/backup.py verify <backup .meta.json>")
+            sys.exit(1)
+        sys.exit(0 if cmd_verify(sys.argv[2]) else 1)
     else:
         print(f"Unknown command: {cmd}")
         sys.exit(1)

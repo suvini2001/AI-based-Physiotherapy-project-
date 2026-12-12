@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Parity test: browser MediaPipe angles</title>
+<style>
+  body { font: 15px/1.5 system-ui, sans-serif; max-width: 760px; margin: 2rem auto; padding: 0 1rem; color: #0E1B2C; }
+  label { display: block; margin: .6rem 0; }
+  input[type=number] { width: 6rem; }
+  button { font: inherit; padding: .5rem 1rem; border-radius: .5rem; border: 0; background: #0E1B2C; color: #fff; cursor: pointer; }
+  button:disabled { opacity: .5; }
+  video { max-width: 100%; background: #000; margin-top: 1rem; }
+  #log { white-space: pre-wrap; background: #F4F5F1; padding: .8rem; border-radius: .5rem; }
+</style>
+</head>
+<body>
+<h1>Parity test v0: browser angles</h1>
+<p>Week 7 merge-risk check. Runs MediaPipe Pose <b>in this browser</b> on a clip and saves the right-elbow
+angle for every frame, in the same CSV layout as <code>make_angles_csv.py</code> (Formats.md, “Angle file”).
+Then compare with the Python CSV of the same clip:
+<code>python experiments/parity_test.py --pair browser.csv python.csv</code>.
+Nothing is uploaded; the clip stays on this computer.</p>
+
+<label>Clip <input id="file" type="file" accept="video/*" /></label>
+<label>Frames per second of the clip <input id="fps" type="number" value="30" min="1" max="120" step="0.01" /></label>
+<label>Visibility threshold (config.yaml) <input id="thr" type="number" value="0.5" min="0" max="1" step="0.05" /></label>
+<label>Side <select id="side"><option value="right">right</option><option value="left">left</option></select></label>
+<button id="go" disabled>Load the model first…</button>
+<video id="video" muted playsinline></video>
+<p id="log">Loading MediaPipe from cdn.jsdelivr.net…</p>
+
+<script type="module">
+  import { FilesetResolver, PoseLandmarker } from 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/vision_bundle.mjs'
+
+  const log = (t) => { document.getElementById('log').textContent = t }
+  const video = document.getElementById('video')
+  const go = document.getElementById('go')
+  const ELBOW = { right: [12, 14, 16], left: [11, 13, 15] }
+
+  // Same formula as angles.py: angle at b between b->a and b->c, in pixels.
+  function angle(a, b, c) {
+    const ux = a[0] - b[0], uy = a[1] - b[1], vx = c[0] - b[0], vy = c[1] - b[1]
+    const nu = Math.hypot(ux, uy), nv = Math.hypot(vx, vy)
+    if (!nu || !nv) return NaN
+    const cos = Math.min(1, Math.max(-1, (ux * vx + uy * vy) / (nu * nv)))
+    return (Math.acos(cos) * 180) / Math.PI
+  }
+
+  const vision = await FilesetResolver.forVisionTasks('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm')
+  const pose = await PoseLandmarker.createFromOptions(vision, {
+    baseOptions: { modelAssetPath: 'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_full/float16/latest/pose_landmarker_full.task' },
+    runningMode: 'VIDEO', numPoses: 1,
+  })
+  go.disabled = false
+  go.textContent = 'Measure and download CSV'
+  log('Model ready. Choose a clip.')
+
+  const seek = (t) => new Promise(res => { video.onseeked = () => res(); video.currentTime = t })
+
+  go.onclick = async () => {
+    const file = document.getElementById('file').files[0]
+    if (!file) return log('Choose a clip first.')
+    const fps = Number(document.getElementById('fps').value)
+    const thr = Number(document.getElementById('thr').value)
+    const [i, j, k] = ELBOW[document.getElementById('side').value]
+    video.src = URL.createObjectURL(file)
+    await new Promise(res => { video.onloadedmetadata = res })
+    const W = video.videoWidth, H = video.videoHeight
+    const frames = Math.floor(video.duration * fps)
+    const rows = ['frame,time_s,elbow_angle,valid']
+    go.disabled = true
+    for (let n = 0; n < frames; n++) {
+      const t = n / fps
+      await seek(Math.min(video.duration - 1e-3, t + 0.5 / fps))       // middle of frame n
+      const r = pose.detectForVideo(video, Math.round(t * 1000) + 1)
+      const lm = r.landmarks?.[0]
+      let a = NaN
+      if (lm && [i, j, k].every(m => (lm[m].visibility ?? 1) >= thr)) {
+        a = angle([lm[i].x * W, lm[i].y * H], [lm[j].x * W, lm[j].y * H], [lm[k].x * W, lm[k].y * H])
+      }
+      rows.push(`${n},${t.toFixed(3)},${Number.isNaN(a) ? '' : a.toFixed(1)},${Number.isNaN(a) ? 0 : 1}`)
+      if (n % 15 === 0) log(`Frame ${n} of ${frames}…`)
+    }
+    const blob = new Blob([rows.join('\n') + '\n'], { type: 'text/csv' })
+    const a = document.createElement('a')
+    a.href = URL.createObjectURL(blob)
+    a.download = file.name.replace(/\.[^.]+$/, '') + '_browser_angles.csv'
+    a.click()
+    go.disabled = false
+    log(`Done: ${frames} frames (${W}x${H}). CSV downloaded.`)
+  }
+</script>
+</body>
+</html>

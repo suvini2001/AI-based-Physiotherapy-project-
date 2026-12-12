@@ -82,4 +82,5 @@ Passed 11/11.
 
 - Latency is backend processing only (in-process client, database on the same machine). It is not internet latency; measure that separately with a deployed server if you claim it.
 - Link failures are simulated, with request-loss and response-loss in equal share.
-- The device client logic here mirrors session_packager's queue rules and calls /api/sync; the shipped session_packager.py still posts to /api/sessions, which the backend now disables.
+- The device client logic here mirrors session_packager's queue rules and calls /api/sync, the same endpoint the shipped session_packager.py uses (device login, then /api/sync).
+- Live monitoring (E3) and security (E5) results are in e3_live.md and e5_security.md once those runs are done (docs/network-runbook.md).

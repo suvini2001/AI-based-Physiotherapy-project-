@@ -1,4 +1,5 @@
 import { Outlet, NavLink, useNavigate } from 'react-router-dom'
+import OfflineBanner from './OfflineBanner'
 import { useAuth } from '../context/AuthContext'
 
 const NAV = [
@@ -85,6 +86,7 @@ export default function Layout() {
       </aside>
 
       <main className="min-w-0 flex-1 overflow-auto bg-canvas">
+        <OfflineBanner />
         <Outlet />
       </main>
     </div>
