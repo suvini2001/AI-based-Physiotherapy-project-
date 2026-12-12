@@ -1,5 +1,8 @@
-# Person B, Week 1 — api + db + caddy.
-# Run from repo root:  docker compose -f deploy/docker-compose.yml up -d
+# api + db + caddy (serves the PWA and proxies the API, HTTPS automatic).
+# Run from repo root:
+#   cp deploy/env.example deploy/.env    # then fill it in
+#   docker compose --env-file deploy/.env -f deploy/docker-compose.yml up -d --build
+# Health: https://$DOMAIN/docs answers once the API is up.
 services:
   db:
     image: postgres:16
@@ -13,27 +16,47 @@ services:
       interval: 5s
       timeout: 3s
       retries: 10
+    restart: unless-stopped
 
   api:
     build: { context: .., dockerfile: deploy/Dockerfile.api }
     environment:
-      DATABASE_URL: postgresql+psycopg://physio:${DB_PASSWORD}@db:5432/physio
-      SECRET_KEY: ${SECRET_KEY}
+      DATABASE_URL: postgresql://physio:${DB_PASSWORD}@db:5432/physio
+      # names read by backend/main.py and backend/sync.py
+      CLINICIAN_JWT_SECRET: ${CLINICIAN_JWT_SECRET}
+      CLINICIAN_ID: ${CLINICIAN_ID}
+      CLINICIAN_NAME: ${CLINICIAN_NAME}
+      CLINICIAN_PASSWORD_HASH: ${CLINICIAN_PASSWORD_HASH}
       PATIENT_JWT_SECRET: ${PATIENT_JWT_SECRET}
       CORS_ORIGINS: ${CORS_ORIGINS}
       UPLOAD_DIR: /data/uploads
-    volumes: [ "upload_data:/data/uploads" ]
+      REPLAY_DIR: /data/replays
+      LIVE_LOG_PATH: /data/logs/live_frame_log.csv
+      TRUST_PROXY: "1"            # behind Caddy: client address from X-Forwarded-For (rate limits)
+      DEPLOYED: "1"
+    volumes:
+      - "upload_data:/data/uploads"
+      - "replay_data:/data/replays"
+      - "log_data:/data/logs"
     depends_on:
       db: { condition: service_healthy }
     expose: [ "8000" ]
+    restart: unless-stopped
 
   caddy:
-    image: caddy:2
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile.web
+      args:
+        VITE_API_URL: https://${DOMAIN}
+    environment:
+      DOMAIN: ${DOMAIN}
     ports: [ "80:80", "443:443" ]
     volumes:
-      - "./Caddyfile:/etc/caddy/Caddyfile"
+      - "./Caddyfile:/etc/caddy/Caddyfile:ro"
       - "caddy_data:/data"
       - "caddy_config:/config"
     depends_on: [ api ]
+    restart: unless-stopped
 
-volumes: { db_data: {}, upload_data: {}, caddy_data: {}, caddy_config: {} }
+volumes: { db_data: {}, upload_data: {}, replay_data: {}, log_data: {}, caddy_data: {}, caddy_config: {} }

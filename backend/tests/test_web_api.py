@@ -96,9 +96,14 @@ def test_reads_require_auth(client, path):
     assert client.get(path).status_code == 401
 
 
-@pytest.mark.parametrize('path', ['/api/sessions', '/api/live_frame',  '/api/seed', '/api/prescriptions'])
+@pytest.mark.parametrize('path', ['/api/sessions', '/api/prescriptions', '/api/ws-ticket', '/patient/me/ws-ticket'])
 def test_writes_require_auth(client, path):
     assert client.post(path, json={}).status_code == 401
+
+
+@pytest.mark.parametrize('path', ['/api/live_frame', '/api/seed'])
+def test_removed_legacy_writes_are_gone(client, path):
+    assert client.post(path, json={}).status_code == 404
 
 
 @pytest.mark.parametrize('path', ['/patient/register', '/patient/login'])

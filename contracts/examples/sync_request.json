@@ -1,0 +1,35 @@
+{
+  "sessions": [
+    {
+      "session_uuid": "6f1c2a90-5b7e-4f0e-9d2a-1c3b4d5e6f70",
+      "exercise": "elbow_flexion",
+      "total_reps": 2,
+      "mean_rom": 95.0,
+      "mean_quality": 80.0,
+      "date": "2026-12-12T09:30:00+05:30",
+      "prescription_version": 3,
+      "reps": [
+        {
+          "rep_number": 1,
+          "max_angle": 150.0,
+          "min_angle": 55.0,
+          "rom": 95.0,
+          "duration_s": 3.1,
+          "quality_score": 82.0,
+          "faults": []
+        },
+        {
+          "rep_number": 2,
+          "max_angle": 149.0,
+          "min_angle": 54.0,
+          "rom": 95.0,
+          "duration_s": 3.3,
+          "quality_score": 78.0,
+          "faults": [
+            "elbow_too_low"
+          ]
+        }
+      ]
+    }
+  ]
+}

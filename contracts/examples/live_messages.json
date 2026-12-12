@@ -1,0 +1,107 @@
+[
+  {
+    "type": "hello",
+    "contract_version": 1,
+    "role": "subscriber",
+    "client": "web",
+    "last_seq": 4
+  },
+  {
+    "type": "welcome",
+    "contract_version": 1,
+    "patient_id": 12,
+    "role": "subscriber",
+    "heartbeat_s": 5,
+    "level": 0,
+    "frame_hz": 10,
+    "pose_hz": 10,
+    "event_seq": 4,
+    "publisher_online": true,
+    "resumed": true
+  },
+  {
+    "type": "event",
+    "id": "laptop-6f1c-rep-3",
+    "name": "rep_done",
+    "data": {
+      "rep_count": 3,
+      "rom": 96.5,
+      "quality_score": 82,
+      "faults": []
+    },
+    "t": 31.2
+  },
+  {
+    "type": "event",
+    "seq": 5,
+    "id": "laptop-6f1c-rep-3",
+    "name": "rep_done",
+    "data": {
+      "rep_count": 3,
+      "rom": 96.5
+    },
+    "t": 31.2
+  },
+  {
+    "type": "ack",
+    "id": "laptop-6f1c-rep-3",
+    "seq": 5,
+    "duplicate": false
+  },
+  {
+    "type": "pose",
+    "seq": 311,
+    "landmarks": [
+      [
+        12,
+        0.51,
+        0.32
+      ],
+      [
+        14,
+        0.55,
+        0.47
+      ],
+      [
+        16,
+        0.58,
+        0.61
+      ]
+    ]
+  },
+  {
+    "type": "ping",
+    "id": 7
+  },
+  {
+    "type": "pong",
+    "id": 7
+  },
+  {
+    "type": "presence",
+    "publisher_online": false
+  },
+  {
+    "type": "level",
+    "level": 2,
+    "frame_hz": 5,
+    "pose_hz": 0
+  },
+  {
+    "type": "stats",
+    "level": 0,
+    "frame_age_p50_ms": 1.2,
+    "frame_age_p95_ms": 4.8,
+    "rtt_ms": 63.0,
+    "sent": 10,
+    "dropped": 0,
+    "publisher_online": true
+  },
+  {
+    "type": "error",
+    "detail": "frame must be 20 bytes"
+  },
+  {
+    "type": "bye"
+  }
+]

@@ -1,0 +1,100 @@
+"""
+network/quality.py
+Quality levels 0 to 3 for the live channel (Concept 7).
+
+The server keeps one controller per connection. Every second it hands the
+controller one "window" of measurements and gets back the level to use.
+
+    Level 0  full:     frames 10 Hz, skeleton 10 Hz
+    Level 1  reduced:  frames 10 Hz, skeleton 5 Hz
+    Level 2  numbers:  frames 5 Hz,  no skeleton
+    Level 3  minimum:  frames 1 Hz,  no skeleton (events still always sent)
+
+Rules
+  * Step DOWN at once: one bad window drops one level. A bad network hurts the
+    doctor right now, so we react fast.
+  * Step UP slowly: only after UP_AFTER good windows in a row, and one level at
+    a time. A network that just recovered is often about to fail again, so we
+    wait to avoid flickering between levels.
+  * A window that is neither bad nor good (in between) keeps the level and
+    resets the good-window count.
+
+The same numbers live in dashboard/src/live/quality.js; tests on both sides
+check the LEVELS table so the two never drift apart.
+"""
+from dataclasses import dataclass, field
+
+LEVELS = {
+    0: {"frame_hz": 10, "pose_hz": 10},
+    1: {"frame_hz": 10, "pose_hz": 5},
+    2: {"frame_hz": 5, "pose_hz": 0},
+    3: {"frame_hz": 1, "pose_hz": 0},
+}
+MAX_LEVEL = 3
+
+# A window is BAD if any of these is true
+BAD_DROP_RATIO = 0.20      # more than 20% of frames were replaced before they could be sent
+BAD_RTT_MS = 800           # heartbeat round trip slower than 0.8 s
+BAD_SEND_MS = 500          # one send took longer than 0.5 s (socket buffer backed up)
+
+# A window is GOOD only if all of these are true
+GOOD_DROP_RATIO = 0.05
+GOOD_RTT_MS = 300
+GOOD_SEND_MS = 150
+
+UP_AFTER = 10              # good windows in a row before stepping up one level
+
+
+@dataclass
+class Window:
+    """What happened on one connection during the last second."""
+    offered: int = 0           # frames that were ready to send
+    dropped: int = 0           # frames replaced by a newer one before sending
+    rtt_ms: float | None = None
+    max_send_ms: float = 0.0
+
+    @property
+    def drop_ratio(self) -> float:
+        return self.dropped / self.offered if self.offered else 0.0
+
+
+def classify(w: Window) -> str:
+    """Return 'bad', 'good' or 'ok' for one window."""
+    rtt = w.rtt_ms if w.rtt_ms is not None else 0.0
+    if w.drop_ratio > BAD_DROP_RATIO or rtt > BAD_RTT_MS or w.max_send_ms > BAD_SEND_MS:
+        return "bad"
+    if w.drop_ratio <= GOOD_DROP_RATIO and rtt <= GOOD_RTT_MS and w.max_send_ms <= GOOD_SEND_MS:
+        return "good"
+    return "ok"
+
+
+@dataclass
+class QualityController:
+    level: int = 0
+    good_streak: int = 0
+    history: list = field(default_factory=list)   # (verdict, level) per window, for logs/tests
+
+    def update(self, w: Window) -> int:
+        verdict = classify(w)
+        if verdict == "bad":
+            self.level = min(MAX_LEVEL, self.level + 1)
+            self.good_streak = 0
+        elif verdict == "good":
+            self.good_streak += 1
+            if self.level > 0 and self.good_streak >= UP_AFTER:
+                self.level -= 1
+                self.good_streak = 0
+        else:
+            self.good_streak = 0
+        self.history.append((verdict, self.level))
+        if len(self.history) > 600:
+            del self.history[:300]
+        return self.level
+
+    @property
+    def frame_hz(self) -> int:
+        return LEVELS[self.level]["frame_hz"]
+
+    @property
+    def pose_hz(self) -> int:
+        return LEVELS[self.level]["pose_hz"]

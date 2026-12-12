@@ -73,3 +73,10 @@ live_frame_log.csv
 
 # E4 experiment working queue
 experiments/e4_queue.json
+
+# Network layer runtime data (never commit: patient recordings and uploads)
+replays/
+uploads_chunks/
+backend/replays/
+backend/uploads_chunks/
+results_network/e3_server_frame_log.csv

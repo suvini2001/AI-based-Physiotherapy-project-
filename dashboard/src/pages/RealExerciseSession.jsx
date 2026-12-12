@@ -2,6 +2,14 @@ import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { BASE, patientClient, clearPatientSession } from '../api'
 import { usePatient } from '../context/PatientContext'
+import ConnectionBadge from '../components/ConnectionBadge'
+import { queueFinish, usePatientSync } from '../offline/patientSync'
+
+// Short network drops are ridden out: frames pause and retry, the session stays
+// open on the server (it waits 60 s for a frame), and the badge says what is
+// happening. Only after this long without an answer do we give up.
+const OUTAGE_LIMIT_MS = 45_000
+const isNetworkError = err => !err.response || err.code === 'ECONNABORTED' || err.response.status >= 500
 
 const terminal = new Set(['COMPLETE', 'CALIBRATION_FAILED', 'TRACKING_LOST'])
 const errorMessage = error => typeof error.response?.data?.detail === 'string'
@@ -31,7 +39,11 @@ export default function RealExerciseSession() {
   const [error, setError] = useState('')
   const [saved, setSaved] = useState(null)
   const [prescription, setPrescription] = useState(null)
+  const [link, setLink] = useState({ status: 'offline', level: 0 })
+  const [queuedNote, setQueuedNote] = useState('')
+  const outageSince = useRef(null)
   const finishRef = useRef(null)
+  usePatientSync()
   const overlay = useRef(null)
   // The exact frame the AI analysed. Drawing it under the skeleton keeps them aligned,
   // instead of laying a slightly old skeleton over the live (newer) video.
@@ -159,6 +171,8 @@ export default function RealExerciseSession() {
       sessionId.current = data.session_id
       setPrescription(data.prescription)
       setStatus('running')
+      setLink({ status: 'live', level: 0 })
+      outageSince.current = null
       const canvas = document.createElement('canvas')
       canvas.width = 640; canvas.height = 480
       const ctx = canvas.getContext('2d')
@@ -182,6 +196,10 @@ export default function RealExerciseSession() {
             headers: { 'Content-Type': 'image/jpeg' }, timeout: 25000,
           })
           if (run !== generation.current) { shot?.close?.(); return }
+          // Connection badge from how long the server took to answer this frame.
+          const took = performance.now() - frameStart
+          outageSince.current = null
+          setLink({ status: 'live', level: took > 1500 ? 2 : took > 600 ? 1 : 0 })
           shownFrame.current?.close?.()
           shownFrame.current = shot
           setMeasurement(response.data)
@@ -197,6 +215,16 @@ export default function RealExerciseSession() {
         } catch (err) {
           if (run !== generation.current) return
           if (err.response?.status === 429) { timer.current = setTimeout(nextFrame, 500); return }
+          if (isNetworkError(err)) {
+            const since = outageSince.current ?? (outageSince.current = Date.now())
+            if (Date.now() - since < OUTAGE_LIMIT_MS) {
+              setLink({ status: navigator.onLine === false ? 'offline' : 'reconnecting', level: 3 })
+              const wait = Math.min(5000, 500 * 2 ** Math.min(4, Math.floor((Date.now() - since) / 2000)))
+              timer.current = setTimeout(nextFrame, wait)
+              return
+            }
+          }
+          setLink({ status: 'offline', level: 0 })
           cleanup(); setStatus('idle'); setError(errorMessage(err))
         }
       }
@@ -224,6 +252,16 @@ export default function RealExerciseSession() {
       discardId(id)
     } catch (err) {
       if (run !== generation.current) return
+      if (isNetworkError(err)) {
+        // No answer: keep the save request on this device and send it as soon
+        // as the network is back. The server holds the result for 5 minutes.
+        await queueFinish(id).catch(() => {})
+        sessionId.current = null
+        cleanup()
+        setStatus('idle')
+        setQueuedNote('No connection right now. Your result is kept on this device and will upload by itself when you are back online. Keep this app open for the next few minutes if you can.')
+        return
+      }
       if ([404, 410].includes(err.response?.status)) {
         // The server says this session is gone. Do not retry or DELETE the stale ID.
         sessionId.current = null
@@ -300,6 +338,7 @@ export default function RealExerciseSession() {
                 <span className={`h-2.5 w-2.5 rounded-full ${status === 'running' ? 'bg-[#22C55E]' : 'bg-[#8A93A0]'}`} />
                 {PHASE_LABEL[measurement?.phase || status] || (measurement?.phase || status)}
               </span>
+              {status === 'running' && <ConnectionBadge status={link.status} level={link.level} />}
               <span className="rounded-full bg-stage/80 px-4 py-2.5 text-sm capitalize">{exerciseName}{chosenExercise || prescription ? ` · ${side} side` : ''}</span>
             </div>
             <p role="status" className="absolute bottom-4 left-4 right-4 rounded-2xl bg-stage/90 px-5 py-4 text-[17px]">
@@ -383,6 +422,10 @@ export default function RealExerciseSession() {
           </div>
 
           {error && <p role="alert" className="rounded-2xl bg-alert-100 p-4 text-sm text-alert-800">{error}</p>}
+          {queuedNote && <p role="status" className="rounded-2xl bg-amber-100 p-4 text-sm text-amber-900">{queuedNote}</p>}
+          {status === 'running' && link.status !== 'live' && (
+            <p role="status" className="rounded-2xl bg-sky-100 p-4 text-sm text-sky-900">Connection lost. The exercise is paused and will carry on by itself when the network is back.</p>
+          )}
 
           <div className="mt-auto flex flex-col gap-3">
             <button onClick={start} disabled={busy || status === 'finished' || !consent || (!chosenExercise && !patient?.has_prescription)}

@@ -26,7 +26,7 @@ from calibration import load_params, apply_calibration, calibration_warnings
 from vision.gap_fill import fill_gaps
 from vision.overlay import JOINTS, draw_angle, draw_skeleton, put_big_text
 from exercise_state import ElbowFSM, ShoulderFSM, save_session
-from session_packager import post_session, flush_queue, push_live_frame
+from session_packager import post_session, flush_queue, push_live_frame, stop_live
 from capture.view_check import front_view_status
 from vision.overlay import JOINTS, put_big_text
 from exercise_state import (ElbowFSM, ShoulderFSM, save_session,
@@ -389,7 +389,8 @@ def main():
 
             # FSM only runs here — not during READY or CALIB
             state, _ = fsm.update(ang, timestamp, landmarks=clean)
-            push_live_frame(state, ang, fsm.rep_count, timestamp)
+            # Live view: the FSM only runs while counting, so the frame state is COUNT.
+            push_live_frame("COUNT", ang, fsm.rep_count, timestamp)
 
         # shoulder: record the view; the raw 2D angle (variant A) also needs a front view,
         # the shoulder I_ML model works front or side-on, so it gets no warning
@@ -491,6 +492,7 @@ def main():
         session = save_session(fsm, exercise_name, path=args.session_out)
         flush_queue()
         post_session(session, patient_id=args.patient_id)
+        stop_live()
 
         # record which angle method produced the numbers in this session
         total = sum(pipe.source_counts.values()) or 1

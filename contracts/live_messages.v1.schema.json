@@ -1,0 +1,167 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "physiotrack/live_messages.v1",
+  "title": "Live channel JSON messages, contract_version 1",
+  "description": "Every text message on /ws/live/{patient_id}. Binary messages are 20-byte live frames (Formats.md). Agreed by Person A and Person B; change only together.",
+  "oneOf": [
+    {"$ref": "#/$defs/hello"},
+    {"$ref": "#/$defs/welcome"},
+    {"$ref": "#/$defs/event_in"},
+    {"$ref": "#/$defs/event_out"},
+    {"$ref": "#/$defs/ack"},
+    {"$ref": "#/$defs/pose"},
+    {"$ref": "#/$defs/ping"},
+    {"$ref": "#/$defs/pong"},
+    {"$ref": "#/$defs/presence"},
+    {"$ref": "#/$defs/level"},
+    {"$ref": "#/$defs/stats"},
+    {"$ref": "#/$defs/error"},
+    {"$ref": "#/$defs/bye"}
+  ],
+  "$defs": {
+    "hello": {
+      "description": "Client -> server, first message, within 5 s of connecting.",
+      "type": "object",
+      "required": ["type", "contract_version", "role"],
+      "properties": {
+        "type": {"const": "hello"},
+        "contract_version": {"const": 1},
+        "role": {"enum": ["publisher", "subscriber"]},
+        "client": {"type": "string", "maxLength": 32, "description": "web | laptop | replay | e3 ..."},
+        "last_seq": {"type": "integer", "minimum": 0, "description": "Subscriber resume: newest event seq already seen."}
+      },
+      "additionalProperties": false
+    },
+    "welcome": {
+      "description": "Server -> client, answer to hello.",
+      "type": "object",
+      "required": ["type", "contract_version", "patient_id", "role", "heartbeat_s", "level", "frame_hz", "pose_hz", "event_seq", "publisher_online", "resumed"],
+      "properties": {
+        "type": {"const": "welcome"},
+        "contract_version": {"const": 1},
+        "patient_id": {"type": "integer"},
+        "role": {"enum": ["publisher", "subscriber"]},
+        "heartbeat_s": {"type": "number", "exclusiveMinimum": 0},
+        "level": {"$ref": "#/$defs/level_value"},
+        "frame_hz": {"type": "integer"},
+        "pose_hz": {"type": "integer"},
+        "event_seq": {"type": "integer", "minimum": 0},
+        "publisher_online": {"type": "boolean"},
+        "resumed": {"type": "boolean"}
+      },
+      "additionalProperties": false
+    },
+    "event_name": {"enum": ["session_start", "phase", "rep_done", "fault", "session_end", "offline_recording", "note"]},
+    "event_in": {
+      "description": "Publisher -> server. Server answers with ack. Same id sent twice is stored once.",
+      "type": "object",
+      "required": ["type", "id", "name"],
+      "properties": {
+        "type": {"const": "event"},
+        "id": {"type": "string", "minLength": 1, "maxLength": 64},
+        "name": {"$ref": "#/$defs/event_name"},
+        "data": {"type": "object"},
+        "t": {"type": ["number", "null"], "description": "Seconds since session start (publisher clock, for display only)."}
+      },
+      "additionalProperties": false
+    },
+    "event_out": {
+      "description": "Server -> subscriber. seq increases by 1 per stored event in this room.",
+      "type": "object",
+      "required": ["type", "seq", "id", "name", "data"],
+      "properties": {
+        "type": {"const": "event"},
+        "seq": {"type": "integer", "minimum": 1},
+        "id": {"type": "string"},
+        "name": {"$ref": "#/$defs/event_name"},
+        "data": {"type": "object"},
+        "t": {"type": ["number", "null"]}
+      },
+      "additionalProperties": false
+    },
+    "ack": {
+      "type": "object",
+      "required": ["type", "id", "seq", "duplicate"],
+      "properties": {
+        "type": {"const": "ack"},
+        "id": {"type": "string"},
+        "seq": {"type": "integer", "minimum": 1},
+        "duplicate": {"type": "boolean"}
+      },
+      "additionalProperties": false
+    },
+    "landmark": {
+      "type": "array",
+      "prefixItems": [
+        {"type": "integer", "minimum": 0, "maximum": 32},
+        {"type": "number", "minimum": 0, "maximum": 1},
+        {"type": "number", "minimum": 0, "maximum": 1}
+      ],
+      "minItems": 3, "maxItems": 3,
+      "description": "[MediaPipe landmark index, x, y], x and y 0-1 across the picture."
+    },
+    "pose": {
+      "type": "object",
+      "required": ["type", "landmarks"],
+      "properties": {
+        "type": {"const": "pose"},
+        "seq": {"type": "integer", "minimum": 0},
+        "landmarks": {"type": "array", "maxItems": 33, "items": {"$ref": "#/$defs/landmark"}}
+      },
+      "additionalProperties": false
+    },
+    "ping": {
+      "type": "object", "required": ["type"],
+      "properties": {"type": {"const": "ping"}, "id": {"type": ["integer", "string", "null"]}},
+      "additionalProperties": false
+    },
+    "pong": {
+      "type": "object", "required": ["type"],
+      "properties": {"type": {"const": "pong"}, "id": {"type": ["integer", "string", "null"]}},
+      "additionalProperties": false
+    },
+    "presence": {
+      "type": "object", "required": ["type", "publisher_online"],
+      "properties": {"type": {"const": "presence"}, "publisher_online": {"type": "boolean"}},
+      "additionalProperties": false
+    },
+    "level_value": {"type": "integer", "minimum": 0, "maximum": 3},
+    "level": {
+      "type": "object", "required": ["type", "level", "frame_hz", "pose_hz"],
+      "properties": {
+        "type": {"const": "level"},
+        "level": {"$ref": "#/$defs/level_value"},
+        "frame_hz": {"type": "integer"},
+        "pose_hz": {"type": "integer"},
+        "subscribers": {"type": "integer", "minimum": 0}
+      },
+      "additionalProperties": false
+    },
+    "stats": {
+      "description": "Server -> subscriber, once a second. All times measured on the server.",
+      "type": "object",
+      "required": ["type", "level", "frame_age_p50_ms", "frame_age_p95_ms", "rtt_ms", "sent", "dropped", "publisher_online"],
+      "properties": {
+        "type": {"const": "stats"},
+        "level": {"$ref": "#/$defs/level_value"},
+        "frame_age_p50_ms": {"type": ["number", "null"]},
+        "frame_age_p95_ms": {"type": ["number", "null"]},
+        "rtt_ms": {"type": ["number", "null"]},
+        "sent": {"type": "integer", "minimum": 0},
+        "dropped": {"type": "integer", "minimum": 0},
+        "publisher_online": {"type": "boolean"}
+      },
+      "additionalProperties": false
+    },
+    "error": {
+      "type": "object", "required": ["type", "detail"],
+      "properties": {"type": {"const": "error"}, "detail": {"type": "string"}},
+      "additionalProperties": false
+    },
+    "bye": {
+      "type": "object", "required": ["type"],
+      "properties": {"type": {"const": "bye"}},
+      "additionalProperties": false
+    }
+  }
+}

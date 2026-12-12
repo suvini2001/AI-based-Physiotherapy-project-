@@ -6,6 +6,8 @@ import {
 } from 'recharts'
 import { api } from '../api'
 import PatientExerciseHistory from '../components/PatientExerciseHistory'
+import AdherenceCalendar from '../components/AdherenceCalendar'
+import SkeletonReplay from '../components/SkeletonReplay'
 
 const COLORS = { good: '#0B7A6F', warn: '#D97706', bad: '#DC2626' }
 
@@ -249,6 +251,11 @@ export default function PatientDetail() {
           ) : (
             <>
               <div className="bg-white border border-line rounded-2xl p-6">
+                <h2 className="text-sm font-medium text-ink mb-1">Adherence, last 5 weeks</h2>
+                <p className="mb-5 text-xs text-muted">One square per day. Hover a square for the sessions on that day.</p>
+                <AdherenceCalendar sessions={sessions.filter(s => !s.practice)} targetReps={presc.target_reps} />
+              </div>
+              <div className="bg-white border border-line rounded-2xl p-6">
                 <h2 className="text-sm font-medium text-ink mb-5">Range of motion over sessions</h2>
                 <div style={{ height: 220 }}>
                   <ResponsiveContainer width="100%" height="100%">
@@ -438,6 +445,10 @@ export default function PatientDetail() {
                     </tbody>
                   </table>
                 )}
+              </div>
+              <div className="bg-white border border-line rounded-2xl p-6">
+                <h2 className="text-sm font-medium text-ink mb-4">Skeleton replay</h2>
+                <SkeletonReplay sessionId={selectedSession.id} />
               </div>
             </>
           )}

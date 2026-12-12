@@ -1,8 +1,10 @@
 
 import { useEffect, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
-import { patientApi, clearPatientSession } from '../api'
+import { Link, useNavigate } from 'react-router-dom'
+import { patientApi, clearPatientSession, patientOwner } from '../api'
 import { usePatient } from '../context/PatientContext'
+import DeviceStoragePanel from '../components/DeviceStoragePanel'
+import { usePatientSync } from '../offline/patientSync'
 
 export default function PatientSession() {
   const navigate = useNavigate()
@@ -13,6 +15,7 @@ export default function PatientSession() {
   const [lastSession, setLastSession] = useState(null)
   const [error, setError] = useState('')
   const [feedback, setFeedback] = useState(null)
+  const sync = usePatientSync()       // uploads anything left on this device (app open, online, every 60 s)
   useEffect(() => {
     let active = true
     patientApi.feedback().then(({ data }) => {
@@ -212,6 +215,11 @@ export default function PatientSession() {
           className="mt-2 text-sm font-semibold text-brand-600 hover:text-brand-700 disabled:opacity-50">
           Open the browser simulation demo (no real analysis)
         </button>
+        <DeviceStoragePanel owner={patientOwner()} onFlush={sync.flushNow} version={sync.version} />
+        <p className="text-center text-xs text-muted">
+          <Link to="/patient/live-test" className="font-semibold text-brand-600 hover:text-brand-700">Test the live connection</Link>
+          {' '}(sends a recorded demo exercise to your physio’s live view)
+        </p>
       </main>
     </div>
   )
