@@ -1,12 +1,10 @@
 # Network layer results for the paper
 
-Built 2026-12-12T12:44:45+00:00 by experiments/run_network_paper.py. Machine: Windows-11-10.0.26300-SP0, Python 3.12.10. Settings: {"quick": false, "n7_seconds_per_link": 60, "n8_seconds_per_level": 60, "n9_sessions": 50, "full": false}.
+Built 2026-12-12T16:37:49+00:00 by experiments/run_network_paper.py. Machine: Windows-11-10.0.26300-SP0, Python 3.12.10. Settings: {"quick": false, "n7_seconds_per_link": 60, "n8_seconds_per_level": 60, "n9_sessions": 50, "full": false}.
 
 | step | exit | seconds |
 |---|---|---|
-| N7 | 0 | 517 |
-| N7L | 0 | 606 |
-| N8 | 0 | 297 |
+| N7 | 1 | 10469 |
 
 ## N2 Delivery under link failure (idempotent vs. new id per try)
 
@@ -23,16 +21,16 @@ Built 2026-12-12T12:44:45+00:00 by experiments/run_network_paper.py. Machine: Wi
 
 | link | delay / jitter / cap | stalls | delivered | e2e p50 | e2e p95 | reps delivered | worst level | to doctor |
 |---|---|---|---|---|---|---|---|---|
-| lan | 2 / 1 ms / none | — | 99.3% | 83.4 ms | 112.4 ms | 23/23 | 0 | 10.4 kbit/s |
-| 4g | 35 / 10 ms / 8000 kbit/s | — | 100.0% | 48.5 ms | 49.8 ms | 23/23 | 0 | 10.5 kbit/s |
-| 3g | 150 / 40 ms / 750 kbit/s | — | 100.0% | 161.3 ms | 194.7 ms | 23/23 | 0 | 10.6 kbit/s |
-| 256k | 200 / 60 ms / 256 kbit/s | — | 100.0% | 208.7 ms | 270.3 ms | 23/23 | 0 | 10.5 kbit/s |
-| 64k | 300 / 80 ms / 64 kbit/s | — | 100.0% | 308.6 ms | 385.8 ms | 23/23 | 0 | 10.5 kbit/s |
-| 2g | 500 / 150 ms / 16 kbit/s | — | 100.0% | 578.3 ms | 658.0 ms | 23/23 | 0 | 10.5 kbit/s |
-| 2g-weak | 600 / 200 ms / 6 kbit/s | — | 23.7% | 2238.9 ms | 6689.7 ms | 23/23 | 3 | 1.8 kbit/s |
-| flaky | 80 / 30 ms / 1500 kbit/s | 5s every 20s | 36.2% | 97.6 ms | 4146.5 ms | 23/23 | 3 | 3.2 kbit/s |
+| lan | 2 / 1 ms / none | — | 99.2% | 3.7 ms | 5.7 ms | 23/23 | 0 | 10.3 kbit/s |
+| 4g | 35 / 10 ms / 8000 kbit/s | — | 100.0% | 36.9 ms | 45.7 ms | 23/23 | 0 | 10.5 kbit/s |
+| 3g | 150 / 40 ms / 750 kbit/s | — | 100.0% | 156.5 ms | 188.2 ms | 23/23 | 0 | 10.5 kbit/s |
+| 256k | 200 / 60 ms / 256 kbit/s | — | 100.0% | 206.4 ms | 257.1 ms | 23/23 | 0 | 10.5 kbit/s |
+| 64k | 300 / 80 ms / 64 kbit/s | — | 97.5% | 312.5 ms | 379.4 ms | 16/16 | 0 | 7.1 kbit/s |
+| 2g | 500 / 150 ms / 16 kbit/s | — | 0.0% |  ms |  ms | 0/0 | 0 | 0.2 kbit/s |
+| 2g-weak | 600 / 200 ms / 6 kbit/s | — | 0.0% |  ms |  ms | 0/23 | 0 | 0.2 kbit/s |
+| flaky | 80 / 30 ms / 1500 kbit/s | 5s every 20s | 0.0% |  ms |  ms | 0/23 | 3 | 0.2 kbit/s |
 
-60 s per link, 10 frames/s published. End-to-end delay is publisher → server → doctor on one clock. Delivered = share of published frames the doctor received (the server skips stale frames on purpose). Every rep event must arrive.
+60 s per link, 10 frames/s published (first 2 s are warm-up and left out of the delay figures). End-to-end delay is publisher → server → doctor on one clock. Delivered = share of published frames the doctor received (the server skips stale frames on purpose). Every rep event must arrive.
 
 **N7L stability:** 600 s at 256 kbit/s: delivered 100.0%, reps 239/239, reconnects 0, crashed: False.
 
