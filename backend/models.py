@@ -105,6 +105,18 @@ class Prescription(Base):
         server_default="1",
     )
 
+    # 1, 2, 3 ... counted per patient. Every change makes a NEW row;
+    # old rows are never edited, so the full history is kept.
+    version = Column(
+        Integer,
+        default=1,
+        nullable=False,
+        server_default="1",
+    )
+
+    # which clinician saved this version
+    prescribed_by = Column(String(20), nullable=True)
+
 
 # ==================================================
 # EXERCISE SESSION MODEL
@@ -153,6 +165,10 @@ class Session(Base):
         nullable=True,   # nullable so old sessions aren't broken
         index=True,
     )
+
+    # The prescription version the patient was following. Old sessions keep
+    # the version they were done under, even after the prescription changes.
+    prescription_version = Column(Integer, nullable=True)
 
 
 # ==================================================

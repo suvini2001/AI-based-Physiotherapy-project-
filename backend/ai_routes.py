@@ -11,7 +11,7 @@ from sqlalchemy.orm import Session
 from starlette.concurrency import run_in_threadpool
 
 from ai_adapter import adapter, AIError, MAX_FRAME_BYTES
-from models import Patient, Session as SessionModel, Rep, Fault
+from models import Patient, Prescription, Session as SessionModel, Rep, Fault
 
 
 class StartAI(BaseModel):
@@ -20,6 +20,13 @@ class StartAI(BaseModel):
     # Optional self-selected practice (no clinician prescription needed).
     exercise: Literal['elbow_flexion', 'shoulder_abduction'] | None = None
     target_reps: int = Field(5, ge=1, le=50)
+
+
+def prescription_version_of(db, prescription):
+    """Version number of the prescription a session followed (None for self-selected practice)."""
+    row_id = prescription.get('id') if isinstance(prescription, dict) else None
+    row = db.get(Prescription, row_id) if isinstance(row_id, int) else None
+    return row.version if row is not None else None
 
 
 def result_summary(summary):
@@ -93,6 +100,7 @@ def install_ai_routes(app, current_patient, current_physio, get_db, latest_presc
             saved = SessionModel(patient_id=patient.id, exercise=entry.prescription['exercise'],
                                  total_reps=summary['total_reps'], mean_rom=summary['mean_rom'],
                                  mean_quality=summary['mean_quality'], date=datetime.now(timezone.utc).isoformat(),
+                                 prescription_version=prescription_version_of(db, entry.prescription),
                                  raw_json=json.dumps(payload, allow_nan=False))
             try:
                 db.add(saved)

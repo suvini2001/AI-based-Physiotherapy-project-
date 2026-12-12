@@ -2,7 +2,7 @@
 scripts/create_device.py
 Give one laptop/phone a long-lived key so it can sync sessions for one patient.
 
-Usage (from the repo root, with backend/.env in place):
+Usage (from the repo root; uses the same database as the server):
   python scripts/create_device.py <patient_id> "Chamodi's laptop"
 
 It prints a DEVICE_TOKEN. Put it in the environment of the program that
@@ -19,6 +19,9 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "backend"))   # must come first: repo root also has a main.py
 
 from dotenv import load_dotenv
+# Read the same settings files the server reads (.env.local first, then backend/.env).
+# A value already set in your PowerShell window always wins.
+load_dotenv(dotenv_path=ROOT / ".env.local")
 load_dotenv(dotenv_path=ROOT / "backend" / ".env")
 
 from database import SessionLocal          # noqa: E402

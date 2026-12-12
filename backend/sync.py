@@ -109,6 +109,8 @@ class SessionIn(BaseModel):
     mean_rom: Optional[float] = None
     mean_quality: Optional[float] = None
     date: str
+    # optional: the prescription version the device was following
+    prescription_version: Optional[int] = Field(default=None, ge=1, le=100000)
     reps: List[RepIn] = Field(default_factory=list)
 
 
@@ -139,6 +141,7 @@ def sync(body: SyncRequest, patient_id: int = Depends(current_patient_id), db=De
                     exercise=s.exercise, total_reps=s.total_reps,
                     mean_rom=s.mean_rom, mean_quality=s.mean_quality, date=s.date,
                     raw_json=json.dumps(s.model_dump()), session_uuid=s.session_uuid,
+                    prescription_version=s.prescription_version,
                 )
                 db.add(sess)
                 db.flush()                    # fires the unique constraint now

@@ -24,6 +24,7 @@ from fastapi import (
     WebSocket,
     Depends,
     HTTPException,
+    Query,
     status,
 )
 
@@ -39,11 +40,13 @@ from fastapi import BackgroundTasks
 from agents_integration import router as agents_router, ensure_agent_tables
 
 from jose import JWTError, jwt
+from sqlalchemy import func
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 from pydantic import BaseModel, Field
 
 from database import get_db, engine
+from prescription_versions import ensure_prescription_version_columns
 from models import (
     Base,
     Patient,
@@ -64,6 +67,7 @@ from models import (
 # Creates missing tables, but does NOT migrate existing tables.
 # The password_hash column was added through PostgreSQL.
 Base.metadata.create_all(bind=engine)
+ensure_prescription_version_columns(engine)   # adds the version columns to older databases
 
 
 # ============================================================
@@ -421,6 +425,43 @@ def latest_prescription(
     ).first()
 
 
+def add_prescription(
+    db: Session,
+    *,
+    patient_id: int,
+    exercise: str,
+    target_reps: int,
+    target_rom,
+    prescribed_by,
+):
+    """Save a NEW prescription row with the next version number. Old rows are never edited."""
+    newest = db.query(func.max(Prescription.version)).filter(
+        Prescription.patient_id == patient_id
+    ).scalar() or 0
+    row = Prescription(
+        patient_id=patient_id,
+        exercise=exercise,
+        target_reps=target_reps,
+        target_rom=target_rom,
+        version=newest + 1,
+        prescribed_by=prescribed_by,
+    )
+    db.add(row)
+    return row
+
+
+def prescription_out(row: Prescription):
+    return {
+        "id": row.id,
+        "version": row.version,
+        "exercise": row.exercise,
+        "target_reps": row.target_reps,
+        "target_rom": row.target_rom,
+        "prescribed_by": row.prescribed_by,
+        "created_at": row.created_at.isoformat() if row.created_at else None,
+    }
+
+
 def patient_response(
     patient: Patient,
     db: Session,
@@ -438,6 +479,7 @@ def patient_response(
             if presc
             else None
         ),
+        "prescription_version": presc.version if presc else None,
     }
 
 
@@ -769,16 +811,60 @@ class PrescriptionInput(BaseModel):
 def set_prescription(
     data: PrescriptionInput,
     db: Session = Depends(get_db),
-    _=Depends(get_current_physio),
+    physio=Depends(get_current_physio),
 ):
     if db.get(Patient, data.patient_id) is None:
         raise HTTPException(404, "Patient not found")
-    p = Prescription(**data.model_dump())
-
-    db.add(p)
+    row = add_prescription(
+        db,
+        patient_id=data.patient_id,
+        exercise=data.exercise,
+        target_reps=data.target_reps,
+        target_rom=data.target_rom,
+        prescribed_by=physio["id"],
+    )
+    audit(db, physio_id=physio["id"], action="set_prescription",
+          patient_id=data.patient_id, detail=f"version={row.version}")
     db.commit()
 
-    return {"status": "ok"}
+    return {"status": "ok", "version": row.version}
+
+
+@app.get("/api/patients/{patient_id}/prescriptions")
+def prescription_history(
+    patient_id: int,
+    db: Session = Depends(get_db),
+    physio=Depends(get_current_physio),
+):
+    """Every version of this patient's prescription, newest first."""
+    if db.get(Patient, patient_id) is None:
+        raise HTTPException(404, "Patient not found")
+    rows = db.query(Prescription).filter(
+        Prescription.patient_id == patient_id
+    ).order_by(Prescription.version.desc(), Prescription.id.desc()).all()
+    audit(db, physio_id=physio["id"], action="view_prescriptions", patient_id=patient_id)
+    return {"patient_id": patient_id, "prescriptions": [prescription_out(r) for r in rows]}
+
+
+@app.get("/patient/me/prescription")
+def my_prescription(
+    have_version: Optional[int] = Query(default=None, ge=0, le=100000),
+    db: Session = Depends(get_db),
+    patient: Patient = Depends(get_current_patient),
+):
+    """
+    The patient's current prescription. The device says which version it has
+    (have_version). If that is not the server's version, update_needed is true.
+    The server's version always wins: a device never keeps a different one.
+    """
+    current = latest_prescription(db, patient.id)
+    server_version = current.version if current else None
+    return {
+        "prescription": prescription_out(current) if current else None,
+        "version": server_version,
+        "client_version": have_version,
+        "update_needed": have_version != server_version,
+    }
 
 
  
@@ -811,15 +897,6 @@ def seed(_=Depends(get_current_physio)):
     )
 
 
-@app.post("/patient/register")
-@app.post("/patient/login")
-def legacy_patient_auth():
-    raise HTTPException(
-        410,
-        "Use password-based patient authentication"
-    )
-
-
 @app.get("/patient/{patient_id}/last-session")
 def patient_last_session(
     patient_id: int,
@@ -832,15 +909,6 @@ def patient_last_session(
             "Cannot access another patient's records"
         )
     return patient_my_last_session(patient, db)
-
-
-@app.post("/api/launch-session")
-@app.post("/api/stop-session")
-def desktop_session(_=Depends(get_current_patient)):
-    raise HTTPException(
-        503,
-        "Desktop launcher disabled; use the browser AI session"
-    )
 
 
 @app.get("/api/session-status/{patient_id}")
@@ -1193,12 +1261,14 @@ def add_session_feedback(
         current = latest_prescription(db, session.patient_id)
         exercise = session.exercise if session.exercise in ("elbow_flexion", "shoulder_abduction") else (
             current.exercise if current else "elbow_flexion")
-        db.add(Prescription(
+        add_prescription(
+            db,
             patient_id=session.patient_id,
             exercise=exercise,
             target_reps=data.next_target_reps,
             target_rom=current.target_rom if current else None,
-        ))
+            prescribed_by=physio["id"],
+        )
 
     db.add(AuditLog(physio_id=physio["id"], action="add_feedback",
                     patient_id=session.patient_id, detail=f"session_id={session.id}"))

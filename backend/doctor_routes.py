@@ -44,7 +44,8 @@ def install_doctor_routes(app, current_physio, get_db, latest_prescription, audi
             raise HTTPException(404, 'Patient not found')
 
         presc = latest_prescription(db, patient_id)
-        presc_out = ({'exercise': presc.exercise, 'target_reps': presc.target_reps, 'target_rom': presc.target_rom}
+        presc_out = ({'exercise': presc.exercise, 'target_reps': presc.target_reps, 'target_rom': presc.target_rom,
+                      'version': presc.version}
                      if presc else None)
 
         # Every exercise this patient has ever done (feeds the filter dropdown, ignores the filters).
@@ -98,6 +99,7 @@ def install_doctor_routes(app, current_physio, get_db, latest_prescription, audi
                 'measurement_source': 'research_pipeline' if research else 'legacy_unverified',
                 'total_reps': s.total_reps, 'mean_rom': s.mean_rom, 'mean_quality': s.mean_quality,
                 'target_reps': target_reps, 'target_rom': target_rom,
+                'prescription_version': s.prescription_version,
                 'target_met': (s.total_reps is not None and target_reps is not None and s.total_reps >= target_reps),
                 'faulty_reps': sum(1 for r in rep_rows if r['faults']),
                 'reps': rep_rows,
