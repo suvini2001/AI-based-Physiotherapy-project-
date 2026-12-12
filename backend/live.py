@@ -69,8 +69,25 @@ def heartbeat_s() -> float:
     return float(os.getenv("LIVE_HEARTBEAT_S", "5"))
 
 
+def probe_s() -> float:
+    """How often the server measures the round trip (a ping); by default once
+    per heartbeat. The quality rules notice a filling link only once a ping is
+    waiting in it, so this bounds how fast they react. LIVE_PROBE_S lowers it
+    for experiments: 1 s did not clearly help on the weakest emulated links,
+    where most of the delay is data queued before any reply can return. The
+    connection is still closed only after three heartbeats with nothing heard."""
+    return min(heartbeat_s(), float(os.getenv("LIVE_PROBE_S", str(heartbeat_s()))))
+
+
 def tick_s() -> float:
     return float(os.getenv("LIVE_TICK_S", "1"))
+
+
+def up_after() -> int:
+    """Good seconds in a row before the quality steps up (default 10). Settable
+    only for the recovery-speed experiment."""
+    v = os.getenv("LIVE_UP_AFTER", "")
+    return max(1, int(v)) if v.strip().isdigit() else 10
 
 
 def fixed_level() -> Optional[int]:
@@ -119,7 +136,7 @@ class Conn:
     wake: Optional[asyncio.Event] = None
     closing: Optional[tuple] = None       # (code, reason)
     # quality
-    controller: QualityController = field(default_factory=QualityController)
+    controller: QualityController = field(default_factory=lambda: QualityController(up_after=up_after()))
     frame_pacer: Pacer = field(default_factory=Pacer)
     pose_pacer: Pacer = field(default_factory=Pacer)
     # measurement window (reset every tick)
@@ -128,7 +145,8 @@ class Conn:
     w_max_send_ms: float = 0.0
     w_ages: list = field(default_factory=list)
     total_sent: int = 0
-    total_dropped: int = 0
+    total_dropped: int = 0          # replaced by a newer frame before it could be sent (stale)
+    total_thinned: int = 0          # not offered: above the quality level's frame rate
     stats_due: int = 0
     # heartbeat
     pings: dict = field(default_factory=dict)      # id -> sent time
@@ -137,7 +155,11 @@ class Conn:
     last_heard: float = field(default_factory=now)
     last_ping: float = field(default_factory=now)
     # publisher only
-    in_last: float = 0.0
+    # Flood guard for publishers: at most MAX_PUBLISH_HZ frames a second on
+    # average, but a short burst is fine (frames delayed together by the
+    # network arrive back to back; a minimum gap threw the second one away).
+    in_pacer: Pacer = field(default_factory=lambda: Pacer(capacity=5))
+    rejected_fast: int = 0
     malformed: int = 0
     sent_level: int = -1
 
@@ -221,7 +243,8 @@ class LiveHub:
     def _offer_frame(self, conn: Conn, frame: bytes, rx: float, seq: int):
         def go():
             if not conn.frame_pacer.ready(now(), LEVELS[conn.controller.level]["frame_hz"]):
-                return                      # thinned by quality level (not a drop)
+                conn.total_thinned += 1     # thinned by quality level (not a drop)
+                return
             conn.w_offered += 1
             if conn.slot is not None:
                 conn.w_dropped += 1         # an unsent frame is replaced: newest wins
@@ -389,17 +412,18 @@ class LiveHub:
 
     async def _ticker(self, conn: Conn, room: Room):
         hb = heartbeat_s()
+        probe = probe_s()
         while True:
             await asyncio.sleep(tick_s())
             t = now()
             if t - conn.last_heard > 3 * hb:
                 self._close(conn, 4000, "heartbeat lost")
                 return
-            if t - conn.last_ping >= hb:
+            if t - conn.last_ping >= probe:
                 conn.ping_seq += 1
                 conn.pings[conn.ping_seq] = t
                 conn.last_ping = t
-                if len(conn.pings) > 10:
+                if len(conn.pings) > 4 * hb / probe:      # longer than the heartbeat timeout: forget
                     conn.pings.pop(min(conn.pings))
                 self._send_reliable(conn, {"type": "ping", "id": conn.ping_seq})
 
@@ -517,10 +541,9 @@ class LiveHub:
         if len(data) != FRAME_SIZE:
             raise ValueError("frame must be 20 bytes")
         decode_frame(data)                        # validates version
-        t = now()
-        if t - conn.in_last < 1.0 / MAX_PUBLISH_HZ:
-            return                                # publisher too fast: ignore extra frames
-        conn.in_last = t
+        if not conn.in_pacer.ready(now(), MAX_PUBLISH_HZ):
+            conn.rejected_fast += 1               # sustained flood above MAX_PUBLISH_HZ: ignore extra frames
+            return
         self.publish_frame(conn.patient_id, data)
 
     async def handle(self, ws: WebSocket, patient_id: int, ticket: str):

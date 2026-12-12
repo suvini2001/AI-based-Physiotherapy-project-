@@ -29,27 +29,107 @@ _MAX_ATTEMPTS  = 5      # give up after this many attempts per flush
 # Queue helpers                                                        #
 # ------------------------------------------------------------------ #
 
-def _load_queue():
-    if not os.path.exists(QUEUE_PATH):
+# The queue file is the only copy of a session until the server confirms
+# it, so it is handled carefully:
+#  * every write goes to a temporary file that then replaces the queue in one
+#    step (os.replace), so a crash or power cut mid-write leaves the old queue
+#    or the new one, never half a file;
+#  * a queue file that cannot be read is kept aside as
+#    offline_queue.corrupt-<time>.json and the device starts a new queue,
+#    instead of crashing on every later start;
+#  * if the disk is full, a session that cannot be written is kept in memory
+#    and still sent; it is written out as soon as the disk allows;
+#  * one lock covers every read-change-write of the queue, and a flush removes
+#    only the sessions it sent, by uuid, from the queue as it is at the end,
+#    so a session queued while a flush is running is never overwritten.
+_queue_lock = threading.RLock()
+_unsaved = []           # sessions the disk could not take (full disk); sent from memory
+
+
+def _atomic_write_json(path, data):
+    tmp = f"{path}.tmp"
+    try:
+        with open(tmp, "w", encoding="utf-8") as f:
+            json.dump(data, f, indent=2)
+            f.flush()
+            os.fsync(f.fileno())
+        os.replace(tmp, path)
+    except OSError:
+        try:
+            os.remove(tmp)
+        except OSError:
+            pass
+        raise
+
+
+def _read_json_list(path):
+    """The list stored at path; [] if there is none. A file that is not a
+    readable list is kept aside under a new name, and [] is returned."""
+    if not os.path.exists(path):
         return []
-    with open(QUEUE_PATH) as f:
-        return json.load(f)
+    try:
+        with open(path, encoding="utf-8") as f:
+            data = json.load(f)
+        if isinstance(data, list):
+            return data
+        raise ValueError("not a list")
+    except (ValueError, UnicodeDecodeError) as e:
+        stamp = time.strftime("%Y%m%d-%H%M%S")
+        root, ext = os.path.splitext(path)
+        aside = f"{root}.corrupt-{stamp}{ext}"
+        try:
+            os.replace(path, aside)
+            print(f"[packager] WARNING: {path} could not be read ({e}); "
+                  f"kept as {aside}, starting a new queue")
+        except OSError:
+            print(f"[packager] WARNING: {path} could not be read ({e}) or moved aside")
+        return []
+
+
+def _rejected_path():
+    return os.path.join(os.path.dirname(QUEUE_PATH), "rejected_queue.json")
+
+
+def _load_queue():
+    with _queue_lock:
+        return _read_json_list(QUEUE_PATH)
 
 
 def _save_queue(q):
-    with open(QUEUE_PATH, "w") as f:
-        json.dump(q, f, indent=2)
+    with _queue_lock:
+        _atomic_write_json(QUEUE_PATH, q)
 
 
 def _enqueue(payload: dict):
     """Add one session to the local queue (never deletes before server confirms)."""
-    q = _load_queue()
     # stamp a uuid if not already there — needed for idempotent sync (Week 3)
     if "session_uuid" not in payload:
         payload["session_uuid"] = str(uuid.uuid4())
-    q.append(payload)
-    _save_queue(q)
+    with _queue_lock:
+        q = _load_queue()
+        q.append(payload)
+        try:
+            _save_queue(q)
+        except OSError as e:
+            _unsaved.append(payload)
+            print(f"[packager] WARNING: could not write the queue ({e}); "
+                  f"session kept in memory and will still be sent  uuid={payload['session_uuid']}")
+            return
     print(f"[packager] Queued locally ({len(q)} pending)  uuid={payload['session_uuid']}")
+
+
+def _persist_unsaved():
+    """Write sessions held in memory (after a full disk) to the queue file."""
+    with _queue_lock:
+        if not _unsaved:
+            return
+        q = _load_queue()
+        have = {s.get("session_uuid") for s in q}
+        try:
+            _save_queue(q + [s for s in _unsaved if s.get("session_uuid") not in have])
+            _unsaved.clear()
+        except OSError:
+            pass                                  # still full; keep them in memory
 
 
 # ------------------------------------------------------------------ #
@@ -200,7 +280,11 @@ def flush_queue():
     Sessions that the server rejects (4xx) go to rejected_queue.json.
     Never deletes a session from the queue until the server confirms.
     """
-    q = _load_queue()
+    _persist_unsaved()
+    with _queue_lock:
+        q = _load_queue()
+        seen = {s.get("session_uuid") for s in q}
+        q += [s for s in _unsaved if s.get("session_uuid") not in seen]
     if not q:
         return
 
@@ -235,22 +319,32 @@ def flush_queue():
             print(f"[packager] Giving up on session "
                   f"uuid={session.get('session_uuid')} after {_MAX_ATTEMPTS} attempts")
 
-    # save rejected sessions separately so they are not lost
-    if rejected:
-        rej_path = "rejected_queue.json"
-        existing = []
-        if os.path.exists(rej_path):
-            with open(rej_path) as f:
-                existing = json.load(f)
-        with open(rej_path, "w") as f:
-            json.dump(existing + rejected, f, indent=2)
-        print(f"[packager] {len(rejected)} session(s) moved to rejected_queue.json")
+    done = {s.get("session_uuid") for s in sent + rejected}
+    with _queue_lock:
+        # save rejected sessions separately so they are not lost
+        if rejected:
+            rej_path = _rejected_path()
+            try:
+                _atomic_write_json(rej_path, _read_json_list(rej_path) + rejected)
+                print(f"[packager] {len(rejected)} session(s) moved to {os.path.basename(rej_path)}")
+            except OSError as e:
+                done -= {s.get("session_uuid") for s in rejected}    # keep them queued
+                print(f"[packager] WARNING: could not write the rejected list ({e}); kept in the queue")
 
-    # only remove sessions the server confirmed
-    remaining = [s for s in q if s not in sent and s not in rejected]
-    _save_queue(remaining)
+        # remove only what the server confirmed (or rejected), from the queue
+        # as it is NOW: sessions queued during this flush stay
+        current = _load_queue()
+        remaining = [s for s in current if s.get("session_uuid") not in done]
+        _unsaved[:] = [s for s in _unsaved if s.get("session_uuid") not in done]
+        try:
+            if remaining != current:
+                _save_queue(remaining)
+        except OSError as e:
+            print(f"[packager] WARNING: could not update the queue ({e}); "
+                  f"sent sessions stay listed and will be answered 'duplicate' next time")
+        _persist_unsaved()
     print(f"[packager] Flush done — sent={len(sent)} rejected={len(rejected)} "
-          f"remaining={len(remaining)}")
+          f"remaining={len(remaining) + len(_unsaved)}")
 
 
 # ------------------------------------------------------------------ #

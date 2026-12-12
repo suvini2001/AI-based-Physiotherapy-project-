@@ -66,6 +66,12 @@ PROFILES = {
     # link freezes 7 s out of every 10 s: longer than the uploader's 5 s timeout,
     # so some uploads are stored by the server but their reply never arrives
     "outage": dict(delay_ms=80, jitter_ms=30, kbps=1500, stall=(10, 7)),
+    # random packet loss: a lost packet waits one TCP retransmission timeout
+    # (200 ms + one round trip, doubling if lost again) and holds up every
+    # packet behind it, which is what loss looks like to an application over TCP
+    "4g-loss1": dict(delay_ms=35,  jitter_ms=10, kbps=8000, stall=None, loss=0.01),
+    "3g-loss2": dict(delay_ms=150, jitter_ms=40, kbps=750,  stall=None, loss=0.02),
+    "2g-loss5": dict(delay_ms=500, jitter_ms=150, kbps=16,  stall=None, loss=0.05),
 }
 
 
@@ -104,8 +110,12 @@ async def sleep_until(t):
 
 
 class Shaper:
-    def __init__(self, delay_ms=0, jitter_ms=0, kbps=None, stall=None, seed=1):
+    def __init__(self, delay_ms=0, jitter_ms=0, kbps=None, stall=None, seed=1, loss=0.0):
         import random
+        self.loss = loss           # probability that a packet towards the clinician is lost
+        self.losses = 0
+        self._lost_in_row = 0
+        self.rto = 0.2 + 2 * delay_ms / 1000
         self.bytes_up = 0          # client -> server, on the wire
         self.bytes_down = 0        # server -> client, on the wire
         self.delay = delay_ms / 1000
@@ -148,6 +158,12 @@ async def _pipe(reader, writer, shaper: Shaper, limited: bool):
                 release = now + shaper.delay + shaper.rng.uniform(-shaper.jitter, shaper.jitter)
                 if limited and shaper.bps:
                     release = max(release, last_release[0] + len(chunk) * 8 / shaper.bps)
+                if limited and shaper.loss and shaper.rng.random() < shaper.loss:
+                    release += shaper.rto * (2 ** min(shaper._lost_in_row, 5))   # retransmission timeout
+                    shaper._lost_in_row += 1
+                    shaper.losses += 1
+                elif limited:
+                    shaper._lost_in_row = 0
                 release = shaper.stalled_until(max(release, last_release[0]))
                 last_release[0] = release
                 queued[0] += len(chunk)
@@ -170,7 +186,7 @@ async def _pipe(reader, writer, shaper: Shaper, limited: bool):
     await asyncio.gather(read(), write(), return_exceptions=True)
 
 
-async def start_proxy(target_host, target_port, shaper: Shaper):
+async def start_proxy(target_host, target_port, shaper: Shaper, port=0):
     async def handle(c_reader, c_writer):
         try:
             s_reader, s_writer = await asyncio.open_connection(target_host, target_port)
@@ -179,8 +195,13 @@ async def start_proxy(target_host, target_port, shaper: Shaper):
             return
         await asyncio.gather(_pipe(c_reader, s_writer, shaper, limited=False),
                              _pipe(s_reader, c_writer, shaper, limited=True), return_exceptions=True)
-    server = await asyncio.start_server(handle, "127.0.0.1", 0)
+    server = await asyncio.start_server(handle, "127.0.0.1", port, reuse_address=True)
     return server, server.sockets[0].getsockname()[1]
+
+
+# --proxy-port: the clinician's proxy listens on this fixed port, so that Linux
+# tc netem can shape exactly that traffic (scripts/netem_run.sh).
+SUB_PROXY_PORT = 0
 
 
 # ---------------------------------------------------------------- local server
@@ -293,7 +314,10 @@ WARMUP_S = 2.0       # first seconds of each run: connections and caches warming
 
 
 async def run_profile(base, name, prof, duration, patient_token, pid, clinician_token, uplink=False, verbose=True,
-                      fixed_level=None):
+                      fixed_level=None, seed=1, repeat=0, drops=(), up_after=None, raw_path=None):
+    """One run on one link. drops: seconds after the start at which the
+    clinician's connection is cut (reconnect test). up_after: good seconds
+    before the quality steps up (recovery test, local server only)."""
     import requests
     from network.live_publisher import AsyncLiveClient
 
@@ -306,12 +330,16 @@ async def run_profile(base, name, prof, duration, patient_token, pid, clinician_
         os.environ.pop("LIVE_FIXED_LEVEL", None)
     else:
         os.environ["LIVE_FIXED_LEVEL"] = str(fixed_level)     # read by the local server (backend/live.py)
+    if up_after is None:
+        os.environ.pop("LIVE_UP_AFTER", None)
+    else:
+        os.environ["LIVE_UP_AFTER"] = str(up_after)
     if base.startswith("http://"):                           # local or plain-http server: shape and count
-        shaper = Shaper(**prof)
-        proxy, pport = await start_proxy(host, int(port), shaper)
+        shaper = Shaper(**prof, seed=seed)
+        proxy, pport = await start_proxy(host, int(port), shaper, port=SUB_PROXY_PORT)
         sub_base = f"ws://127.0.0.1:{pport}"
         # the patient side gets its own proxy: shaped with --uplink, otherwise only counted
-        pub_shaper = Shaper(**(prof if uplink else PROFILES["none"]), seed=2)
+        pub_shaper = Shaper(**(prof if uplink else PROFILES["none"]), seed=seed + 1000)
         pub_proxy, ppport = await start_proxy(host, int(port), pub_shaper)
         pub_base = f"ws://127.0.0.1:{ppport}"
 
@@ -344,8 +372,14 @@ async def run_profile(base, name, prof, duration, patient_token, pid, clinician_
             stats_rows.append(msg)
             levels.append((round(time.perf_counter() - t0, 1), msg["level"]))
 
+    status_log = []
+
+    def on_status(status, detail=None):
+        status_log.append((time.perf_counter(), status))
+
     sub = AsyncLiveClient(sub_base, ticket(f"{base}/api/ws-ticket", clinician_token, {"patient_id": pid}),
-                          role="subscriber", client="e3", on_frame=on_frame, on_message=on_msg)
+                          role="subscriber", client="e3", on_frame=on_frame, on_message=on_msg,
+                          on_status=on_status)
     pub = AsyncLiveClient(pub_base, ticket(f"{base}/patient/me/ws-ticket", patient_token),
                           role="publisher", client="e3")
     tasks = [asyncio.create_task(sub.run()), asyncio.create_task(pub.run())]
@@ -354,9 +388,24 @@ async def run_profile(base, name, prof, duration, patient_token, pid, clinician_
             break
         await asyncio.sleep(0.05)
 
+    hub = getattr(sys.modules.get("live"), "hub", None)       # local server: read its counters
+    room0 = hub.rooms.get(pid) if hub else None
+    seq0 = room0.frame_seq if room0 else 0
+
+    async def cut(at):
+        await sleep_until(start + at)
+        ws = sub._ws
+        transport = getattr(ws, "transport", None)
+        if transport is not None:
+            transport.abort()                                  # the link drops: no goodbye
+        elif ws is not None:
+            await ws.close()
     reps_sent = 0
     frames_sent = 0
+    rep_times = {}
     start = time.perf_counter()
+    cut_times = [start + d for d in drops]
+    cutters = [asyncio.create_task(cut(d)) for d in drops]
     while time.perf_counter() - start < duration:
         t = time.perf_counter() - start
         angle = 160 - 110 * abs(math.sin(t * math.pi / 2.5))      # one rep every 2.5 s
@@ -364,6 +413,7 @@ async def run_profile(base, name, prof, duration, patient_token, pid, clinician_
         if reps > reps_sent:
             reps_sent = reps
             pub.send_event("rep_done", {"rep_count": reps}, t=t)
+            rep_times[reps] = time.perf_counter()
         pub.send_frame(t, angle, "COUNT", reps)
         sent_at[pub.frame_seq] = time.perf_counter()
         frames_sent += 1
@@ -377,6 +427,21 @@ async def run_profile(base, name, prof, duration, patient_token, pid, clinician_
     deadline = time.perf_counter() + 30
     while len(events_seen) < reps_sent and time.perf_counter() < deadline:
         await asyncio.sleep(0.2)
+    for c in cutters:
+        c.cancel()
+    # Where did undelivered frames go? (local server only)
+    breakdown = {}
+    room = hub.rooms.get(pid) if hub else None
+    if room is not None:
+        subs = list(room.subscribers)
+        pubs = list(room.publishers)
+        breakdown = {
+            "publisher_skipped": pub.dropped,                     # replaced on the device before sending
+            "server_received": room.frame_seq - seq0,
+            "server_rejected_fast": sum(c.rejected_fast for c in pubs),
+            "server_rate_thinned": sum(c.total_thinned for c in subs),
+            "server_stale_skipped": sum(c.total_dropped for c in subs),
+        }
     pub.stop()
     sub.stop()
     await asyncio.gather(*tasks, return_exceptions=True)
@@ -387,11 +452,31 @@ async def run_profile(base, name, prof, duration, patient_token, pid, clinician_
     warm = {seq for seq, t in sent_at.items() if t - start < WARMUP_S}
     delays = [d for s, d in arrivals if s not in warm]
     delivered_seqs = {s for s, _ in arrivals}
+    if raw_path:
+        raw_path.parent.mkdir(parents=True, exist_ok=True)
+        delay_of = dict(arrivals)
+        with raw_path.open("w", newline="", encoding="utf-8") as f:
+            w = csv.writer(f)
+            w.writerow(["seq", "sent_s", "delivered", "delay_ms", "warmup"])
+            for seq_, t_ in sorted(sent_at.items()):
+                d_ = delay_of.get(seq_)
+                w.writerow([seq_, round(t_ - start, 4), int(d_ is not None),
+                            "" if d_ is None else round(d_, 2), int(seq_ in warm)])
+    # reconnect: time from each cut until the clinician is live again
+    gaps = []
+    for ct in cut_times:
+        back = next((t for t, st in status_log if t > ct and st == "live"), None)
+        gaps.append(round((back - ct) * 1000) if back else None)
+    # reps that happened while the clinician was disconnected: only the server's
+    # resend on reconnect can have delivered them
+    in_gap = [n for n, t in rep_times.items()
+              if any(ct <= t <= ct + (g or 0) / 1000 for ct, g in zip(cut_times, gaps))]
     per_min = 60.0 / duration
     app_down = sum(sub.bytes_in.values())
     app_up = sum(pub.bytes_out.values())
     row = {
-        "label": name, "profile": name, "duration_s": duration,
+        "label": name, "profile": name, "duration_s": duration, "repeat": repeat, "seed": seed,
+        "loss_pct": round(100 * prof.get("loss", 0), 1), "packets_lost": shaper.losses if shaper else "",
         "delay_ms": prof["delay_ms"], "jitter_ms": prof["jitter_ms"], "kbps": prof["kbps"] or "",
         "stall": f"{prof['stall'][1]}s every {prof['stall'][0]}s" if prof["stall"] else "",
         "frames_sent": frames_sent, "frames_delivered": len(delivered_seqs),
@@ -423,7 +508,17 @@ async def run_profile(base, name, prof, duration, patient_token, pid, clinician_
         "doctor_kbps": round(((shaper.bytes_down if shaper else app_down) * 8 / duration) / 1000, 1),
         "publisher_kbps": round(((pub_shaper.bytes_up if pub_shaper else app_up) * 8 / duration) / 1000, 1),
         "crashed": any(isinstance(t.exception(), Exception) for t in tasks if t.done() and not t.cancelled()),
+        "up_after_s": up_after if up_after is not None else 10,
+        "drops": len(drops), "reconnect_ms": gaps,
+        "duplicate_events_suppressed": sub.duplicate_events,
+        "reps_during_disconnect": len(in_gap),
+        "reps_during_disconnect_delivered": sum(1 for n in in_gap if n in events_seen),
+        **breakdown,
     }
+    if breakdown:
+        accounted = (breakdown["publisher_skipped"] + breakdown["server_rejected_fast"] + breakdown["server_rate_thinned"]
+                     + breakdown["server_stale_skipped"] + len(delivered_seqs))
+        row["not_delivered_other"] = max(0, frames_sent - accounted)    # in flight at the end, or lost in a cut
     if verbose:
         print(f"[e3] {name:6s} delivered {row['delivered_pct']:5}%  p50 {row['e2e_p50_ms']} ms  "
               f"p95 {row['e2e_p95_ms']} ms  reps {row['reps_delivered']}/{row['reps_sent']}  "
@@ -431,31 +526,71 @@ async def run_profile(base, name, prof, duration, patient_token, pid, clinician_
     return row, {"levels": levels}
 
 
-def write_results(rows, extra, label):
+def summarise(rows):
+    """Median and range over the repeats of each link."""
+    def num(v):
+        return v if isinstance(v, (int, float)) and not isinstance(v, bool) else None
+    out = []
+    for prof in dict.fromkeys(r["profile"] for r in rows):
+        rs = [r for r in rows if r["profile"] == prof]
+        s = {"profile": prof, "runs": len(rs), "delay_ms": rs[0]["delay_ms"], "jitter_ms": rs[0]["jitter_ms"],
+             "kbps": rs[0]["kbps"], "stall": rs[0].get("stall", ""), "loss_pct": rs[0].get("loss_pct", 0),
+             "up_after_s": rs[0].get("up_after_s", 10)}
+        for key in ("delivered_pct", "e2e_p50_ms", "e2e_p95_ms", "e2e_max_ms", "doctor_kbps", "worst_level",
+                    "reconnects", "duplicate_events_suppressed", "packets_lost"):
+            vals = [num(r.get(key)) for r in rs]
+            vals = [v for v in vals if v is not None]
+            if vals:
+                s[key] = {"median": round(statistics.median(vals), 1), "min": round(min(vals), 1), "max": round(max(vals), 1)}
+        gaps = [g for r in rs for g in (r.get("reconnect_ms") or []) if g is not None]
+        if gaps:
+            s["reconnect_ms"] = {"median": statistics.median(gaps), "min": min(gaps), "max": max(gaps), "n": len(gaps)}
+        s["reps"] = f"{sum(r['reps_delivered'] for r in rs)}/{sum(r['reps_sent'] for r in rs)}"
+        s["all_reps_delivered"] = all(r.get("events_complete") for r in rs)
+        s["crashed_runs"] = sum(1 for r in rs if r.get("crashed"))
+        out.append(s)
+    return out
+
+
+def fmt(stat, unit=""):
+    if not stat:
+        return "—"
+    if stat["min"] == stat["max"]:
+        return f"{stat['median']}{unit}"
+    return f"{stat['median']}{unit} ({stat['min']}–{stat['max']})"
+
+
+def write_results(rows, extra, label, prefix="n7_live", title="N7 live monitoring under network profiles"):
     OUT.mkdir(exist_ok=True)
     stamp = datetime.now(timezone.utc).isoformat(timespec="seconds")
-    csv_path = OUT / "n7_live.csv"
+    summary = summarise(rows)
+    csv_path = OUT / f"{prefix}.csv"
     new = not csv_path.exists()
+    keys = list(dict.fromkeys(k for r in rows for k in r))
     with csv_path.open("a", newline="", encoding="utf-8") as f:
-        w = csv.DictWriter(f, fieldnames=["run_at", "run_label"] + list(rows[0].keys()))
+        w = csv.DictWriter(f, fieldnames=["run_at", "run_label"] + keys)
         if new:
             w.writeheader()
         for r in rows:
             w.writerow({"run_at": stamp, "run_label": label, **r})
-    (OUT / "n7_live.json").write_text(json.dumps(
-        {"run_at": stamp, "label": label, "rows": rows, "level_timelines": extra}, indent=2), encoding="utf-8")
-    md = OUT / "n7_live.md"
-    lines = [f"\n## N7 run {stamp} ({label})\n",
-             "| profile | delay / jitter / cap | stalls | duration | delivered | e2e p50 | e2e p95 | reps | worst level | reconnects | to doctor |",
+    (OUT / f"{prefix}.json").write_text(json.dumps(
+        {"run_at": stamp, "label": label, "summary": summary, "rows": rows, "level_timelines": extra}, indent=2),
+        encoding="utf-8")
+    md = OUT / f"{prefix}.md"
+    lines = [f"\n## Run {stamp} ({label})\n",
+             "Median over the runs, range in brackets.\n",
+             "| link | delay / jitter / cap | stalls / loss | runs | frames shown | e2e p50 | e2e p95 | e2e max | reps | worst level | reconnect |",
              "|---|---|---|---|---|---|---|---|---|---|---|"]
-    for r in rows:
-        lines.append(f"| {r['profile']} | {r['delay_ms']} / {r['jitter_ms']} ms / {r['kbps'] or '∞'} kbps | {r['stall'] or '—'} "
-                     f"| {r['duration_s']:.0f} s | {r['delivered_pct']}% | {r['e2e_p50_ms']} ms | {r['e2e_p95_ms']} ms | "
-                     f"{r['reps_delivered']}/{r['reps_sent']} | {r['worst_level']} | {r['reconnects']} | {r['doctor_kbps']} kbit/s |")
+    for r in summary:
+        extra_cond = r["stall"] or (f"{r['loss_pct']}% loss" if r["loss_pct"] else "—")
+        lines.append(f"| {r['profile']} | {r['delay_ms']} / {r['jitter_ms']} ms / {r['kbps'] or '∞'} kbps | {extra_cond} | "
+                     f"{r['runs']} | {fmt(r.get('delivered_pct'), '%')} | {fmt(r.get('e2e_p50_ms'), ' ms')} | "
+                     f"{fmt(r.get('e2e_p95_ms'), ' ms')} | {fmt(r.get('e2e_max_ms'), ' ms')} | {r['reps']} | "
+                     f"{fmt(r.get('worst_level'))} | {fmt(r.get('reconnect_ms'), ' ms')} |")
     with md.open("a", encoding="utf-8") as f:
         if new:
-            f.write("# N7 live monitoring under network profiles\n\nEnd-to-end delay is publisher -> server -> doctor, measured on one clock. "
-                    "'to doctor' is the average data rate the doctor received. "
+            f.write(f"# {title}\n\nEnd-to-end delay is publisher -> server -> clinician, measured on one clock; "
+                    "the first 2 s of each run are warm-up and left out. Raw per-frame logs: results_network/raw/. "
                     "Generated by experiments/e3_live_monitoring.py.\n")
         f.write("\n".join(lines) + "\n")
 
@@ -467,30 +602,50 @@ async def main_async(args):
         workdir = Path(tempfile.mkdtemp(prefix="e3-"))
         base, clinician_password, _server = start_local_server(workdir)
     loop = asyncio.get_running_loop()
-    patient_token, pid, clinician_token = await loop.run_in_executor(None, accounts, base, clinician_password)
+    drops = tuple(float(x) for x in args.drops.split(",")) if args.drops else ()
     rows, extra = [], {}
+    global SUB_PROXY_PORT
+    SUB_PROXY_PORT = args.proxy_port or 0
     for name in args.profiles:
-        limit = args.duration * 2 + 180          # a run that takes far longer than planned has gone wrong
-        try:
-            row, more = await asyncio.wait_for(
-                run_profile(base, name, PROFILES[name], args.duration, patient_token, pid,
-                            clinician_token, uplink=args.uplink, fixed_level=args.fixed_level),
-                timeout=limit)
-        except asyncio.TimeoutError:
-            print(f"[e3] {name}: stopped after {limit:.0f} s (planned {args.duration:.0f} s). Marked as failed.")
-            prof = PROFILES[name]
-            row = {"label": name, "profile": name, "duration_s": args.duration, "delay_ms": prof["delay_ms"],
-                   "jitter_ms": prof["jitter_ms"], "kbps": prof["kbps"] or "", "stall": "", "frames_sent": 0,
-                   "frames_delivered": 0, "delivered_pct": 0, "e2e_p50_ms": "", "e2e_p95_ms": "", "e2e_max_ms": "",
-                   "server_skipped": 0, "reps_sent": 0, "reps_delivered": 0, "events_complete": False,
-                   "worst_level": "", "final_level": "", "level_changes": "", "reconnects": "", "crashed": True,
-                   "doctor_kbps": "", "timed_out": True}
-            more = {"levels": []}
-        row["label"] = args.label or name
-        rows.append(row)
-        extra[name] = more["levels"]
-    write_results(rows, extra, args.label or ("local" if not args.url else args.url))
+        for k in range(args.repeats):
+            seed = args.seed + k
+            # a fresh fictional patient per run, so counters and rooms start empty
+            patient_token, pid, clinician_token = await loop.run_in_executor(None, accounts, base, clinician_password)
+            limit = args.duration * 2 + 180          # a run that takes far longer than planned has gone wrong
+            raw = OUT / "raw" / args.prefix / f"{args.name or name}_run{k + 1}.csv" if not args.no_raw else None
+            try:
+                row, more = await asyncio.wait_for(
+                    run_profile(base, name, PROFILES[name], args.duration, patient_token, pid, clinician_token,
+                                uplink=args.uplink, fixed_level=args.fixed_level, seed=seed, repeat=k + 1,
+                                drops=drops, up_after=args.up_after, raw_path=raw, verbose=False),
+                    timeout=limit)
+            except asyncio.TimeoutError:
+                print(f"[e3] {name} run {k + 1}: stopped after {limit:.0f} s (planned {args.duration:.0f} s). Marked as failed.")
+                prof = PROFILES[name]
+                row = {"label": name, "profile": name, "duration_s": args.duration, "repeat": k + 1, "seed": seed,
+                       "delay_ms": prof["delay_ms"], "jitter_ms": prof["jitter_ms"], "kbps": prof["kbps"] or "",
+                       "stall": "", "loss_pct": round(100 * prof.get("loss", 0), 1), "frames_sent": 0,
+                       "frames_delivered": 0, "delivered_pct": 0, "reps_sent": 0, "reps_delivered": 0,
+                       "events_complete": False, "crashed": True, "timed_out": True}
+                more = {"levels": []}
+            row["label"] = args.label or name
+            if args.name:                        # e.g. netem-3g-loss2: shaped by netem, not by the proxy
+                row["profile"] = args.name
+                row["shaped_by"] = "tc netem (scripts/netem_run.sh)"
+                if args.netem_loss is not None:
+                    row["loss_pct"] = args.netem_loss
+                for key in ("delay_ms", "jitter_ms", "kbps"):
+                    if getattr(args, f"netem_{key}") is not None:
+                        row[key] = getattr(args, f"netem_{key}")
+            rows.append(row)
+            extra[f"{name}_run{k + 1}"] = more["levels"]
+            print(f"[e3] {row['profile']:9s} run {k + 1}/{args.repeats}: shown {row.get('delivered_pct')}%  "
+                  f"p50 {row.get('e2e_p50_ms')} ms  p95 {row.get('e2e_p95_ms')} ms  max {row.get('e2e_max_ms')} ms  "
+                  f"reps {row.get('reps_delivered')}/{row.get('reps_sent')}  level {row.get('worst_level')}"
+                  + (f"  reconnect {row.get('reconnect_ms')} ms" if drops else ""))
+    write_results(rows, extra, args.label or ("local" if not args.url else args.url), args.prefix, args.title)
     os.environ.pop("LIVE_FIXED_LEVEL", None)
+    os.environ.pop("LIVE_UP_AFTER", None)
     return rows
 
 
@@ -502,6 +657,19 @@ def main():
     ap.add_argument("--label", help="name for this run, e.g. dialog-4g")
     ap.add_argument("--uplink", action="store_true", help="shape the publisher's link too")
     ap.add_argument("--fixed-level", type=int, choices=[0, 1, 2, 3], help="pin the quality level (local server only)")
+    ap.add_argument("--repeats", type=int, default=1, help="runs per link (different jitter/loss seed each)")
+    ap.add_argument("--seed", type=int, default=1, help="seed of the first run")
+    ap.add_argument("--drops", help="cut the clinician's connection at these seconds, e.g. 20,40 (reconnect test)")
+    ap.add_argument("--up-after", type=int, help="good seconds before the quality steps up (recovery test; default 10)")
+    ap.add_argument("--prefix", default="n7_live", help="output file name, e.g. n11_reconnect")
+    ap.add_argument("--title", default="N7 live monitoring under network profiles")
+    ap.add_argument("--no-raw", action="store_true", help="do not write per-frame logs")
+    ap.add_argument("--proxy-port", type=int, help="fixed port for the clinician's proxy (for tc netem)")
+    ap.add_argument("--name", help="name for the link in the results, e.g. netem-3g-loss2")
+    ap.add_argument("--netem-delay_ms", dest="netem_delay_ms", type=float, help=argparse.SUPPRESS)
+    ap.add_argument("--netem-jitter_ms", dest="netem_jitter_ms", type=float, help=argparse.SUPPRESS)
+    ap.add_argument("--netem-kbps", dest="netem_kbps", type=float, help=argparse.SUPPRESS)
+    ap.add_argument("--netem-loss", dest="netem_loss", type=float, help=argparse.SUPPRESS)
     args = ap.parse_args()
     rows = asyncio.run(main_async(args))
     bad = [r for r in rows if not r["events_complete"] or r["crashed"]]

@@ -117,26 +117,44 @@ place, time and signal bars for each run in `e3_live.md`.
 
 ## 5b. Paper results in one command
 
-The paper numbers the network experiments N1–N10 (its E1–E3 are the angle experiments):
+The paper numbers the network experiments N1–N14 (its E1–E3 are the angle experiments):
 
 | Paper | What | Script |
 |---|---|---|
 | N1–N6 | idempotent sync, delivery under loss, auth, chunk upload, request size, frame format | `backend/tests/network_eval.py` (PostgreSQL) |
-| N7 | live monitoring on emulated links: lan, 4g, 3g, 256k, 64k, 2g, 2g-weak, flaky | `experiments/e3_live_monitoring.py` |
+| N7 | live monitoring on 11 emulated links (lan, 4g, 3g, 256k, 64k, 2g, 2g-weak, flaky, and 4g/3g/2g with 1/2/5% loss), 5 runs each, median and range | `experiments/e3_live_monitoring.py` |
 | N7L | 10 minutes at 256 kbit/s without failure | same, `--full` |
-| N8 | data volume per quality level, browser JPEG mode, session records, per month | `experiments/n8_data_volume.py` |
+| N7R | the unstable link with the quality restored after 5 instead of 10 good seconds | same, `--up-after 5` |
+| N7N | real packet loss made by the Linux kernel (tc netem); Linux or WSL2 only, run by hand | `scripts/netem_run.sh` |
+| N8 | data volume per quality level, before and after compression, session records, per month | `experiments/n8_data_volume.py` |
+| N8b | browser mode measured through the real frame endpoint and pose worker (needs the AI runtime) | `experiments/n8b_browser_upload.py` |
 | N9 | offline queue drain over slow links and outages, real laptop uploader | `experiments/n9_sync_slow_link.py` |
 | N10 | 8 access-control checks against a running server | `scripts/security_check_live.py` |
+| N11 | clinician connection cut twice mid-session; reconnect time, no rep missed or shown twice | `e3_live_monitoring.py --drops 20,40` |
+| N12 | 1, 5 and 10 patient-clinician pairs at once on one server | `experiments/n12_concurrency.py` |
+| N13 | server exits after storing a session, or is killed, during an upload; restarted 3 s later | `experiments/n13_server_restart.py` |
+| N14 | device queue: restart, crash mid-write, corrupt file, full disk, session ending during an upload, 25 at once; on the current code and the code before the fixes | `experiments/n14_queue_edge_cases.py` |
 
 ```bash
-python experiments/run_network_paper.py --quick       # 5 min smoke test, numbers not for the paper
+python experiments/run_network_paper.py --quick       # ~15 min smoke test, numbers not for the paper
+python experiments/run_network_paper.py               # paper run, about 2 hours
 python experiments/run_network_paper.py --full --db-url postgresql://physio:PW@localhost:5432/physio
+python experiments/run_network_paper.py --only n11 n13 # some steps only; the report uses every result present
+python experiments/run_network_paper.py --report-only  # rebuild the tables from existing results
+bash scripts/netem_run.sh                              # Linux/WSL2: real loss; then --report-only
 ```
 
-The full run takes about 40 minutes. Close other heavy programs while it runs, because the
-delay numbers include this computer's own processing. It writes `results_network/paper_network.md`
-(all tables, with run settings and the limits to state) and `results_network/paper_network_tables.tex`
-(IEEE tables: `\input{paper_network_tables}`). Commit the results files from the run you cite.
+Close other heavy programs while it runs, because the delay numbers include this computer's own
+processing. N8b needs the AI runtime (`AI_PYTHON`, as for browser mode); without it the step is
+reported as skipped and the paper text says "estimated" by itself. Outputs in `results_network/`:
+
+- `paper_network.md`: all tables, run settings and the limits to state;
+- `paper_network_tables.tex`: the tables for the paper body (`\input{paper_network_tables}`);
+- `paper_network_tables_extra.tex`: the detailed N7N/N7R/N11–N14 tables, for an appendix;
+- `paper_network_numbers.tex`: every figure the paper text quotes, as `\netv{name}` (also as JSON);
+- `raw/<experiment>/`: the delay of every frame of every run.
+
+Commit the results files from the run you cite.
 
 ## 6. Week gates
 

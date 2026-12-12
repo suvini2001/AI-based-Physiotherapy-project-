@@ -46,7 +46,7 @@ class AsyncLiveClient:
         self.heartbeat_s = 5.0
         self.last_seq = None
         self.unacked: dict[str, dict] = {}
-        self.sent = self.dropped = self.reconnects = 0
+        self.sent = self.dropped = self.reconnects = self.duplicate_events = 0
         # Application bytes (WebSocket payloads, before framing/TLS), by kind.
         self.bytes_out = {"frame": 0, "pose": 0, "event": 0, "control": 0}
         self.bytes_in = {"frame": 0, "pose": 0, "event": 0, "control": 0}
@@ -180,6 +180,7 @@ class AsyncLiveClient:
                 self.level = msg.get("level", self.level)
             elif kind == "event" and isinstance(msg.get("seq"), int):
                 if self.last_seq is not None and msg["seq"] <= self.last_seq:
+                    self.duplicate_events += 1           # already seen (re-sent after a reconnect)
                     continue
                 self.last_seq = msg["seq"]
             self.on_message(msg)

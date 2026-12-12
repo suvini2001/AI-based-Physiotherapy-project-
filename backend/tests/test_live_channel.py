@@ -282,3 +282,17 @@ def test_long_link_is_not_treated_as_overloaded():
         q.update(Window(offered=10, rtt_ms=1000))              # steady high RTT, no drops
     assert q.level == 0
     assert q.update(Window(offered=10, rtt_ms=3000)) == 1      # RTT tripled: now it is queueing
+
+
+def test_back_to_back_frames_are_accepted_but_a_flood_is_not():
+    """Two frames delayed together by the network arrive back to back: both
+    must be accepted. A publisher sending far above 30 Hz is still limited."""
+    conn = live.Conn(ws=None, patient_id=4242, role='publisher', actor='x')
+    room = live.hub.room(4242)
+    frame = encode_frame(1, 90, 'COUNT', 1, seq=1)
+    live.hub._on_bytes(conn, room, frame)
+    live.hub._on_bytes(conn, room, frame)              # same instant
+    assert room.frame_seq == 2 and conn.rejected_fast == 0
+    for _ in range(100):                               # a flood, all at once
+        live.hub._on_bytes(conn, room, frame)
+    assert conn.rejected_fast >= 90
