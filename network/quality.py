@@ -114,3 +114,39 @@ class QualityController:
     @property
     def pose_hz(self) -> int:
         return LEVELS[self.level]["pose_hz"]
+
+
+class Pacer:
+    """Lets messages through at most `hz` times a second on average.
+
+    A token budget refilled at `hz` tokens a second that can save up to two
+    tokens; each message spends one. Saving two matters: a source that runs at
+    exactly the allowed rate (10 Hz frames at level 0) is never held back by
+    normal timer wobble, whereas a budget of one locks in whatever delay it
+    first sees. Bursts are at most two messages; the long-run rate is `hz`."""
+    CAPACITY = 2.0
+
+    def __init__(self):
+        self.tokens = self.CAPACITY
+        self.last = None
+
+    def _refill(self, now: float, hz: float):
+        if self.last is not None:
+            self.tokens = min(self.CAPACITY, self.tokens + (now - self.last) * hz)
+        self.last = now
+
+    def ready(self, now: float, hz: float) -> bool:
+        if hz <= 0:
+            return False
+        self._refill(now, hz)
+        if self.tokens >= 1.0:
+            self.tokens -= 1.0
+            return True
+        return False
+
+    def wait(self, now: float, hz: float) -> float:
+        """Seconds until ready() would say yes."""
+        if hz <= 0:
+            return 0.0
+        self._refill(now, hz)
+        return max(0.0, (1.0 - self.tokens) / hz)

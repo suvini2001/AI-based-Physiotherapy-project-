@@ -22,7 +22,7 @@ import time
 from typing import Callable, Optional
 
 from network.live_frame import decode_frame, encode_frame
-from network.quality import LEVELS
+from network.quality import LEVELS, Pacer
 
 CONTRACT_VERSION = 1
 BACKOFF_S = [0.5, 1, 2, 4, 8, 15]
@@ -56,8 +56,8 @@ class AsyncLiveClient:
         self._slot: Optional[bytes] = None
         self._pose: Optional[list] = None
         self._wake = asyncio.Event()
-        self._last_frame = 0.0
-        self._last_pose = 0.0
+        self._frame_pacer = Pacer()
+        self._pose_pacer = Pacer()
         self._attempt = 0
 
     # ----------------------------------------------------------- status
@@ -203,22 +203,20 @@ class AsyncLiveClient:
                 if eid not in sent_events:
                     await self._send(ws, json.dumps(ev), "event")
                     sent_events.add(eid)
-            now = time.monotonic()
+            now = time.perf_counter()
             rates = LEVELS[self.level]
             if self._slot is not None:
-                gap = 1.0 / rates["frame_hz"]
-                if now - self._last_frame >= gap * 0.9:
+                if self._frame_pacer.ready(now, rates["frame_hz"]):
                     frame, self._slot = self._slot, None
                     await self._send(ws, frame, "frame")
                     self.sent += 1
-                    self._last_frame = now
-                else:
-                    asyncio.get_running_loop().call_later(gap - (now - self._last_frame), self._wake.set)
+                else:      # too early for this quality level: send the newest frame when its slot opens
+                    asyncio.get_running_loop().call_later(
+                        self._frame_pacer.wait(now, rates["frame_hz"]) + 0.001, self._wake.set)
             if self._pose is not None and rates["pose_hz"]:
-                if now - self._last_pose >= (1.0 / rates["pose_hz"]) * 0.9:
+                if self._pose_pacer.ready(now, rates["pose_hz"]):
                     pose, self._pose = self._pose, None
                     await self._send(ws, json.dumps({"type": "pose", "landmarks": pose}), "pose")
-                    self._last_pose = now
             elif self._pose is not None:
                 self._pose = None
 

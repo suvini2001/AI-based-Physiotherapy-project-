@@ -114,7 +114,10 @@ because a long link is not an overloaded one: only RTT growth means messages are
 The server pings once straight after `welcome` (the empty link's RTT, the baseline), then every
 heartbeat. A ping still unanswered counts as at least that slow, so a choked link is noticed
 before its reply arrives. `stats` go out every 1 s at levels 0–1, every 2 s at level 2 and every
-5 s at level 3 (one message a second costs about 1.5 kbit/s). The publisher sends at the best level any doctor in the room can use.
+5 s at level 3 (one message a second costs about 1.5 kbit/s).
+Rates are enforced with a token budget (`Pacer`): refilled at the level's rate, saving up to two
+tokens, one per message. A source at exactly the allowed rate is never held back by timer wobble;
+bursts are at most two messages. The publisher sends at the best level any doctor in the room can use.
 
 # Offline sync — contract_version 1
 

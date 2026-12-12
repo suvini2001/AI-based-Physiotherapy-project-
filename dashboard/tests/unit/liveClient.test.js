@@ -149,9 +149,24 @@ describe('LiveClient', () => {
     const ws = FakeWS.all[0]; ws.open(); ws.server(welcome({ role: 'publisher' }))
     ws.server({ type: 'level', level: 3, frame_hz: 1, pose_hz: 0 })
     let sent = 0
-    for (let i = 0; i < 20; i++) { vi.advanceTimersByTime(100); if (c.sendFrame({ timestamp: i, joint_angle: 1, rep_count: 0 })) sent += 1 }
-    expect(sent).toBeLessThanOrEqual(2)               // 2 s at 1 frame a second
+    for (let i = 0; i < 100; i++) { vi.advanceTimersByTime(100); if (c.sendFrame({ timestamp: i, joint_angle: 1, rep_count: 0 })) sent += 1 }
+    expect(sent).toBeGreaterThanOrEqual(9)            // 10 s at 1 frame a second
+    expect(sent).toBeLessThanOrEqual(12)
     expect(c.sendPose([[12, 0.5, 0.5]])).toBe(false)  // no skeleton at level 3
     c.stop()
+  })
+})
+
+describe('Pacer', () => {
+  it('lets a jittery 10 Hz source through and caps a lower rate', async () => {
+    const { Pacer } = await import('../../src/live/liveClient.js')
+    let p = new Pacer(), sent = 0, t = 0, seed = 1
+    const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647 }
+    for (let i = 0; i < 600; i++) { t += 100 + (rnd() * 40 - 20); if (p.ready(t, 10)) sent += 1 }
+    expect(sent).toBeGreaterThanOrEqual(585)            // >= 97.5% of a jittery source
+    p = new Pacer(); sent = 0; t = 0
+    for (let i = 0; i < 600; i++) { t += 100; if (p.ready(t, 1)) sent += 1 }
+    expect(sent).toBeGreaterThanOrEqual(59)
+    expect(sent).toBeLessThanOrEqual(62)
   })
 })

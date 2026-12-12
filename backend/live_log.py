@@ -44,7 +44,7 @@ def _write(row: dict):
     path = log_path()
     with _lock:
         new = not os.path.exists(path) or os.path.getsize(path) == 0
-        with open(path, "a", newline="") as f:
+        with open(path, "a", newline="", encoding="utf-8") as f:
             w = csv.DictWriter(f, fieldnames=COLUMNS, extrasaction="ignore")
             if new:
                 w.writeheader()

@@ -85,3 +85,19 @@ def test_quality_rules():
     for _ in range(UP_AFTER * 3):
         q.update(Window(offered=10, rtt_ms=50))
     assert q.level == 0 and LEVELS[0]["frame_hz"] == 10
+
+
+def test_pacer_tolerates_jitter_but_caps_the_rate():
+    from network.quality import Pacer
+    import random
+    rng = random.Random(1)
+    p, sent, t = Pacer(), 0, 0.0
+    for _ in range(600):                       # 60 s of a 10 Hz source with +-20 ms jitter
+        t += 0.1 + rng.uniform(-0.02, 0.02)
+        sent += p.ready(t, 10)
+    assert sent >= 588                         # jitter alone loses (almost) nothing (>= 98%)
+    p, sent, t = Pacer(), 0, 0.0
+    for _ in range(600):                       # same source, 1 Hz allowed
+        t += 0.1
+        sent += p.ready(t, 1)
+    assert 59 <= sent <= 62                    # long-run 1 Hz, plus a burst of at most two

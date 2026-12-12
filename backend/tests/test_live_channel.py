@@ -112,7 +112,7 @@ def test_bad_used_and_wrong_patient_tickets(client):
 def test_expired_ticket(client, monkeypatch):
     a = register(client)
     t = pub_ticket(client, a)
-    live.hub.tickets[t].expires = time.monotonic() - 1
+    live.hub.tickets[t].expires = live.now() - 1
     with pytest.raises(WebSocketDisconnect) as e:
         with client.websocket_connect(f"/ws/live/{a['patient']['id']}?ticket={t}"):
             pass
@@ -257,8 +257,8 @@ def test_silent_client_is_dropped(client, monkeypatch):
 def test_newest_frame_only():
     conn = live.Conn(ws=None, patient_id=1, role='subscriber', actor='x')
     for seq in range(1, 6):
-        conn.last_frame_accept = 0                 # pretend enough time passed
-        live.hub._offer_frame(conn, encode_frame(seq, 0, 'COUNT', seq, seq=seq), time.monotonic(), seq)
+        conn.frame_pacer.tokens = 2                # pretend enough time passed
+        live.hub._offer_frame(conn, encode_frame(seq, 0, "COUNT", seq, seq=seq), live.now(), seq)
     assert conn.slot[2] == 5                       # only the newest is waiting
     assert conn.w_dropped == 4 and conn.w_offered == 5
 

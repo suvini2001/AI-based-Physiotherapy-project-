@@ -30,7 +30,7 @@ OUT = Path(__file__).resolve().parents[1] / "results_network"
 
 def load(path):
     rows = {}
-    with open(path, newline="") as f:
+    with open(path, newline="", encoding="utf-8-sig") as f:
         for r in csv.DictReader(f):
             v = r.get("elbow_angle", "")
             ok = r.get("valid", "1") == "1" and v not in ("", "nan", "NaN")
@@ -97,7 +97,7 @@ def main():
         return
     OUT.mkdir(exist_ok=True)
     stamp = datetime.now(timezone.utc).isoformat(timespec="seconds")
-    (OUT / "parity_v0.json").write_text(json.dumps({"run_at": stamp, "overall": overall, "clips": results}, indent=2))
+    (OUT / "parity_v0.json").write_text(json.dumps({"run_at": stamp, "overall": overall, "clips": results}, indent=2), encoding="utf-8")
     lines = ["# Parity test v0: browser vs Python angles\n", f"Run {stamp}. Gap = |browser − Python| per frame, degrees.\n",
              "| clip | frames both | only browser | only Python | mean gap | p95 gap | max | bias | r | ≤5° | ≤10° |",
              "|---|---|---|---|---|---|---|---|---|---|---|"]
@@ -106,7 +106,7 @@ def main():
                      f"{r['p95_abs_gap']} | {r['max_abs_gap']} | {r['bias_browser_minus_python']} | {r['correlation']} | "
                      f"{r['within_5_deg_pct']}% | {r['within_10_deg_pct']}% |")
     lines.append(f"\n**Overall:** {overall['frames']} frames from {overall['clips']} clips, mean gap {overall['mean_abs_gap']}°, p95 {overall['p95_abs_gap']}°.\n")
-    (OUT / "parity_v0.md").write_text("\n".join(lines))
+    (OUT / "parity_v0.md").write_text("\n".join(lines), encoding="utf-8")
 
 
 if __name__ == "__main__":

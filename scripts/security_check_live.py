@@ -188,13 +188,13 @@ def run(base, origin, clinician, clinician_password):
 def write(base):
     OUT.mkdir(exist_ok=True)
     stamp = datetime.now(timezone.utc).isoformat(timespec="seconds")
-    (OUT / "n10_security.json").write_text(json.dumps({"run_at": stamp, "server": base, "checks": results}, indent=2))
+    (OUT / "n10_security.json").write_text(json.dumps({"run_at": stamp, "server": base, "checks": results}, indent=2), encoding="utf-8")
     lines = [f"# N10 security checks (plan: E5)\n", f"Run {stamp} against `{base}` with scripts/security_check_live.py.\n",
              "| # | Owner | Check | Result | Detail |", "|---|---|---|---|---|"]
     for r in results:
         lines.append(f"| {r['check']} | {r['owner']} | {r['name']} | {'PASS' if r['passed'] else 'FAIL'} | {r['detail'] or ''} |")
     lines.append(f"\n{sum(r['passed'] for r in results)} of {len(results)} passed.\n")
-    (OUT / "n10_security.md").write_text("\n".join(lines))
+    (OUT / "n10_security.md").write_text("\n".join(lines), encoding="utf-8")
 
 
 def main():

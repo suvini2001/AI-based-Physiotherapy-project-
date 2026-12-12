@@ -30,6 +30,31 @@ export function wsBase() {
   return BASE.replace(/^http/, 'ws').replace(/\/$/, '')
 }
 
+/**
+ * At most `hz` messages a second on average: a token budget refilled at `hz`
+ * a second that can save up to two tokens; each message spends one. A source
+ * running at exactly the allowed rate is then never held back by timer wobble.
+ * Same rule as network/quality.py Pacer.
+ */
+export class Pacer {
+  constructor() { this.tokens = 2; this.last = null }
+  _refill(now, hz) {
+    if (this.last != null) this.tokens = Math.min(2, this.tokens + ((now - this.last) / 1000) * hz)
+    this.last = now
+  }
+  ready(now, hz) {
+    if (!hz) return false
+    this._refill(now, hz)
+    if (this.tokens >= 1) { this.tokens -= 1; return true }
+    return false
+  }
+  wait(now, hz) {
+    if (!hz) return 0
+    this._refill(now, hz)
+    return Math.max(0, ((1 - this.tokens) / hz) * 1000)
+  }
+}
+
 let eventCounter = 0
 function newEventId(prefix) {
   eventCounter = (eventCounter + 1) % 1e6
@@ -64,8 +89,8 @@ export class LiveClient {
     this._ws = null
     this._timers = new Set()
     this._pendingFrame = null
-    this._lastFrameAt = 0
-    this._lastPoseAt = 0
+    this._framePacer = new Pacer()
+    this._posePacer = new Pacer()
     this._pings = new Map()
     this._pingId = 0
     this._onOnline = () => { if (!this._stopped && this.status !== 'live') this._reconnectNow() }
@@ -271,8 +296,7 @@ export class LiveClient {
   sendFrame(frame) {
     if (this.role !== 'publisher') throw new Error('only publishers send frames')
     const now = performance.now()
-    const minGap = 1000 / LEVELS[this.level].frameHz
-    if (now - this._lastFrameAt < minGap * 0.9) return false          // thinned by quality level
+    if (!this._framePacer.ready(now, LEVELS[this.level].frameHz)) return false   // thinned by quality level
     this.frameSeq += 1
     const buf = frame instanceof ArrayBuffer ? frame
       : encodeFrame({ ...frame, seq: frame.seq ?? this.frameSeq, level: this.level })
@@ -283,7 +307,6 @@ export class LiveClient {
       if (!this._flushTimer) this._flushTimer = this._timer(() => this._flushPending(), 50)
       return false
     }
-    this._lastFrameAt = now
     this._ws.send(buf)
     this.sent += 1
     return true
@@ -298,15 +321,11 @@ export class LiveClient {
     }
     this._ws.send(this._pendingFrame)
     this._pendingFrame = null
-    this._lastFrameAt = performance.now()
     this.sent += 1
   }
 
   sendPose(landmarks) {
-    const hz = LEVELS[this.level].poseHz
-    const now = performance.now()
-    if (!hz || now - this._lastPoseAt < (1000 / hz) * 0.9) return false
-    this._lastPoseAt = now
+    if (!this._posePacer.ready(performance.now(), LEVELS[this.level].poseHz)) return false
     return this._send({ type: 'pose', landmarks })
   }
 

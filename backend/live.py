@@ -51,7 +51,7 @@ from pydantic import BaseModel, Field
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from network.live_frame import FRAME_SIZE, decode_frame, encode_frame  # noqa: E402
-from network.quality import LEVELS, QualityController, Window  # noqa: E402
+from network.quality import LEVELS, Pacer, QualityController, Window  # noqa: E402
 
 import live_log  # noqa: E402
 
@@ -81,7 +81,7 @@ def fixed_level() -> Optional[int]:
 
 
 def now() -> float:
-    return time.monotonic()
+    return time.perf_counter()
 
 
 # ----------------------------------------------------------------------------
@@ -120,8 +120,8 @@ class Conn:
     closing: Optional[tuple] = None       # (code, reason)
     # quality
     controller: QualityController = field(default_factory=QualityController)
-    last_frame_accept: float = 0.0
-    last_pose_accept: float = 0.0
+    frame_pacer: Pacer = field(default_factory=Pacer)
+    pose_pacer: Pacer = field(default_factory=Pacer)
     # measurement window (reset every tick)
     w_offered: int = 0
     w_dropped: int = 0
@@ -220,11 +220,8 @@ class LiveHub:
 
     def _offer_frame(self, conn: Conn, frame: bytes, rx: float, seq: int):
         def go():
-            hz = LEVELS[conn.controller.level]["frame_hz"]
-            t = now()
-            if t - conn.last_frame_accept < (1.0 / hz) * 0.9:
+            if not conn.frame_pacer.ready(now(), LEVELS[conn.controller.level]["frame_hz"]):
                 return                      # thinned by quality level (not a drop)
-            conn.last_frame_accept = t
             conn.w_offered += 1
             if conn.slot is not None:
                 conn.w_dropped += 1         # an unsent frame is replaced: newest wins
@@ -236,11 +233,8 @@ class LiveHub:
 
     def _offer_pose(self, conn: Conn, pose_json: str):
         def go():
-            hz = LEVELS[conn.controller.level]["pose_hz"]
-            t = now()
-            if hz <= 0 or t - conn.last_pose_accept < (1.0 / hz) * 0.9:
+            if not conn.pose_pacer.ready(now(), LEVELS[conn.controller.level]["pose_hz"]):
                 return
-            conn.last_pose_accept = t
             conn.pose_slot = pose_json
             if conn.wake:
                 conn.wake.set()

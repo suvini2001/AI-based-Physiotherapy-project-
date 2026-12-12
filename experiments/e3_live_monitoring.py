@@ -87,7 +87,7 @@ class Shaper:
         self.bps = kbps * 1000 if kbps else None
         self.stall = stall
         self.rng = random.Random(seed)
-        self.t0 = time.monotonic()
+        self.t0 = time.perf_counter()
 
     def stalled_until(self, t):
         if not self.stall:
@@ -118,7 +118,7 @@ async def _pipe(reader, writer, shaper: Shaper, limited: bool):
                     shaper.bytes_down += len(chunk)
                 else:
                     shaper.bytes_up += len(chunk)
-                now = time.monotonic()
+                now = time.perf_counter()
                 release = now + shaper.delay + shaper.rng.uniform(-shaper.jitter, shaper.jitter)
                 if limited and shaper.bps:
                     release = max(release, last_release[0] + len(chunk) * 8 / shaper.bps)
@@ -134,7 +134,7 @@ async def _pipe(reader, writer, shaper: Shaper, limited: bool):
             release, chunk = await q.get()
             if chunk is None:
                 break
-            wait = release - time.monotonic()
+            wait = release - time.perf_counter()
             if wait > 0:
                 await asyncio.sleep(wait)
             queued[0] -= len(chunk)
@@ -297,7 +297,7 @@ async def run_profile(base, name, prof, duration, patient_token, pid, clinician_
             return r.json()
         return get
 
-    t0 = time.monotonic()
+    t0 = time.perf_counter()
     sent_at = {}
     arrivals = []
     events_seen = set()
@@ -307,14 +307,14 @@ async def run_profile(base, name, prof, duration, patient_token, pid, clinician_
     def on_frame(frame, raw):
         seq = frame["seq"]
         if seq in sent_at:
-            arrivals.append((seq, (time.monotonic() - sent_at[seq]) * 1000))
+            arrivals.append((seq, (time.perf_counter() - sent_at[seq]) * 1000))
 
     def on_msg(msg):
         if msg.get("type") == "event" and msg.get("name") == "rep_done":
             events_seen.add(msg["data"].get("rep_count"))
         elif msg.get("type") == "stats":
             stats_rows.append(msg)
-            levels.append((round(time.monotonic() - t0, 1), msg["level"]))
+            levels.append((round(time.perf_counter() - t0, 1), msg["level"]))
 
     sub = AsyncLiveClient(sub_base, ticket(f"{base}/api/ws-ticket", clinician_token, {"patient_id": pid}),
                           role="subscriber", client="e3", on_frame=on_frame, on_message=on_msg)
@@ -328,24 +328,26 @@ async def run_profile(base, name, prof, duration, patient_token, pid, clinician_
 
     reps_sent = 0
     frames_sent = 0
-    start = time.monotonic()
-    while time.monotonic() - start < duration:
-        t = time.monotonic() - start
+    start = time.perf_counter()
+    while time.perf_counter() - start < duration:
+        t = time.perf_counter() - start
         angle = 160 - 110 * abs(math.sin(t * math.pi / 2.5))      # one rep every 2.5 s
         reps = int(t / 2.5)
         if reps > reps_sent:
             reps_sent = reps
             pub.send_event("rep_done", {"rep_count": reps}, t=t)
         pub.send_frame(t, angle, "COUNT", reps)
-        sent_at[pub.frame_seq] = time.monotonic()
+        sent_at[pub.frame_seq] = time.perf_counter()
         frames_sent += 1
         pub.send_pose(pose_at(frames_sent, angle))
-        await asyncio.sleep(0.1)
+        # Fixed schedule (frame n at start + n/10 s): sleeping 0.1 s each time
+        # drifts on Windows, whose timers tick every 15.6 ms.
+        await asyncio.sleep(max(0.0, start + frames_sent * 0.1 - time.perf_counter()))
 
     # Let in-flight messages arrive: wait until every rep event is in, or 30 s.
     await asyncio.sleep(max(2.0, prof["delay_ms"] / 1000 * 4 + (prof["stall"][1] if prof["stall"] else 0)))
-    deadline = time.monotonic() + 30
-    while len(events_seen) < reps_sent and time.monotonic() < deadline:
+    deadline = time.perf_counter() + 30
+    while len(events_seen) < reps_sent and time.perf_counter() < deadline:
         await asyncio.sleep(0.2)
     pub.stop()
     sub.stop()
@@ -404,14 +406,14 @@ def write_results(rows, extra, label):
     stamp = datetime.now(timezone.utc).isoformat(timespec="seconds")
     csv_path = OUT / "n7_live.csv"
     new = not csv_path.exists()
-    with csv_path.open("a", newline="") as f:
+    with csv_path.open("a", newline="", encoding="utf-8") as f:
         w = csv.DictWriter(f, fieldnames=["run_at", "run_label"] + list(rows[0].keys()))
         if new:
             w.writeheader()
         for r in rows:
             w.writerow({"run_at": stamp, "run_label": label, **r})
     (OUT / "n7_live.json").write_text(json.dumps(
-        {"run_at": stamp, "label": label, "rows": rows, "level_timelines": extra}, indent=2))
+        {"run_at": stamp, "label": label, "rows": rows, "level_timelines": extra}, indent=2), encoding="utf-8")
     md = OUT / "n7_live.md"
     lines = [f"\n## N7 run {stamp} ({label})\n",
              "| profile | delay / jitter / cap | stalls | duration | delivered | e2e p50 | e2e p95 | reps | worst level | reconnects | to doctor |",
@@ -420,7 +422,7 @@ def write_results(rows, extra, label):
         lines.append(f"| {r['profile']} | {r['delay_ms']} / {r['jitter_ms']} ms / {r['kbps'] or '∞'} kbps | {r['stall'] or '—'} "
                      f"| {r['duration_s']:.0f} s | {r['delivered_pct']}% | {r['e2e_p50_ms']} ms | {r['e2e_p95_ms']} ms | "
                      f"{r['reps_delivered']}/{r['reps_sent']} | {r['worst_level']} | {r['reconnects']} | {r['doctor_kbps']} kbit/s |")
-    with md.open("a") as f:
+    with md.open("a", encoding="utf-8") as f:
         if new:
             f.write("# N7 live monitoring under network profiles\n\nEnd-to-end delay is publisher -> server -> doctor, measured on one clock. "
                     "'to doctor' is the average data rate the doctor received. "
