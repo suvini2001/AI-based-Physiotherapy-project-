@@ -1,10 +1,10 @@
 # Network layer results for the paper
 
-Built 2026-12-12T18:11:09+00:00 by experiments/run_network_paper.py. Machine: Windows-11-10.0.26300-SP0, Python 3.12.10. Settings: {"quick": false, "n7_seconds_per_link": 60, "n8_seconds_per_level": 60, "n9_sessions": 50, "full": false}.
+Built 2026-12-12T18:27:02+00:00 by experiments/run_network_paper.py. Machine: Windows-11-10.0.26300-SP0, Python 3.12.10. Settings: {"quick": false, "n7_seconds_per_link": 60, "n8_seconds_per_level": 60, "n9_sessions": 50, "full": false}.
 
 | step | exit | seconds |
 |---|---|---|
-| N7 | 0 | 518 |
+| N9 | 0 | 126 |
 
 ## N2 Delivery under link failure (idempotent vs. new id per try)
 
@@ -55,12 +55,12 @@ Per patient per month (sessions per month 30.3, minutes per session 5, reps per 
 
 | link | sessions | drain time | tries/session | timeouts | answered duplicate | lost | stored twice | queue left |
 |---|---|---|---|---|---|---|---|---|
-| lan | 50 | 2.42 s | 1.0 | 0 | 0 | 0 | 0 | 0 |
-| 3g | 50 | 18.05 s | 1.0 | 0 | 0 | 0 | 0 | 0 |
-| 256k | 50 | 23.44 s | 1.0 | 0 | 0 | 0 | 0 | 0 |
-| 64k | 50 | 33.67 s | 1.0 | 0 | 0 | 0 | 0 | 0 |
-| flaky | 50 | 10.8 s | 1.0 | 0 | 0 | 0 | 0 | 0 |
-| outage | 50 | 31.97 s | 1.06 | 3 | 3 | 0 | 0 | 0 |
+| lan | 50 | 1.66 s | 1.0 | 0 | 0 | 0 | 0 | 0 |
+| 3g | 50 | 17.28 s | 1.0 | 0 | 0 | 0 | 0 | 0 |
+| 256k | 50 | 22.7 s | 1.0 | 0 | 0 | 0 | 0 | 0 |
+| 64k | 50 | 32.96 s | 1.0 | 0 | 0 | 0 | 0 | 0 |
+| flaky | 50 | 10.49 s | 1.0 | 0 | 0 | 0 | 0 | 0 |
+| outage | 50 | 31.26 s | 1.06 | 3 | 3 | 0 | 0 | 0 |
 
 The 'outage' link freezes 7 s of every 10 s, longer than the uploader's 5 s timeout, so some uploads are stored but their reply is lost; the retry must be answered 'duplicate'.
 
