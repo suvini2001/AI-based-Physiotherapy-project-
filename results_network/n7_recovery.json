@@ -1,5 +1,5 @@
 {
-  "run_at": "2026-12-12T21:07:49+00:00",
+  "run_at": "2026-12-13T04:18:41+00:00",
   "label": "local",
   "summary": [
     {
@@ -13,28 +13,28 @@
       "up_after_s": 5,
       "delivered_pct": {
         "median": 37.7,
-        "min": 36.0,
-        "max": 39.2
+        "min": 36.2,
+        "max": 38.8
       },
       "e2e_p50_ms": {
-        "median": 99.9,
-        "min": 97.3,
-        "max": 107.7
+        "median": 102.8,
+        "min": 96.6,
+        "max": 108.7
       },
       "e2e_p95_ms": {
-        "median": 4219.5,
-        "min": 4183.9,
-        "max": 4249.9
+        "median": 4246.3,
+        "min": 4179.6,
+        "max": 4296.0
       },
       "e2e_max_ms": {
-        "median": 5037.9,
-        "min": 4983.8,
-        "max": 5079.7
+        "median": 5063.0,
+        "min": 5034.2,
+        "max": 5090.5
       },
       "doctor_kbps": {
         "median": 3.4,
         "min": 3.2,
-        "max": 3.5
+        "max": 3.4
       },
       "worst_level": {
         "median": 3,
@@ -75,11 +75,11 @@
       "kbps": 1500,
       "stall": "5s every 20s",
       "frames_sent": 600,
-      "frames_delivered": 216,
-      "delivered_pct": 36.0,
-      "e2e_p50_ms": 97.3,
-      "e2e_p95_ms": 4188.8,
-      "e2e_max_ms": 4983.8,
+      "frames_delivered": 233,
+      "delivered_pct": 38.8,
+      "e2e_p50_ms": 108.7,
+      "e2e_p95_ms": 4179.6,
+      "e2e_max_ms": 5079.1,
       "warmup_excluded_s": 2.0,
       "server_skipped": 0,
       "reps_sent": 23,
@@ -87,22 +87,22 @@
       "events_complete": true,
       "worst_level": 3,
       "final_level": 3,
-      "level_changes": 3,
+      "level_changes": 7,
       "reconnects": 0,
       "fixed_level": "",
-      "frames_per_s_delivered": 3.6,
+      "frames_per_s_delivered": 3.88,
       "skeleton_source": "real recording",
-      "doctor_wire_kB_per_min": 24.0,
+      "doctor_wire_kB_per_min": 24.8,
       "doctor_wire_up_kB_per_min": 0.6,
-      "publisher_wire_kB_per_min": 25.8,
-      "doctor_app_kB_per_min": 60.9,
-      "doctor_app_frames_kB_per_min": 4.3,
-      "doctor_app_pose_kB_per_min": 49.6,
+      "publisher_wire_kB_per_min": 26.7,
+      "doctor_app_kB_per_min": 63.1,
+      "doctor_app_frames_kB_per_min": 4.7,
+      "doctor_app_pose_kB_per_min": 50.8,
       "doctor_app_events_kB_per_min": 2.7,
-      "doctor_app_control_kB_per_min": 4.2,
-      "publisher_app_kB_per_min": 65.7,
-      "doctor_kbps": 3.2,
-      "publisher_kbps": 3.4,
+      "doctor_app_control_kB_per_min": 4.9,
+      "publisher_app_kB_per_min": 67.5,
+      "doctor_kbps": 3.3,
+      "publisher_kbps": 3.6,
       "crashed": false,
       "up_after_s": 5,
       "drops": 0,
@@ -110,10 +110,10 @@
       "duplicate_events_suppressed": 0,
       "reps_during_disconnect": 0,
       "reps_during_disconnect_delivered": 0,
-      "publisher_skipped": 376,
-      "server_received": 224,
+      "publisher_skipped": 353,
+      "server_received": 247,
       "server_rejected_fast": 0,
-      "server_rate_thinned": 8,
+      "server_rate_thinned": 14,
       "server_stale_skipped": 0,
       "not_delivered_other": 0
     },
@@ -130,11 +130,11 @@
       "kbps": 1500,
       "stall": "5s every 20s",
       "frames_sent": 600,
-      "frames_delivered": 218,
-      "delivered_pct": 36.3,
-      "e2e_p50_ms": 99.9,
-      "e2e_p95_ms": 4219.5,
-      "e2e_max_ms": 5013.3,
+      "frames_delivered": 226,
+      "delivered_pct": 37.7,
+      "e2e_p50_ms": 102.8,
+      "e2e_p95_ms": 4269.5,
+      "e2e_max_ms": 5063.0,
       "warmup_excluded_s": 2.0,
       "server_skipped": 0,
       "reps_sent": 23,
@@ -145,19 +145,19 @@
       "level_changes": 3,
       "reconnects": 0,
       "fixed_level": "",
-      "frames_per_s_delivered": 3.63,
+      "frames_per_s_delivered": 3.77,
       "skeleton_source": "real recording",
-      "doctor_wire_kB_per_min": 24.1,
+      "doctor_wire_kB_per_min": 25.2,
       "doctor_wire_up_kB_per_min": 0.6,
-      "publisher_wire_kB_per_min": 26.0,
-      "doctor_app_kB_per_min": 61.2,
-      "doctor_app_frames_kB_per_min": 4.4,
-      "doctor_app_pose_kB_per_min": 49.9,
+      "publisher_wire_kB_per_min": 27.1,
+      "doctor_app_kB_per_min": 64.2,
+      "doctor_app_frames_kB_per_min": 4.5,
+      "doctor_app_pose_kB_per_min": 52.6,
       "doctor_app_events_kB_per_min": 2.7,
-      "doctor_app_control_kB_per_min": 4.2,
-      "publisher_app_kB_per_min": 66.0,
-      "doctor_kbps": 3.2,
-      "publisher_kbps": 3.5,
+      "doctor_app_control_kB_per_min": 4.3,
+      "publisher_app_kB_per_min": 69.3,
+      "doctor_kbps": 3.4,
+      "publisher_kbps": 3.6,
       "crashed": false,
       "up_after_s": 5,
       "drops": 0,
@@ -165,10 +165,10 @@
       "duplicate_events_suppressed": 0,
       "reps_during_disconnect": 0,
       "reps_during_disconnect_delivered": 0,
-      "publisher_skipped": 375,
-      "server_received": 225,
+      "publisher_skipped": 366,
+      "server_received": 234,
       "server_rejected_fast": 0,
-      "server_rate_thinned": 7,
+      "server_rate_thinned": 8,
       "server_stale_skipped": 0,
       "not_delivered_other": 0
     },
@@ -187,9 +187,9 @@
       "frames_sent": 600,
       "frames_delivered": 226,
       "delivered_pct": 37.7,
-      "e2e_p50_ms": 99.0,
-      "e2e_p95_ms": 4249.9,
-      "e2e_max_ms": 5044.2,
+      "e2e_p50_ms": 96.7,
+      "e2e_p95_ms": 4296.0,
+      "e2e_max_ms": 5090.5,
       "warmup_excluded_s": 2.0,
       "server_skipped": 0,
       "reps_sent": 23,
@@ -202,7 +202,7 @@
       "fixed_level": "",
       "frames_per_s_delivered": 3.77,
       "skeleton_source": "real recording",
-      "doctor_wire_kB_per_min": 25.2,
+      "doctor_wire_kB_per_min": 25.3,
       "doctor_wire_up_kB_per_min": 0.6,
       "publisher_wire_kB_per_min": 27.2,
       "doctor_app_kB_per_min": 64.2,
@@ -240,11 +240,11 @@
       "kbps": 1500,
       "stall": "5s every 20s",
       "frames_sent": 600,
-      "frames_delivered": 235,
-      "delivered_pct": 39.2,
-      "e2e_p50_ms": 107.7,
-      "e2e_p95_ms": 4183.9,
-      "e2e_max_ms": 5079.7,
+      "frames_delivered": 226,
+      "delivered_pct": 37.7,
+      "e2e_p50_ms": 104.1,
+      "e2e_p95_ms": 4240.9,
+      "e2e_max_ms": 5034.2,
       "warmup_excluded_s": 2.0,
       "server_skipped": 0,
       "reps_sent": 23,
@@ -255,19 +255,19 @@
       "level_changes": 3,
       "reconnects": 0,
       "fixed_level": "",
-      "frames_per_s_delivered": 3.92,
+      "frames_per_s_delivered": 3.77,
       "skeleton_source": "real recording",
-      "doctor_wire_kB_per_min": 26.5,
+      "doctor_wire_kB_per_min": 25.3,
       "doctor_wire_up_kB_per_min": 0.6,
-      "publisher_wire_kB_per_min": 28.5,
-      "doctor_app_kB_per_min": 67.6,
-      "doctor_app_frames_kB_per_min": 4.7,
-      "doctor_app_pose_kB_per_min": 55.7,
+      "publisher_wire_kB_per_min": 27.2,
+      "doctor_app_kB_per_min": 64.2,
+      "doctor_app_frames_kB_per_min": 4.5,
+      "doctor_app_pose_kB_per_min": 52.6,
       "doctor_app_events_kB_per_min": 2.7,
-      "doctor_app_control_kB_per_min": 4.5,
-      "publisher_app_kB_per_min": 73.1,
-      "doctor_kbps": 3.5,
-      "publisher_kbps": 3.8,
+      "doctor_app_control_kB_per_min": 4.3,
+      "publisher_app_kB_per_min": 69.6,
+      "doctor_kbps": 3.4,
+      "publisher_kbps": 3.6,
       "crashed": false,
       "up_after_s": 5,
       "drops": 0,
@@ -275,10 +275,10 @@
       "duplicate_events_suppressed": 0,
       "reps_during_disconnect": 0,
       "reps_during_disconnect_delivered": 0,
-      "publisher_skipped": 357,
-      "server_received": 243,
+      "publisher_skipped": 365,
+      "server_received": 235,
       "server_rejected_fast": 0,
-      "server_rate_thinned": 8,
+      "server_rate_thinned": 9,
       "server_stale_skipped": 0,
       "not_delivered_other": 0
     },
@@ -295,11 +295,11 @@
       "kbps": 1500,
       "stall": "5s every 20s",
       "frames_sent": 600,
-      "frames_delivered": 226,
-      "delivered_pct": 37.7,
-      "e2e_p50_ms": 105.2,
-      "e2e_p95_ms": 4237.8,
-      "e2e_max_ms": 5037.9,
+      "frames_delivered": 217,
+      "delivered_pct": 36.2,
+      "e2e_p50_ms": 96.6,
+      "e2e_p95_ms": 4246.3,
+      "e2e_max_ms": 5040.9,
       "warmup_excluded_s": 2.0,
       "server_skipped": 0,
       "reps_sent": 23,
@@ -310,19 +310,19 @@
       "level_changes": 3,
       "reconnects": 0,
       "fixed_level": "",
-      "frames_per_s_delivered": 3.77,
+      "frames_per_s_delivered": 3.62,
       "skeleton_source": "real recording",
-      "doctor_wire_kB_per_min": 25.3,
-      "doctor_wire_up_kB_per_min": 0.6,
-      "publisher_wire_kB_per_min": 27.1,
-      "doctor_app_kB_per_min": 64.2,
-      "doctor_app_frames_kB_per_min": 4.5,
-      "doctor_app_pose_kB_per_min": 52.6,
+      "doctor_wire_kB_per_min": 24.0,
+      "doctor_wire_up_kB_per_min": 0.7,
+      "publisher_wire_kB_per_min": 25.9,
+      "doctor_app_kB_per_min": 60.9,
+      "doctor_app_frames_kB_per_min": 4.3,
+      "doctor_app_pose_kB_per_min": 49.6,
       "doctor_app_events_kB_per_min": 2.7,
-      "doctor_app_control_kB_per_min": 4.3,
-      "publisher_app_kB_per_min": 69.2,
-      "doctor_kbps": 3.4,
-      "publisher_kbps": 3.6,
+      "doctor_app_control_kB_per_min": 4.2,
+      "publisher_app_kB_per_min": 65.7,
+      "doctor_kbps": 3.2,
+      "publisher_kbps": 3.4,
       "crashed": false,
       "up_after_s": 5,
       "drops": 0,
@@ -330,16 +330,142 @@
       "duplicate_events_suppressed": 0,
       "reps_during_disconnect": 0,
       "reps_during_disconnect_delivered": 0,
-      "publisher_skipped": 367,
-      "server_received": 233,
+      "publisher_skipped": 375,
+      "server_received": 225,
       "server_rejected_fast": 0,
-      "server_rate_thinned": 7,
+      "server_rate_thinned": 8,
       "server_stale_skipped": 0,
       "not_delivered_other": 0
     }
   ],
   "level_timelines": {
     "flaky_run1": [
+      [
+        1.5,
+        0
+      ],
+      [
+        2.6,
+        0
+      ],
+      [
+        3.6,
+        0
+      ],
+      [
+        4.6,
+        0
+      ],
+      [
+        5.6,
+        0
+      ],
+      [
+        6.6,
+        0
+      ],
+      [
+        7.6,
+        0
+      ],
+      [
+        8.7,
+        0
+      ],
+      [
+        9.6,
+        0
+      ],
+      [
+        10.6,
+        0
+      ],
+      [
+        11.6,
+        0
+      ],
+      [
+        12.6,
+        0
+      ],
+      [
+        13.6,
+        0
+      ],
+      [
+        14.6,
+        0
+      ],
+      [
+        20.0,
+        0
+      ],
+      [
+        20.0,
+        0
+      ],
+      [
+        20.0,
+        1
+      ],
+      [
+        20.0,
+        2
+      ],
+      [
+        20.0,
+        3
+      ],
+      [
+        24.8,
+        3
+      ],
+      [
+        29.8,
+        3
+      ],
+      [
+        34.7,
+        3
+      ],
+      [
+        40.0,
+        2
+      ],
+      [
+        40.0,
+        2
+      ],
+      [
+        40.0,
+        3
+      ],
+      [
+        43.8,
+        3
+      ],
+      [
+        48.9,
+        3
+      ],
+      [
+        53.9,
+        3
+      ],
+      [
+        60.0,
+        2
+      ],
+      [
+        60.0,
+        3
+      ],
+      [
+        64.0,
+        3
+      ]
+    ],
+    "flaky_run2": [
       [
         1.4,
         0
@@ -381,7 +507,7 @@
         0
       ],
       [
-        11.5,
+        11.4,
         0
       ],
       [
@@ -389,231 +515,11 @@
         0
       ],
       [
-        13.5,
+        13.4,
         0
       ],
       [
-        14.5,
-        0
-      ],
-      [
-        20.0,
-        0
-      ],
-      [
-        20.0,
-        1
-      ],
-      [
-        20.0,
-        2
-      ],
-      [
-        20.0,
-        3
-      ],
-      [
-        23.5,
-        3
-      ],
-      [
-        28.5,
-        3
-      ],
-      [
-        33.5,
-        3
-      ],
-      [
-        40.0,
-        3
-      ],
-      [
-        43.6,
-        3
-      ],
-      [
-        48.6,
-        3
-      ],
-      [
-        53.6,
-        3
-      ],
-      [
-        60.0,
-        3
-      ],
-      [
-        63.6,
-        3
-      ]
-    ],
-    "flaky_run2": [
-      [
-        1.4,
-        0
-      ],
-      [
-        2.4,
-        0
-      ],
-      [
-        3.4,
-        0
-      ],
-      [
-        4.4,
-        0
-      ],
-      [
-        5.4,
-        0
-      ],
-      [
-        6.5,
-        0
-      ],
-      [
-        7.5,
-        0
-      ],
-      [
-        8.4,
-        0
-      ],
-      [
-        9.5,
-        0
-      ],
-      [
-        10.4,
-        0
-      ],
-      [
-        11.5,
-        0
-      ],
-      [
-        12.5,
-        0
-      ],
-      [
-        13.5,
-        0
-      ],
-      [
-        14.5,
-        0
-      ],
-      [
-        20.0,
-        0
-      ],
-      [
-        20.0,
-        1
-      ],
-      [
-        20.0,
-        2
-      ],
-      [
-        20.0,
-        3
-      ],
-      [
-        23.5,
-        3
-      ],
-      [
-        28.5,
-        3
-      ],
-      [
-        33.5,
-        3
-      ],
-      [
-        40.0,
-        3
-      ],
-      [
-        43.6,
-        3
-      ],
-      [
-        48.6,
-        3
-      ],
-      [
-        53.6,
-        3
-      ],
-      [
-        60.0,
-        3
-      ],
-      [
-        63.6,
-        3
-      ]
-    ],
-    "flaky_run3": [
-      [
-        1.3,
-        0
-      ],
-      [
-        2.4,
-        0
-      ],
-      [
-        3.4,
-        0
-      ],
-      [
-        4.3,
-        0
-      ],
-      [
-        5.3,
-        0
-      ],
-      [
-        6.3,
-        0
-      ],
-      [
-        7.3,
-        0
-      ],
-      [
-        8.3,
-        0
-      ],
-      [
-        9.3,
-        0
-      ],
-      [
-        10.4,
-        0
-      ],
-      [
-        11.3,
-        0
-      ],
-      [
-        12.4,
-        0
-      ],
-      [
-        13.3,
-        0
-      ],
-      [
-        14.3,
+        14.4,
         0
       ],
       [
@@ -653,7 +559,7 @@
         3
       ],
       [
-        44.4,
+        44.5,
         3
       ],
       [
@@ -661,7 +567,7 @@
         3
       ],
       [
-        54.4,
+        54.5,
         3
       ],
       [
@@ -673,125 +579,7 @@
         3
       ]
     ],
-    "flaky_run4": [
-      [
-        1.3,
-        0
-      ],
-      [
-        2.3,
-        0
-      ],
-      [
-        3.3,
-        0
-      ],
-      [
-        4.3,
-        0
-      ],
-      [
-        5.3,
-        0
-      ],
-      [
-        6.3,
-        0
-      ],
-      [
-        7.3,
-        0
-      ],
-      [
-        8.3,
-        0
-      ],
-      [
-        9.3,
-        0
-      ],
-      [
-        10.3,
-        0
-      ],
-      [
-        11.3,
-        0
-      ],
-      [
-        12.3,
-        0
-      ],
-      [
-        13.3,
-        0
-      ],
-      [
-        14.3,
-        0
-      ],
-      [
-        20.0,
-        0
-      ],
-      [
-        20.0,
-        0
-      ],
-      [
-        20.0,
-        0
-      ],
-      [
-        20.0,
-        1
-      ],
-      [
-        20.0,
-        2
-      ],
-      [
-        20.3,
-        3
-      ],
-      [
-        25.4,
-        3
-      ],
-      [
-        30.4,
-        3
-      ],
-      [
-        40.0,
-        3
-      ],
-      [
-        40.4,
-        3
-      ],
-      [
-        45.5,
-        3
-      ],
-      [
-        50.5,
-        3
-      ],
-      [
-        60.0,
-        3
-      ],
-      [
-        60.5,
-        3
-      ],
-      [
-        65.5,
-        3
-      ]
-    ],
-    "flaky_run5": [
+    "flaky_run3": [
       [
         1.4,
         0
@@ -817,15 +605,15 @@
         0
       ],
       [
-        7.5,
+        7.4,
         0
       ],
       [
-        8.5,
+        8.4,
         0
       ],
       [
-        9.5,
+        9.4,
         0
       ],
       [
@@ -833,7 +621,7 @@
         0
       ],
       [
-        11.5,
+        11.4,
         0
       ],
       [
@@ -845,7 +633,7 @@
         0
       ],
       [
-        14.5,
+        14.4,
         0
       ],
       [
@@ -869,15 +657,15 @@
         3
       ],
       [
-        24.5,
+        24.4,
         3
       ],
       [
-        29.5,
+        29.4,
         3
       ],
       [
-        34.5,
+        34.4,
         3
       ],
       [
@@ -889,7 +677,7 @@
         3
       ],
       [
-        49.6,
+        49.5,
         3
       ],
       [
@@ -901,7 +689,231 @@
         3
       ],
       [
+        64.6,
+        3
+      ]
+    ],
+    "flaky_run4": [
+      [
+        1.4,
+        0
+      ],
+      [
+        2.3,
+        0
+      ],
+      [
+        3.3,
+        0
+      ],
+      [
+        4.4,
+        0
+      ],
+      [
+        5.3,
+        0
+      ],
+      [
+        6.3,
+        0
+      ],
+      [
+        7.3,
+        0
+      ],
+      [
+        8.4,
+        0
+      ],
+      [
+        9.4,
+        0
+      ],
+      [
+        10.4,
+        0
+      ],
+      [
+        11.3,
+        0
+      ],
+      [
+        12.3,
+        0
+      ],
+      [
+        13.4,
+        0
+      ],
+      [
+        14.4,
+        0
+      ],
+      [
+        20.0,
+        0
+      ],
+      [
+        20.0,
+        0
+      ],
+      [
+        20.0,
+        1
+      ],
+      [
+        20.0,
+        2
+      ],
+      [
+        20.0,
+        3
+      ],
+      [
+        24.4,
+        3
+      ],
+      [
+        29.4,
+        3
+      ],
+      [
+        34.4,
+        3
+      ],
+      [
+        40.0,
+        3
+      ],
+      [
+        44.5,
+        3
+      ],
+      [
+        49.5,
+        3
+      ],
+      [
+        54.5,
+        3
+      ],
+      [
+        60.0,
+        3
+      ],
+      [
         64.5,
+        3
+      ]
+    ],
+    "flaky_run5": [
+      [
+        1.4,
+        0
+      ],
+      [
+        2.4,
+        0
+      ],
+      [
+        3.4,
+        0
+      ],
+      [
+        4.4,
+        0
+      ],
+      [
+        5.5,
+        0
+      ],
+      [
+        6.5,
+        0
+      ],
+      [
+        7.4,
+        0
+      ],
+      [
+        8.5,
+        0
+      ],
+      [
+        9.5,
+        0
+      ],
+      [
+        10.4,
+        0
+      ],
+      [
+        11.5,
+        0
+      ],
+      [
+        12.4,
+        0
+      ],
+      [
+        13.5,
+        0
+      ],
+      [
+        14.4,
+        0
+      ],
+      [
+        20.0,
+        0
+      ],
+      [
+        20.0,
+        1
+      ],
+      [
+        20.0,
+        2
+      ],
+      [
+        20.0,
+        3
+      ],
+      [
+        23.5,
+        3
+      ],
+      [
+        28.5,
+        3
+      ],
+      [
+        33.6,
+        3
+      ],
+      [
+        40.0,
+        3
+      ],
+      [
+        43.6,
+        3
+      ],
+      [
+        48.7,
+        3
+      ],
+      [
+        53.7,
+        3
+      ],
+      [
+        60.0,
+        3
+      ],
+      [
+        63.7,
         3
       ]
     ]
