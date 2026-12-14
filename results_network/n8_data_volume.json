@@ -1,60 +1,60 @@
 {
-  "run_at": "2026-12-12T12:44:45+00:00",
+  "run_at": "2026-12-14T04:35:02+00:00",
   "skeleton_source": "data/elbow_A_landmarks.npy (real)",
   "duration_per_level_s": 60.0,
   "live": [
     {
       "level": 0,
-      "frames_per_s": 9.93,
-      "wire_kB_per_min": 78.2,
+      "frames_per_s": 9.98,
+      "wire_kB_per_min": 78.3,
       "kbit_per_s": 10.4,
-      "frames_kB_per_min": 11.9,
-      "skeleton_kB_per_min": 180.4,
+      "frames_kB_per_min": 12.0,
+      "skeleton_kB_per_min": 181.3,
       "events_kB_per_min": 2.7,
-      "control_kB_per_min": 8.4,
-      "publisher_kB_per_min": 81.1,
+      "control_kB_per_min": 8.5,
+      "publisher_kB_per_min": 81.3,
       "publisher_kbit_per_s": 10.8,
-      "uncompressed_kB_per_min": 203.5,
+      "uncompressed_kB_per_min": 204.5,
       "reps_delivered": "23/23"
     },
     {
       "level": 1,
       "frames_per_s": 10.0,
-      "wire_kB_per_min": 47.4,
+      "wire_kB_per_min": 47.1,
       "kbit_per_s": 6.3,
       "frames_kB_per_min": 12.0,
-      "skeleton_kB_per_min": 91.1,
+      "skeleton_kB_per_min": 90.8,
       "events_kB_per_min": 2.7,
       "control_kB_per_min": 8.4,
-      "publisher_kB_per_min": 49.8,
+      "publisher_kB_per_min": 49.9,
       "publisher_kbit_per_s": 6.6,
-      "uncompressed_kB_per_min": 114.3,
+      "uncompressed_kB_per_min": 114.0,
       "reps_delivered": "23/23"
     },
     {
       "level": 2,
       "frames_per_s": 5.02,
-      "wire_kB_per_min": 7.3,
+      "wire_kB_per_min": 7.2,
       "kbit_per_s": 1.0,
       "frames_kB_per_min": 6.0,
       "skeleton_kB_per_min": 0.0,
       "events_kB_per_min": 2.7,
       "control_kB_per_min": 4.5,
-      "publisher_kB_per_min": 8.2,
+      "publisher_kB_per_min": 8.1,
       "publisher_kbit_per_s": 1.1,
       "uncompressed_kB_per_min": 13.2,
       "reps_delivered": "23/23"
     },
     {
       "level": 3,
-      "frames_per_s": 1.02,
+      "frames_per_s": 1.03,
       "wire_kB_per_min": 2.9,
       "kbit_per_s": 0.4,
       "frames_kB_per_min": 1.2,
       "skeleton_kB_per_min": 0.0,
       "events_kB_per_min": 2.7,
       "control_kB_per_min": 2.1,
-      "publisher_kB_per_min": 3.1,
+      "publisher_kB_per_min": 3.0,
       "publisher_kbit_per_s": 0.4,
       "uncompressed_kB_per_min": 6.1,
       "reps_delivered": "23/23"
@@ -64,21 +64,21 @@
     "video": "Project-demo.mp4",
     "frames_sampled": 300,
     "jpeg_quality": 70,
-    "median_bytes": 18367,
-    "mean_bytes": 18737,
-    "p95_bytes": 24378,
+    "median_bytes": 18404,
+    "mean_bytes": 18771,
+    "p95_bytes": 24353,
     "kB_per_min": {
-      "10": 11020.5,
-      "17": 18734.8,
-      "20": 22041.0
+      "10": 11042.4,
+      "17": 18772.1,
+      "20": 22084.8
     },
     "kbit_per_s": {
-      "10": 1469.4,
-      "17": 2498.0,
-      "20": 2938.8
+      "10": 1472.3,
+      "17": 2502.9,
+      "20": 2944.6
     }
   },
-  "browser_response_bytes": 978,
+  "browser_response_bytes": 976,
   "stored": {
     "session_records": [
       {
@@ -89,17 +89,17 @@
       {
         "reps": 10,
         "json_bytes": 1379,
-        "gzip_bytes": 295
+        "gzip_bytes": 294
       },
       {
         "reps": 20,
         "json_bytes": 2564,
-        "gzip_bytes": 325
+        "gzip_bytes": 328
       },
       {
         "reps": 50,
         "json_bytes": 6089,
-        "gzip_bytes": 426
+        "gzip_bytes": 425
       }
     ],
     "skeleton_minute": {
@@ -115,9 +115,9 @@
       "live_view_open": "whole session (worst case)"
     },
     "laptop_sync_MB": 0.042,
-    "laptop_live_upload_MB": 12.3,
-    "doctor_live_download_MB": 11.86,
+    "laptop_live_upload_MB": 12.33,
+    "doctor_live_download_MB": 11.88,
     "skeleton_recordings_gzip_MB": 6.9,
-    "browser_mode_upload_MB_at_17fps": 2841.4
+    "browser_mode_upload_MB_at_17fps": 2847.1
   }
 }

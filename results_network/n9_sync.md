@@ -12,3 +12,14 @@ The real laptop uploader (session_packager.py) uploads a queue built during an o
 | 64k | 300 ms / 64 kbps | — | 50 | 32.96 s | 1.0 | 0 | 0 | 0 | 0 | 0 |
 | flaky | 80 ms / 1500 kbps | 5s every 20s | 50 | 10.49 s | 1.0 | 0 | 0 | 0 | 0 | 0 |
 | outage | 80 ms / 1500 kbps | 7s every 10s | 50 | 31.26 s | 1.06 | 3 | 3 | 0 | 0 | 0 |
+
+## N9 run 2026-12-14T04:37:37+00:00
+
+| profile | delay / cap | stalls | sessions | drain time | tries/session | timeouts | answered duplicate | lost | stored twice | queue left |
+|---|---|---|---|---|---|---|---|---|---|---|
+| lan | 2 ms / ∞ kbps | — | 50 | 2.13 s | 1.0 | 0 | 0 | 0 | 0 | 0 |
+| 3g | 150 ms / 750 kbps | — | 50 | 17.57 s | 1.0 | 0 | 0 | 0 | 0 | 0 |
+| 256k | 200 ms / 256 kbps | — | 50 | 22.74 s | 1.0 | 0 | 0 | 0 | 0 | 0 |
+| 64k | 300 ms / 64 kbps | — | 50 | 33.41 s | 1.0 | 0 | 0 | 0 | 0 | 0 |
+| flaky | 80 ms / 1500 kbps | 5s every 20s | 50 | 10.39 s | 1.0 | 0 | 0 | 0 | 0 | 0 |
+| outage | 80 ms / 1500 kbps | 7s every 10s | 50 | 31.34 s | 1.06 | 3 | 3 | 0 | 0 | 0 |

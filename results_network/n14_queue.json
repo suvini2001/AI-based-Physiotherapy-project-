@@ -1,0 +1,61 @@
+{
+  "run_at": "2026-12-14T04:39:54+00:00",
+  "repeats": 5,
+  "baseline": "d5c61fc",
+  "rows": [
+    {
+      "case": "device restarts with sessions queued (recording date kept)",
+      "test": "test_device_restart_with_sessions_still_queued",
+      "current": "5/5",
+      "before fixes": "5/5"
+    },
+    {
+      "case": "process dies while writing the queue",
+      "test": "test_crash_while_writing_leaves_the_old_queue_intact",
+      "current": "5/5",
+      "before fixes": "0/5"
+    },
+    {
+      "case": "queue file corrupted (cut off)",
+      "test": "test_corrupted_queue_file_is_kept_aside_and_the_device_carries_on",
+      "current": "5/5",
+      "before fixes": "0/5"
+    },
+    {
+      "case": "queue file holds the wrong kind of data",
+      "test": "test_queue_file_that_is_not_a_list_is_treated_as_corrupt",
+      "current": "5/5",
+      "before fixes": "0/5"
+    },
+    {
+      "case": "disk full when a session ends",
+      "test": "test_full_disk_does_not_lose_the_session",
+      "current": "5/5",
+      "before fixes": "0/5"
+    },
+    {
+      "case": "disk full and server down",
+      "test": "test_full_disk_then_server_down_keeps_the_session_until_disk_frees",
+      "current": "5/5",
+      "before fixes": "0/5"
+    },
+    {
+      "case": "session ends while an upload is running",
+      "test": "test_session_queued_during_a_flush_is_not_overwritten",
+      "current": "5/5",
+      "before fixes": "0/5"
+    },
+    {
+      "case": "25 sessions queued at the same moment",
+      "test": "test_sessions_queued_at_the_same_time_are_all_kept",
+      "current": "5/5",
+      "before fixes": "0/5"
+    },
+    {
+      "case": "rejected-sessions file corrupted",
+      "test": "test_corrupted_rejected_list_does_not_lose_a_rejected_session",
+      "current": "5/5",
+      "before fixes": "0/5"
+    }
+  ]
+}

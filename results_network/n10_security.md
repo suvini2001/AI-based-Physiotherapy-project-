@@ -1,6 +1,6 @@
 # N10 security checks (plan: E5)
 
-Run 2026-12-12T11:18:41+00:00 against `http://127.0.0.1:54985` with scripts/security_check_live.py.
+Run 2026-12-14T04:37:39+00:00 against `http://127.0.0.1:60464` with scripts/security_check_live.py.
 
 | # | Owner | Check | Result | Detail |
 |---|---|---|---|---|
