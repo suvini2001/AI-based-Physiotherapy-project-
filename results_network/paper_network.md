@@ -1,16 +1,11 @@
 # Network layer results for the paper
 
-Built 2026-12-14T04:39:54+00:00 by experiments/run_network_paper.py. Machine: Windows-11-10.0.26300-SP0, Python 3.12.10. Settings: {"quick": false, "n7_seconds_per_link": 60, "runs_per_link": 5, "n8_seconds_per_level": 60, "n9_sessions": 50, "full": false}.
+Built 2026-12-14T04:55:40+00:00 by experiments/run_network_paper.py. Machine: Windows-11-10.0.26300-SP0, Python 3.12.10. Settings: {"quick": false, "n7_seconds_per_link": 60, "runs_per_link": 5, "n8_seconds_per_level": 60, "n9_sessions": 50, "full": false}.
 
 | step | exit | seconds |
 |---|---|---|
-| N12 | 0 | 625 |
-| N8 | 0 | 280 |
-| N8b | skipped | 26 |
-| N9 | 0 | 129 |
-| N10 | 0 | 3 |
-| N13 | 1 | 115 |
-| N14 | 0 | 19 |
+| N13 | 0 | 124 |
+| N14 | 0 | 16 |
 
 ## N2 Delivery under link failure (idempotent vs. new id per try)
 
@@ -118,6 +113,15 @@ The 'outage' link freezes 7 s of every 10 s, longer than the uploader's 5 s time
 - PASS 7. CORS allows our site and no other
 - PASS 8. Repeated bad device logins are slowed down (429)
 
+## N13 Server crash and restart during uploads
+
+| scenario | runs | sessions each | time to upload all (s) | answered duplicate | lost | stored twice |
+|---|---|---|---|---|---|---|
+| crash-after-commit | 5 | 50 | 10.3 (10.2–10.4) | 5 | 0 | 0 |
+| kill | 5 | 50 | 10.9 (10.4–11.0) | 0 | 0 | 0 |
+
+Real server as its own process on a SQLite file, real laptop uploader; the server is down 3 s. crash-after-commit: the server stores a session and exits before replying. kill: the process is killed outright part-way through the queue.
+
 ## N14 Offline queue edge cases
 
 | case | passed, current | passed, before fixes |
@@ -131,6 +135,7 @@ The 'outage' link freezes 7 s of every 10 s, longer than the uploader's 5 s time
 | session ends while an upload is running | 5/5 | 0/5 |
 | 25 sessions queued at the same moment | 5/5 | 0/5 |
 | rejected-sessions file corrupted | 5/5 | 0/5 |
+| server dies while sending its reply | 5/5 | 0/5 |
 
 Each case run 5 times. 'before fixes': session_packager.py at d5c61fc.
 

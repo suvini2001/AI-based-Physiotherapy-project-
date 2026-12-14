@@ -1,5 +1,5 @@
 {
-  "run_at": "2026-12-14T04:39:54+00:00",
+  "run_at": "2026-12-14T04:55:40+00:00",
   "repeats": 5,
   "baseline": "d5c61fc",
   "rows": [
@@ -54,6 +54,12 @@
     {
       "case": "rejected-sessions file corrupted",
       "test": "test_corrupted_rejected_list_does_not_lose_a_rejected_session",
+      "current": "5/5",
+      "before fixes": "0/5"
+    },
+    {
+      "case": "server dies while sending its reply",
+      "test": "test_reply_cut_off_by_a_server_crash_is_retried_not_a_crash",
       "current": "5/5",
       "before fixes": "0/5"
     }
