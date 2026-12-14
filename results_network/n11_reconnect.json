@@ -1,0 +1,4510 @@
+{
+  "run_at": "2026-12-13T04:44:52+00:00",
+  "label": "local",
+  "summary": [
+    {
+      "profile": "lan",
+      "runs": 5,
+      "delay_ms": 2,
+      "jitter_ms": 1,
+      "kbps": "",
+      "stall": "",
+      "loss_pct": 0,
+      "up_after_s": 10,
+      "delivered_pct": {
+        "median": 98.2,
+        "min": 97.0,
+        "max": 98.5
+      },
+      "e2e_p50_ms": {
+        "median": 6.4,
+        "min": 6.2,
+        "max": 7.5
+      },
+      "e2e_p95_ms": {
+        "median": 8.8,
+        "min": 7.9,
+        "max": 24.6
+      },
+      "e2e_max_ms": {
+        "median": 110.9,
+        "min": 68.2,
+        "max": 428.1
+      },
+      "doctor_kbps": {
+        "median": 10.4,
+        "min": 10.3,
+        "max": 10.5
+      },
+      "worst_level": {
+        "median": 0,
+        "min": 0,
+        "max": 0
+      },
+      "reconnects": {
+        "median": 2,
+        "min": 2,
+        "max": 2
+      },
+      "duplicate_events_suppressed": {
+        "median": 0,
+        "min": 0,
+        "max": 0
+      },
+      "packets_lost": {
+        "median": 0,
+        "min": 0,
+        "max": 0
+      },
+      "reconnect_ms": {
+        "median": 532.0,
+        "min": 429,
+        "max": 718,
+        "n": 10
+      },
+      "reps": "115/115",
+      "all_reps_delivered": true,
+      "crashed_runs": 0
+    },
+    {
+      "profile": "3g",
+      "runs": 5,
+      "delay_ms": 150,
+      "jitter_ms": 40,
+      "kbps": 750,
+      "stall": "",
+      "loss_pct": 0,
+      "up_after_s": 10,
+      "delivered_pct": {
+        "median": 95.3,
+        "min": 94.8,
+        "max": 95.8
+      },
+      "e2e_p50_ms": {
+        "median": 173.7,
+        "min": 157.8,
+        "max": 176.7
+      },
+      "e2e_p95_ms": {
+        "median": 207.8,
+        "min": 192.6,
+        "max": 247.6
+      },
+      "e2e_max_ms": {
+        "median": 854.5,
+        "min": 555.0,
+        "max": 897.4
+      },
+      "doctor_kbps": {
+        "median": 10.2,
+        "min": 10.1,
+        "max": 10.2
+      },
+      "worst_level": {
+        "median": 0,
+        "min": 0,
+        "max": 0
+      },
+      "reconnects": {
+        "median": 2,
+        "min": 2,
+        "max": 2
+      },
+      "duplicate_events_suppressed": {
+        "median": 0,
+        "min": 0,
+        "max": 0
+      },
+      "packets_lost": {
+        "median": 0,
+        "min": 0,
+        "max": 0
+      },
+      "reconnect_ms": {
+        "median": 1132.0,
+        "min": 1003,
+        "max": 1334,
+        "n": 10
+      },
+      "reps": "115/115",
+      "all_reps_delivered": true,
+      "crashed_runs": 0
+    },
+    {
+      "profile": "2g",
+      "runs": 5,
+      "delay_ms": 500,
+      "jitter_ms": 150,
+      "kbps": 16,
+      "stall": "",
+      "loss_pct": 0,
+      "up_after_s": 10,
+      "delivered_pct": {
+        "median": 89.5,
+        "min": 88.5,
+        "max": 90.7
+      },
+      "e2e_p50_ms": {
+        "median": 583.8,
+        "min": 576.5,
+        "max": 592.3
+      },
+      "e2e_p95_ms": {
+        "median": 658.9,
+        "min": 645.0,
+        "max": 672.4
+      },
+      "e2e_max_ms": {
+        "median": 1351.3,
+        "min": 1269.1,
+        "max": 1553.5
+      },
+      "doctor_kbps": {
+        "median": 9.7,
+        "min": 9.6,
+        "max": 9.8
+      },
+      "worst_level": {
+        "median": 0,
+        "min": 0,
+        "max": 0
+      },
+      "reconnects": {
+        "median": 2,
+        "min": 2,
+        "max": 2
+      },
+      "duplicate_events_suppressed": {
+        "median": 0,
+        "min": 0,
+        "max": 0
+      },
+      "packets_lost": {
+        "median": 0,
+        "min": 0,
+        "max": 0
+      },
+      "reconnect_ms": {
+        "median": 2505.0,
+        "min": 2087,
+        "max": 3207,
+        "n": 10
+      },
+      "reps": "115/115",
+      "all_reps_delivered": true,
+      "crashed_runs": 0
+    }
+  ],
+  "rows": [
+    {
+      "label": "lan",
+      "profile": "lan",
+      "duration_s": 60.0,
+      "repeat": 1,
+      "seed": 1,
+      "loss_pct": 0,
+      "packets_lost": 0,
+      "delay_ms": 2,
+      "jitter_ms": 1,
+      "kbps": "",
+      "stall": "",
+      "frames_sent": 600,
+      "frames_delivered": 582,
+      "delivered_pct": 97.0,
+      "e2e_p50_ms": 6.4,
+      "e2e_p95_ms": 8.8,
+      "e2e_max_ms": 428.1,
+      "warmup_excluded_s": 2.0,
+      "server_skipped": 0,
+      "reps_sent": 23,
+      "reps_delivered": 23,
+      "events_complete": true,
+      "worst_level": 0,
+      "final_level": 0,
+      "level_changes": 0,
+      "reconnects": 2,
+      "fixed_level": "",
+      "frames_per_s_delivered": 9.7,
+      "skeleton_source": "real recording",
+      "doctor_wire_kB_per_min": 77.1,
+      "doctor_wire_up_kB_per_min": 1.4,
+      "publisher_wire_kB_per_min": 79.6,
+      "doctor_app_kB_per_min": 198.8,
+      "doctor_app_frames_kB_per_min": 11.6,
+      "doctor_app_pose_kB_per_min": 175.8,
+      "doctor_app_events_kB_per_min": 2.7,
+      "doctor_app_control_kB_per_min": 8.6,
+      "publisher_app_kB_per_min": 212.4,
+      "doctor_kbps": 10.3,
+      "publisher_kbps": 10.6,
+      "crashed": false,
+      "up_after_s": 10,
+      "drops": 2,
+      "reconnect_ms": [
+        552,
+        429
+      ],
+      "duplicate_events_suppressed": 0,
+      "reps_during_disconnect": 2,
+      "reps_during_disconnect_delivered": 2,
+      "publisher_skipped": 13,
+      "server_received": 587,
+      "server_rejected_fast": 0,
+      "server_rate_thinned": 0,
+      "server_stale_skipped": 0,
+      "not_delivered_other": 5
+    },
+    {
+      "label": "lan",
+      "profile": "lan",
+      "duration_s": 60.0,
+      "repeat": 2,
+      "seed": 2,
+      "loss_pct": 0,
+      "packets_lost": 0,
+      "delay_ms": 2,
+      "jitter_ms": 1,
+      "kbps": "",
+      "stall": "",
+      "frames_sent": 600,
+      "frames_delivered": 591,
+      "delivered_pct": 98.5,
+      "e2e_p50_ms": 6.2,
+      "e2e_p95_ms": 7.9,
+      "e2e_max_ms": 68.2,
+      "warmup_excluded_s": 2.0,
+      "server_skipped": 0,
+      "reps_sent": 23,
+      "reps_delivered": 23,
+      "events_complete": true,
+      "worst_level": 0,
+      "final_level": 0,
+      "level_changes": 0,
+      "reconnects": 2,
+      "fixed_level": "",
+      "frames_per_s_delivered": 9.85,
+      "skeleton_source": "real recording",
+      "doctor_wire_kB_per_min": 78.5,
+      "doctor_wire_up_kB_per_min": 1.4,
+      "publisher_wire_kB_per_min": 81.5,
+      "doctor_app_kB_per_min": 202.0,
+      "doctor_app_frames_kB_per_min": 11.8,
+      "doctor_app_pose_kB_per_min": 178.9,
+      "doctor_app_events_kB_per_min": 2.7,
+      "doctor_app_control_kB_per_min": 8.6,
+      "publisher_app_kB_per_min": 217.4,
+      "doctor_kbps": 10.5,
+      "publisher_kbps": 10.9,
+      "crashed": false,
+      "up_after_s": 10,
+      "drops": 2,
+      "reconnect_ms": [
+        469,
+        519
+      ],
+      "duplicate_events_suppressed": 0,
+      "reps_during_disconnect": 2,
+      "reps_during_disconnect_delivered": 2,
+      "publisher_skipped": 0,
+      "server_received": 600,
+      "server_rejected_fast": 0,
+      "server_rate_thinned": 0,
+      "server_stale_skipped": 0,
+      "not_delivered_other": 9
+    },
+    {
+      "label": "lan",
+      "profile": "lan",
+      "duration_s": 60.0,
+      "repeat": 3,
+      "seed": 3,
+      "loss_pct": 0,
+      "packets_lost": 0,
+      "delay_ms": 2,
+      "jitter_ms": 1,
+      "kbps": "",
+      "stall": "",
+      "frames_sent": 600,
+      "frames_delivered": 589,
+      "delivered_pct": 98.2,
+      "e2e_p50_ms": 6.3,
+      "e2e_p95_ms": 8.3,
+      "e2e_max_ms": 71.0,
+      "warmup_excluded_s": 2.0,
+      "server_skipped": 0,
+      "reps_sent": 23,
+      "reps_delivered": 23,
+      "events_complete": true,
+      "worst_level": 0,
+      "final_level": 0,
+      "level_changes": 0,
+      "reconnects": 2,
+      "fixed_level": "",
+      "frames_per_s_delivered": 9.82,
+      "skeleton_source": "real recording",
+      "doctor_wire_kB_per_min": 78.1,
+      "doctor_wire_up_kB_per_min": 1.4,
+      "publisher_wire_kB_per_min": 81.4,
+      "doctor_app_kB_per_min": 201.5,
+      "doctor_app_frames_kB_per_min": 11.8,
+      "doctor_app_pose_kB_per_min": 178.3,
+      "doctor_app_events_kB_per_min": 2.7,
+      "doctor_app_control_kB_per_min": 8.7,
+      "publisher_app_kB_per_min": 217.4,
+      "doctor_kbps": 10.4,
+      "publisher_kbps": 10.9,
+      "crashed": false,
+      "up_after_s": 10,
+      "drops": 2,
+      "reconnect_ms": [
+        672,
+        545
+      ],
+      "duplicate_events_suppressed": 0,
+      "reps_during_disconnect": 2,
+      "reps_during_disconnect_delivered": 2,
+      "publisher_skipped": 0,
+      "server_received": 600,
+      "server_rejected_fast": 0,
+      "server_rate_thinned": 0,
+      "server_stale_skipped": 0,
+      "not_delivered_other": 11
+    },
+    {
+      "label": "lan",
+      "profile": "lan",
+      "duration_s": 60.0,
+      "repeat": 4,
+      "seed": 4,
+      "loss_pct": 0,
+      "packets_lost": 0,
+      "delay_ms": 2,
+      "jitter_ms": 1,
+      "kbps": "",
+      "stall": "",
+      "frames_sent": 600,
+      "frames_delivered": 584,
+      "delivered_pct": 97.3,
+      "e2e_p50_ms": 7.5,
+      "e2e_p95_ms": 24.6,
+      "e2e_max_ms": 332.8,
+      "warmup_excluded_s": 2.0,
+      "server_skipped": 0,
+      "reps_sent": 23,
+      "reps_delivered": 23,
+      "events_complete": true,
+      "worst_level": 0,
+      "final_level": 0,
+      "level_changes": 0,
+      "reconnects": 2,
+      "fixed_level": "",
+      "frames_per_s_delivered": 9.73,
+      "skeleton_source": "real recording",
+      "doctor_wire_kB_per_min": 77.4,
+      "doctor_wire_up_kB_per_min": 1.4,
+      "publisher_wire_kB_per_min": 80.2,
+      "doctor_app_kB_per_min": 199.4,
+      "doctor_app_frames_kB_per_min": 11.7,
+      "doctor_app_pose_kB_per_min": 176.4,
+      "doctor_app_events_kB_per_min": 2.7,
+      "doctor_app_control_kB_per_min": 8.6,
+      "publisher_app_kB_per_min": 213.8,
+      "doctor_kbps": 10.3,
+      "publisher_kbps": 10.7,
+      "crashed": false,
+      "up_after_s": 10,
+      "drops": 2,
+      "reconnect_ms": [
+        718,
+        430
+      ],
+      "duplicate_events_suppressed": 0,
+      "reps_during_disconnect": 2,
+      "reps_during_disconnect_delivered": 2,
+      "publisher_skipped": 8,
+      "server_received": 592,
+      "server_rejected_fast": 0,
+      "server_rate_thinned": 0,
+      "server_stale_skipped": 0,
+      "not_delivered_other": 8
+    },
+    {
+      "label": "lan",
+      "profile": "lan",
+      "duration_s": 60.0,
+      "repeat": 5,
+      "seed": 5,
+      "loss_pct": 0,
+      "packets_lost": 0,
+      "delay_ms": 2,
+      "jitter_ms": 1,
+      "kbps": "",
+      "stall": "",
+      "frames_sent": 600,
+      "frames_delivered": 591,
+      "delivered_pct": 98.5,
+      "e2e_p50_ms": 7.4,
+      "e2e_p95_ms": 10.8,
+      "e2e_max_ms": 110.9,
+      "warmup_excluded_s": 2.0,
+      "server_skipped": 0,
+      "reps_sent": 23,
+      "reps_delivered": 23,
+      "events_complete": true,
+      "worst_level": 0,
+      "final_level": 0,
+      "level_changes": 0,
+      "reconnects": 2,
+      "fixed_level": "",
+      "frames_per_s_delivered": 9.85,
+      "skeleton_source": "real recording",
+      "doctor_wire_kB_per_min": 78.4,
+      "doctor_wire_up_kB_per_min": 1.4,
+      "publisher_wire_kB_per_min": 81.4,
+      "doctor_app_kB_per_min": 202.0,
+      "doctor_app_frames_kB_per_min": 11.8,
+      "doctor_app_pose_kB_per_min": 178.9,
+      "doctor_app_events_kB_per_min": 2.7,
+      "doctor_app_control_kB_per_min": 8.6,
+      "publisher_app_kB_per_min": 217.4,
+      "doctor_kbps": 10.5,
+      "publisher_kbps": 10.9,
+      "crashed": false,
+      "up_after_s": 10,
+      "drops": 2,
+      "reconnect_ms": [
+        557,
+        510
+      ],
+      "duplicate_events_suppressed": 0,
+      "reps_during_disconnect": 2,
+      "reps_during_disconnect_delivered": 2,
+      "publisher_skipped": 0,
+      "server_received": 600,
+      "server_rejected_fast": 0,
+      "server_rate_thinned": 0,
+      "server_stale_skipped": 0,
+      "not_delivered_other": 9
+    },
+    {
+      "label": "3g",
+      "profile": "3g",
+      "duration_s": 60.0,
+      "repeat": 1,
+      "seed": 1,
+      "loss_pct": 0,
+      "packets_lost": 0,
+      "delay_ms": 150,
+      "jitter_ms": 40,
+      "kbps": 750,
+      "stall": "",
+      "frames_sent": 600,
+      "frames_delivered": 569,
+      "delivered_pct": 94.8,
+      "e2e_p50_ms": 157.8,
+      "e2e_p95_ms": 192.6,
+      "e2e_max_ms": 555.0,
+      "warmup_excluded_s": 2.0,
+      "server_skipped": 0,
+      "reps_sent": 23,
+      "reps_delivered": 23,
+      "events_complete": true,
+      "worst_level": 0,
+      "final_level": 0,
+      "level_changes": 0,
+      "reconnects": 2,
+      "fixed_level": "",
+      "frames_per_s_delivered": 9.48,
+      "skeleton_source": "real recording",
+      "doctor_wire_kB_per_min": 76.0,
+      "doctor_wire_up_kB_per_min": 1.4,
+      "publisher_wire_kB_per_min": 78.9,
+      "doctor_app_kB_per_min": 194.7,
+      "doctor_app_frames_kB_per_min": 11.4,
+      "doctor_app_pose_kB_per_min": 172.2,
+      "doctor_app_events_kB_per_min": 2.8,
+      "doctor_app_control_kB_per_min": 8.4,
+      "publisher_app_kB_per_min": 210.3,
+      "doctor_kbps": 10.1,
+      "publisher_kbps": 10.5,
+      "crashed": false,
+      "up_after_s": 10,
+      "drops": 2,
+      "reconnect_ms": [
+        1146,
+        1118
+      ],
+      "duplicate_events_suppressed": 0,
+      "reps_during_disconnect": 2,
+      "reps_during_disconnect_delivered": 2,
+      "publisher_skipped": 18,
+      "server_received": 582,
+      "server_rejected_fast": 0,
+      "server_rate_thinned": 0,
+      "server_stale_skipped": 0,
+      "not_delivered_other": 13
+    },
+    {
+      "label": "3g",
+      "profile": "3g",
+      "duration_s": 60.0,
+      "repeat": 2,
+      "seed": 2,
+      "loss_pct": 0,
+      "packets_lost": 0,
+      "delay_ms": 150,
+      "jitter_ms": 40,
+      "kbps": 750,
+      "stall": "",
+      "frames_sent": 600,
+      "frames_delivered": 572,
+      "delivered_pct": 95.3,
+      "e2e_p50_ms": 170.1,
+      "e2e_p95_ms": 210.5,
+      "e2e_max_ms": 877.1,
+      "warmup_excluded_s": 2.0,
+      "server_skipped": 0,
+      "reps_sent": 23,
+      "reps_delivered": 23,
+      "events_complete": true,
+      "worst_level": 0,
+      "final_level": 0,
+      "level_changes": 0,
+      "reconnects": 2,
+      "fixed_level": "",
+      "frames_per_s_delivered": 9.53,
+      "skeleton_source": "real recording",
+      "doctor_wire_kB_per_min": 76.1,
+      "doctor_wire_up_kB_per_min": 1.4,
+      "publisher_wire_kB_per_min": 78.9,
+      "doctor_app_kB_per_min": 195.1,
+      "doctor_app_frames_kB_per_min": 11.4,
+      "doctor_app_pose_kB_per_min": 172.5,
+      "doctor_app_events_kB_per_min": 2.7,
+      "doctor_app_control_kB_per_min": 8.4,
+      "publisher_app_kB_per_min": 210.3,
+      "doctor_kbps": 10.1,
+      "publisher_kbps": 10.5,
+      "crashed": false,
+      "up_after_s": 10,
+      "drops": 2,
+      "reconnect_ms": [
+        1334,
+        1185
+      ],
+      "duplicate_events_suppressed": 0,
+      "reps_during_disconnect": 2,
+      "reps_during_disconnect_delivered": 2,
+      "publisher_skipped": 17,
+      "server_received": 583,
+      "server_rejected_fast": 0,
+      "server_rate_thinned": 0,
+      "server_stale_skipped": 0,
+      "not_delivered_other": 11
+    },
+    {
+      "label": "3g",
+      "profile": "3g",
+      "duration_s": 60.0,
+      "repeat": 3,
+      "seed": 3,
+      "loss_pct": 0,
+      "packets_lost": 0,
+      "delay_ms": 150,
+      "jitter_ms": 40,
+      "kbps": 750,
+      "stall": "",
+      "frames_sent": 600,
+      "frames_delivered": 572,
+      "delivered_pct": 95.3,
+      "e2e_p50_ms": 173.7,
+      "e2e_p95_ms": 203.8,
+      "e2e_max_ms": 854.5,
+      "warmup_excluded_s": 2.0,
+      "server_skipped": 0,
+      "reps_sent": 23,
+      "reps_delivered": 23,
+      "events_complete": true,
+      "worst_level": 0,
+      "final_level": 0,
+      "level_changes": 0,
+      "reconnects": 2,
+      "fixed_level": "",
+      "frames_per_s_delivered": 9.53,
+      "skeleton_source": "real recording",
+      "doctor_wire_kB_per_min": 76.1,
+      "doctor_wire_up_kB_per_min": 1.4,
+      "publisher_wire_kB_per_min": 78.8,
+      "doctor_app_kB_per_min": 195.1,
+      "doctor_app_frames_kB_per_min": 11.4,
+      "doctor_app_pose_kB_per_min": 172.5,
+      "doctor_app_events_kB_per_min": 2.7,
+      "doctor_app_control_kB_per_min": 8.4,
+      "publisher_app_kB_per_min": 209.9,
+      "doctor_kbps": 10.2,
+      "publisher_kbps": 10.5,
+      "crashed": false,
+      "up_after_s": 10,
+      "drops": 2,
+      "reconnect_ms": [
+        1003,
+        1243
+      ],
+      "duplicate_events_suppressed": 0,
+      "reps_during_disconnect": 2,
+      "reps_during_disconnect_delivered": 2,
+      "publisher_skipped": 18,
+      "server_received": 582,
+      "server_rejected_fast": 0,
+      "server_rate_thinned": 0,
+      "server_stale_skipped": 0,
+      "not_delivered_other": 10
+    },
+    {
+      "label": "3g",
+      "profile": "3g",
+      "duration_s": 60.0,
+      "repeat": 4,
+      "seed": 4,
+      "loss_pct": 0,
+      "packets_lost": 0,
+      "delay_ms": 150,
+      "jitter_ms": 40,
+      "kbps": 750,
+      "stall": "",
+      "frames_sent": 600,
+      "frames_delivered": 572,
+      "delivered_pct": 95.3,
+      "e2e_p50_ms": 176.6,
+      "e2e_p95_ms": 207.8,
+      "e2e_max_ms": 752.9,
+      "warmup_excluded_s": 2.0,
+      "server_skipped": 0,
+      "reps_sent": 23,
+      "reps_delivered": 23,
+      "events_complete": true,
+      "worst_level": 0,
+      "final_level": 0,
+      "level_changes": 0,
+      "reconnects": 2,
+      "fixed_level": "",
+      "frames_per_s_delivered": 9.53,
+      "skeleton_source": "real recording",
+      "doctor_wire_kB_per_min": 76.2,
+      "doctor_wire_up_kB_per_min": 1.4,
+      "publisher_wire_kB_per_min": 78.9,
+      "doctor_app_kB_per_min": 195.1,
+      "doctor_app_frames_kB_per_min": 11.4,
+      "doctor_app_pose_kB_per_min": 172.5,
+      "doctor_app_events_kB_per_min": 2.8,
+      "doctor_app_control_kB_per_min": 8.4,
+      "publisher_app_kB_per_min": 210.3,
+      "doctor_kbps": 10.2,
+      "publisher_kbps": 10.5,
+      "crashed": false,
+      "up_after_s": 10,
+      "drops": 2,
+      "reconnect_ms": [
+        1182,
+        1079
+      ],
+      "duplicate_events_suppressed": 0,
+      "reps_during_disconnect": 2,
+      "reps_during_disconnect_delivered": 2,
+      "publisher_skipped": 17,
+      "server_received": 583,
+      "server_rejected_fast": 0,
+      "server_rate_thinned": 0,
+      "server_stale_skipped": 0,
+      "not_delivered_other": 11
+    },
+    {
+      "label": "3g",
+      "profile": "3g",
+      "duration_s": 60.0,
+      "repeat": 5,
+      "seed": 5,
+      "loss_pct": 0,
+      "packets_lost": 0,
+      "delay_ms": 150,
+      "jitter_ms": 40,
+      "kbps": 750,
+      "stall": "",
+      "frames_sent": 600,
+      "frames_delivered": 575,
+      "delivered_pct": 95.8,
+      "e2e_p50_ms": 176.7,
+      "e2e_p95_ms": 247.6,
+      "e2e_max_ms": 897.4,
+      "warmup_excluded_s": 2.0,
+      "server_skipped": 0,
+      "reps_sent": 23,
+      "reps_delivered": 23,
+      "events_complete": true,
+      "worst_level": 0,
+      "final_level": 0,
+      "level_changes": 0,
+      "reconnects": 2,
+      "fixed_level": "",
+      "frames_per_s_delivered": 9.58,
+      "skeleton_source": "real recording",
+      "doctor_wire_kB_per_min": 76.5,
+      "doctor_wire_up_kB_per_min": 1.4,
+      "publisher_wire_kB_per_min": 78.9,
+      "doctor_app_kB_per_min": 196.2,
+      "doctor_app_frames_kB_per_min": 11.5,
+      "doctor_app_pose_kB_per_min": 173.4,
+      "doctor_app_events_kB_per_min": 2.7,
+      "doctor_app_control_kB_per_min": 8.5,
+      "publisher_app_kB_per_min": 210.3,
+      "doctor_kbps": 10.2,
+      "publisher_kbps": 10.5,
+      "crashed": false,
+      "up_after_s": 10,
+      "drops": 2,
+      "reconnect_ms": [
+        1013,
+        1096
+      ],
+      "duplicate_events_suppressed": 0,
+      "reps_during_disconnect": 2,
+      "reps_during_disconnect_delivered": 2,
+      "publisher_skipped": 17,
+      "server_received": 583,
+      "server_rejected_fast": 0,
+      "server_rate_thinned": 1,
+      "server_stale_skipped": 0,
+      "not_delivered_other": 7
+    },
+    {
+      "label": "2g",
+      "profile": "2g",
+      "duration_s": 60.0,
+      "repeat": 1,
+      "seed": 1,
+      "loss_pct": 0,
+      "packets_lost": 0,
+      "delay_ms": 500,
+      "jitter_ms": 150,
+      "kbps": 16,
+      "stall": "",
+      "frames_sent": 600,
+      "frames_delivered": 538,
+      "delivered_pct": 89.7,
+      "e2e_p50_ms": 592.3,
+      "e2e_p95_ms": 672.4,
+      "e2e_max_ms": 1269.1,
+      "warmup_excluded_s": 2.0,
+      "server_skipped": 0,
+      "reps_sent": 23,
+      "reps_delivered": 23,
+      "events_complete": true,
+      "worst_level": 0,
+      "final_level": 0,
+      "level_changes": 0,
+      "reconnects": 2,
+      "fixed_level": "",
+      "frames_per_s_delivered": 8.97,
+      "skeleton_source": "real recording",
+      "doctor_wire_kB_per_min": 73.0,
+      "doctor_wire_up_kB_per_min": 1.4,
+      "publisher_wire_kB_per_min": 76.4,
+      "doctor_app_kB_per_min": 183.6,
+      "doctor_app_frames_kB_per_min": 10.8,
+      "doctor_app_pose_kB_per_min": 162.1,
+      "doctor_app_events_kB_per_min": 2.7,
+      "doctor_app_control_kB_per_min": 8.0,
+      "publisher_app_kB_per_min": 203.4,
+      "doctor_kbps": 9.7,
+      "publisher_kbps": 10.2,
+      "crashed": false,
+      "up_after_s": 10,
+      "drops": 2,
+      "reconnect_ms": [
+        2421,
+        2785
+      ],
+      "duplicate_events_suppressed": 0,
+      "reps_during_disconnect": 3,
+      "reps_during_disconnect_delivered": 3,
+      "publisher_skipped": 35,
+      "server_received": 565,
+      "server_rejected_fast": 0,
+      "server_rate_thinned": 3,
+      "server_stale_skipped": 0,
+      "not_delivered_other": 24
+    },
+    {
+      "label": "2g",
+      "profile": "2g",
+      "duration_s": 60.0,
+      "repeat": 2,
+      "seed": 2,
+      "loss_pct": 0,
+      "packets_lost": 0,
+      "delay_ms": 500,
+      "jitter_ms": 150,
+      "kbps": 16,
+      "stall": "",
+      "frames_sent": 600,
+      "frames_delivered": 531,
+      "delivered_pct": 88.5,
+      "e2e_p50_ms": 587.2,
+      "e2e_p95_ms": 668.1,
+      "e2e_max_ms": 1553.5,
+      "warmup_excluded_s": 2.0,
+      "server_skipped": 0,
+      "reps_sent": 23,
+      "reps_delivered": 23,
+      "events_complete": true,
+      "worst_level": 0,
+      "final_level": 0,
+      "level_changes": 0,
+      "reconnects": 2,
+      "fixed_level": "",
+      "frames_per_s_delivered": 8.85,
+      "skeleton_source": "real recording",
+      "doctor_wire_kB_per_min": 72.0,
+      "doctor_wire_up_kB_per_min": 1.4,
+      "publisher_wire_kB_per_min": 76.3,
+      "doctor_app_kB_per_min": 181.2,
+      "doctor_app_frames_kB_per_min": 10.6,
+      "doctor_app_pose_kB_per_min": 160.0,
+      "doctor_app_events_kB_per_min": 2.8,
+      "doctor_app_control_kB_per_min": 7.9,
+      "publisher_app_kB_per_min": 203.1,
+      "doctor_kbps": 9.6,
+      "publisher_kbps": 10.2,
+      "crashed": false,
+      "up_after_s": 10,
+      "drops": 2,
+      "reconnect_ms": [
+        2512,
+        2106
+      ],
+      "duplicate_events_suppressed": 0,
+      "reps_during_disconnect": 3,
+      "reps_during_disconnect_delivered": 3,
+      "publisher_skipped": 36,
+      "server_received": 564,
+      "server_rejected_fast": 0,
+      "server_rate_thinned": 2,
+      "server_stale_skipped": 0,
+      "not_delivered_other": 31
+    },
+    {
+      "label": "2g",
+      "profile": "2g",
+      "duration_s": 60.0,
+      "repeat": 3,
+      "seed": 3,
+      "loss_pct": 0,
+      "packets_lost": 0,
+      "delay_ms": 500,
+      "jitter_ms": 150,
+      "kbps": 16,
+      "stall": "",
+      "frames_sent": 600,
+      "frames_delivered": 537,
+      "delivered_pct": 89.5,
+      "e2e_p50_ms": 583.5,
+      "e2e_p95_ms": 656.0,
+      "e2e_max_ms": 1351.3,
+      "warmup_excluded_s": 2.0,
+      "server_skipped": 0,
+      "reps_sent": 23,
+      "reps_delivered": 23,
+      "events_complete": true,
+      "worst_level": 0,
+      "final_level": 0,
+      "level_changes": 0,
+      "reconnects": 2,
+      "fixed_level": "",
+      "frames_per_s_delivered": 8.95,
+      "skeleton_source": "real recording",
+      "doctor_wire_kB_per_min": 72.8,
+      "doctor_wire_up_kB_per_min": 1.4,
+      "publisher_wire_kB_per_min": 77.6,
+      "doctor_app_kB_per_min": 183.3,
+      "doctor_app_frames_kB_per_min": 10.7,
+      "doctor_app_pose_kB_per_min": 161.8,
+      "doctor_app_events_kB_per_min": 2.7,
+      "doctor_app_control_kB_per_min": 8.0,
+      "publisher_app_kB_per_min": 206.3,
+      "doctor_kbps": 9.7,
+      "publisher_kbps": 10.3,
+      "crashed": false,
+      "up_after_s": 10,
+      "drops": 2,
+      "reconnect_ms": [
+        2304,
+        3207
+      ],
+      "duplicate_events_suppressed": 0,
+      "reps_during_disconnect": 3,
+      "reps_during_disconnect_delivered": 3,
+      "publisher_skipped": 27,
+      "server_received": 573,
+      "server_rejected_fast": 0,
+      "server_rate_thinned": 1,
+      "server_stale_skipped": 0,
+      "not_delivered_other": 35
+    },
+    {
+      "label": "2g",
+      "profile": "2g",
+      "duration_s": 60.0,
+      "repeat": 4,
+      "seed": 4,
+      "loss_pct": 0,
+      "packets_lost": 0,
+      "delay_ms": 500,
+      "jitter_ms": 150,
+      "kbps": 16,
+      "stall": "",
+      "frames_sent": 600,
+      "frames_delivered": 535,
+      "delivered_pct": 89.2,
+      "e2e_p50_ms": 576.5,
+      "e2e_p95_ms": 645.0,
+      "e2e_max_ms": 1544.1,
+      "warmup_excluded_s": 2.0,
+      "server_skipped": 0,
+      "reps_sent": 23,
+      "reps_delivered": 23,
+      "events_complete": true,
+      "worst_level": 0,
+      "final_level": 0,
+      "level_changes": 0,
+      "reconnects": 2,
+      "fixed_level": "",
+      "frames_per_s_delivered": 8.92,
+      "skeleton_source": "real recording",
+      "doctor_wire_kB_per_min": 72.2,
+      "doctor_wire_up_kB_per_min": 1.4,
+      "publisher_wire_kB_per_min": 74.6,
+      "doctor_app_kB_per_min": 181.8,
+      "doctor_app_frames_kB_per_min": 10.7,
+      "doctor_app_pose_kB_per_min": 160.3,
+      "doctor_app_events_kB_per_min": 2.7,
+      "doctor_app_control_kB_per_min": 8.0,
+      "publisher_app_kB_per_min": 198.5,
+      "doctor_kbps": 9.6,
+      "publisher_kbps": 9.9,
+      "crashed": false,
+      "up_after_s": 10,
+      "drops": 2,
+      "reconnect_ms": [
+        2498,
+        3151
+      ],
+      "duplicate_events_suppressed": 0,
+      "reps_during_disconnect": 3,
+      "reps_during_disconnect_delivered": 3,
+      "publisher_skipped": 46,
+      "server_received": 554,
+      "server_rejected_fast": 0,
+      "server_rate_thinned": 0,
+      "server_stale_skipped": 0,
+      "not_delivered_other": 19
+    },
+    {
+      "label": "2g",
+      "profile": "2g",
+      "duration_s": 60.0,
+      "repeat": 5,
+      "seed": 5,
+      "loss_pct": 0,
+      "packets_lost": 0,
+      "delay_ms": 500,
+      "jitter_ms": 150,
+      "kbps": 16,
+      "stall": "",
+      "frames_sent": 600,
+      "frames_delivered": 544,
+      "delivered_pct": 90.7,
+      "e2e_p50_ms": 583.8,
+      "e2e_p95_ms": 658.9,
+      "e2e_max_ms": 1331.9,
+      "warmup_excluded_s": 2.0,
+      "server_skipped": 0,
+      "reps_sent": 23,
+      "reps_delivered": 23,
+      "events_complete": true,
+      "worst_level": 0,
+      "final_level": 0,
+      "level_changes": 0,
+      "reconnects": 2,
+      "fixed_level": "",
+      "frames_per_s_delivered": 9.07,
+      "skeleton_source": "real recording",
+      "doctor_wire_kB_per_min": 73.8,
+      "doctor_wire_up_kB_per_min": 1.4,
+      "publisher_wire_kB_per_min": 77.6,
+      "doctor_app_kB_per_min": 186.1,
+      "doctor_app_frames_kB_per_min": 10.9,
+      "doctor_app_pose_kB_per_min": 164.3,
+      "doctor_app_events_kB_per_min": 2.8,
+      "doctor_app_control_kB_per_min": 8.2,
+      "publisher_app_kB_per_min": 206.7,
+      "doctor_kbps": 9.8,
+      "publisher_kbps": 10.4,
+      "crashed": false,
+      "up_after_s": 10,
+      "drops": 2,
+      "reconnect_ms": [
+        2515,
+        2087
+      ],
+      "duplicate_events_suppressed": 0,
+      "reps_during_disconnect": 3,
+      "reps_during_disconnect_delivered": 3,
+      "publisher_skipped": 27,
+      "server_received": 573,
+      "server_rejected_fast": 0,
+      "server_rate_thinned": 0,
+      "server_stale_skipped": 0,
+      "not_delivered_other": 29
+    }
+  ],
+  "level_timelines": {
+    "lan_run1": [
+      [
+        1.1,
+        0
+      ],
+      [
+        2.1,
+        0
+      ],
+      [
+        3.1,
+        0
+      ],
+      [
+        4.1,
+        0
+      ],
+      [
+        5.1,
+        0
+      ],
+      [
+        6.1,
+        0
+      ],
+      [
+        7.1,
+        0
+      ],
+      [
+        8.1,
+        0
+      ],
+      [
+        9.1,
+        0
+      ],
+      [
+        10.1,
+        0
+      ],
+      [
+        11.1,
+        0
+      ],
+      [
+        12.1,
+        0
+      ],
+      [
+        13.1,
+        0
+      ],
+      [
+        14.1,
+        0
+      ],
+      [
+        15.1,
+        0
+      ],
+      [
+        16.1,
+        0
+      ],
+      [
+        17.1,
+        0
+      ],
+      [
+        18.1,
+        0
+      ],
+      [
+        19.1,
+        0
+      ],
+      [
+        21.7,
+        0
+      ],
+      [
+        22.7,
+        0
+      ],
+      [
+        23.7,
+        0
+      ],
+      [
+        24.7,
+        0
+      ],
+      [
+        25.7,
+        0
+      ],
+      [
+        26.7,
+        0
+      ],
+      [
+        27.7,
+        0
+      ],
+      [
+        28.7,
+        0
+      ],
+      [
+        29.7,
+        0
+      ],
+      [
+        30.7,
+        0
+      ],
+      [
+        31.7,
+        0
+      ],
+      [
+        32.7,
+        0
+      ],
+      [
+        33.7,
+        0
+      ],
+      [
+        34.7,
+        0
+      ],
+      [
+        35.7,
+        0
+      ],
+      [
+        36.7,
+        0
+      ],
+      [
+        37.7,
+        0
+      ],
+      [
+        38.7,
+        0
+      ],
+      [
+        39.7,
+        0
+      ],
+      [
+        41.6,
+        0
+      ],
+      [
+        42.6,
+        0
+      ],
+      [
+        43.6,
+        0
+      ],
+      [
+        44.6,
+        0
+      ],
+      [
+        45.6,
+        0
+      ],
+      [
+        46.6,
+        0
+      ],
+      [
+        47.6,
+        0
+      ],
+      [
+        48.6,
+        0
+      ],
+      [
+        49.6,
+        0
+      ],
+      [
+        50.6,
+        0
+      ],
+      [
+        51.6,
+        0
+      ],
+      [
+        52.6,
+        0
+      ],
+      [
+        53.6,
+        0
+      ],
+      [
+        54.6,
+        0
+      ],
+      [
+        55.6,
+        0
+      ],
+      [
+        56.6,
+        0
+      ],
+      [
+        57.6,
+        0
+      ],
+      [
+        58.6,
+        0
+      ],
+      [
+        59.6,
+        0
+      ],
+      [
+        60.6,
+        0
+      ],
+      [
+        61.7,
+        0
+      ]
+    ],
+    "lan_run2": [
+      [
+        1.1,
+        0
+      ],
+      [
+        2.1,
+        0
+      ],
+      [
+        3.1,
+        0
+      ],
+      [
+        4.1,
+        0
+      ],
+      [
+        5.1,
+        0
+      ],
+      [
+        6.1,
+        0
+      ],
+      [
+        7.1,
+        0
+      ],
+      [
+        8.1,
+        0
+      ],
+      [
+        9.1,
+        0
+      ],
+      [
+        10.1,
+        0
+      ],
+      [
+        11.1,
+        0
+      ],
+      [
+        12.1,
+        0
+      ],
+      [
+        13.1,
+        0
+      ],
+      [
+        14.1,
+        0
+      ],
+      [
+        15.1,
+        0
+      ],
+      [
+        16.1,
+        0
+      ],
+      [
+        17.1,
+        0
+      ],
+      [
+        18.1,
+        0
+      ],
+      [
+        19.1,
+        0
+      ],
+      [
+        21.6,
+        0
+      ],
+      [
+        22.6,
+        0
+      ],
+      [
+        23.6,
+        0
+      ],
+      [
+        24.6,
+        0
+      ],
+      [
+        25.6,
+        0
+      ],
+      [
+        26.6,
+        0
+      ],
+      [
+        27.6,
+        0
+      ],
+      [
+        28.6,
+        0
+      ],
+      [
+        29.6,
+        0
+      ],
+      [
+        30.6,
+        0
+      ],
+      [
+        31.6,
+        0
+      ],
+      [
+        32.6,
+        0
+      ],
+      [
+        33.6,
+        0
+      ],
+      [
+        34.6,
+        0
+      ],
+      [
+        35.6,
+        0
+      ],
+      [
+        36.6,
+        0
+      ],
+      [
+        37.6,
+        0
+      ],
+      [
+        38.6,
+        0
+      ],
+      [
+        39.6,
+        0
+      ],
+      [
+        41.6,
+        0
+      ],
+      [
+        42.6,
+        0
+      ],
+      [
+        43.6,
+        0
+      ],
+      [
+        44.6,
+        0
+      ],
+      [
+        45.6,
+        0
+      ],
+      [
+        46.6,
+        0
+      ],
+      [
+        47.6,
+        0
+      ],
+      [
+        48.6,
+        0
+      ],
+      [
+        49.6,
+        0
+      ],
+      [
+        50.6,
+        0
+      ],
+      [
+        51.6,
+        0
+      ],
+      [
+        52.6,
+        0
+      ],
+      [
+        53.6,
+        0
+      ],
+      [
+        54.6,
+        0
+      ],
+      [
+        55.6,
+        0
+      ],
+      [
+        56.6,
+        0
+      ],
+      [
+        57.6,
+        0
+      ],
+      [
+        58.6,
+        0
+      ],
+      [
+        59.6,
+        0
+      ],
+      [
+        60.6,
+        0
+      ],
+      [
+        61.6,
+        0
+      ]
+    ],
+    "lan_run3": [
+      [
+        1.1,
+        0
+      ],
+      [
+        2.1,
+        0
+      ],
+      [
+        3.1,
+        0
+      ],
+      [
+        4.1,
+        0
+      ],
+      [
+        5.1,
+        0
+      ],
+      [
+        6.1,
+        0
+      ],
+      [
+        7.1,
+        0
+      ],
+      [
+        8.1,
+        0
+      ],
+      [
+        9.1,
+        0
+      ],
+      [
+        10.1,
+        0
+      ],
+      [
+        11.1,
+        0
+      ],
+      [
+        12.1,
+        0
+      ],
+      [
+        13.1,
+        0
+      ],
+      [
+        14.1,
+        0
+      ],
+      [
+        15.1,
+        0
+      ],
+      [
+        16.1,
+        0
+      ],
+      [
+        17.1,
+        0
+      ],
+      [
+        18.1,
+        0
+      ],
+      [
+        19.1,
+        0
+      ],
+      [
+        20.1,
+        0
+      ],
+      [
+        21.8,
+        0
+      ],
+      [
+        22.8,
+        0
+      ],
+      [
+        23.8,
+        0
+      ],
+      [
+        24.8,
+        0
+      ],
+      [
+        25.8,
+        0
+      ],
+      [
+        26.8,
+        0
+      ],
+      [
+        27.8,
+        0
+      ],
+      [
+        28.8,
+        0
+      ],
+      [
+        29.8,
+        0
+      ],
+      [
+        30.8,
+        0
+      ],
+      [
+        31.8,
+        0
+      ],
+      [
+        32.8,
+        0
+      ],
+      [
+        33.8,
+        0
+      ],
+      [
+        34.8,
+        0
+      ],
+      [
+        35.8,
+        0
+      ],
+      [
+        36.8,
+        0
+      ],
+      [
+        37.8,
+        0
+      ],
+      [
+        38.8,
+        0
+      ],
+      [
+        39.8,
+        0
+      ],
+      [
+        41.6,
+        0
+      ],
+      [
+        42.6,
+        0
+      ],
+      [
+        43.6,
+        0
+      ],
+      [
+        44.7,
+        0
+      ],
+      [
+        45.7,
+        0
+      ],
+      [
+        46.7,
+        0
+      ],
+      [
+        47.7,
+        0
+      ],
+      [
+        48.7,
+        0
+      ],
+      [
+        49.7,
+        0
+      ],
+      [
+        50.7,
+        0
+      ],
+      [
+        51.7,
+        0
+      ],
+      [
+        52.7,
+        0
+      ],
+      [
+        53.7,
+        0
+      ],
+      [
+        54.7,
+        0
+      ],
+      [
+        55.7,
+        0
+      ],
+      [
+        56.7,
+        0
+      ],
+      [
+        57.7,
+        0
+      ],
+      [
+        58.7,
+        0
+      ],
+      [
+        59.7,
+        0
+      ],
+      [
+        60.7,
+        0
+      ],
+      [
+        61.7,
+        0
+      ]
+    ],
+    "lan_run4": [
+      [
+        1.1,
+        0
+      ],
+      [
+        2.1,
+        0
+      ],
+      [
+        3.1,
+        0
+      ],
+      [
+        4.1,
+        0
+      ],
+      [
+        5.1,
+        0
+      ],
+      [
+        6.1,
+        0
+      ],
+      [
+        7.1,
+        0
+      ],
+      [
+        8.1,
+        0
+      ],
+      [
+        9.1,
+        0
+      ],
+      [
+        10.1,
+        0
+      ],
+      [
+        11.1,
+        0
+      ],
+      [
+        12.1,
+        0
+      ],
+      [
+        13.1,
+        0
+      ],
+      [
+        14.1,
+        0
+      ],
+      [
+        15.1,
+        0
+      ],
+      [
+        16.1,
+        0
+      ],
+      [
+        17.1,
+        0
+      ],
+      [
+        18.1,
+        0
+      ],
+      [
+        19.1,
+        0
+      ],
+      [
+        21.8,
+        0
+      ],
+      [
+        22.8,
+        0
+      ],
+      [
+        23.9,
+        0
+      ],
+      [
+        24.9,
+        0
+      ],
+      [
+        25.9,
+        0
+      ],
+      [
+        26.9,
+        0
+      ],
+      [
+        27.9,
+        0
+      ],
+      [
+        28.9,
+        0
+      ],
+      [
+        29.9,
+        0
+      ],
+      [
+        30.9,
+        0
+      ],
+      [
+        31.9,
+        0
+      ],
+      [
+        32.9,
+        0
+      ],
+      [
+        33.9,
+        0
+      ],
+      [
+        34.9,
+        0
+      ],
+      [
+        35.9,
+        0
+      ],
+      [
+        36.9,
+        0
+      ],
+      [
+        37.9,
+        0
+      ],
+      [
+        38.9,
+        0
+      ],
+      [
+        39.9,
+        0
+      ],
+      [
+        41.6,
+        0
+      ],
+      [
+        42.6,
+        0
+      ],
+      [
+        43.6,
+        0
+      ],
+      [
+        44.6,
+        0
+      ],
+      [
+        45.6,
+        0
+      ],
+      [
+        46.6,
+        0
+      ],
+      [
+        47.6,
+        0
+      ],
+      [
+        48.6,
+        0
+      ],
+      [
+        49.6,
+        0
+      ],
+      [
+        50.6,
+        0
+      ],
+      [
+        51.6,
+        0
+      ],
+      [
+        52.6,
+        0
+      ],
+      [
+        53.6,
+        0
+      ],
+      [
+        54.6,
+        0
+      ],
+      [
+        55.6,
+        0
+      ],
+      [
+        56.6,
+        0
+      ],
+      [
+        57.6,
+        0
+      ],
+      [
+        58.6,
+        0
+      ],
+      [
+        59.6,
+        0
+      ],
+      [
+        60.6,
+        0
+      ],
+      [
+        61.7,
+        0
+      ]
+    ],
+    "lan_run5": [
+      [
+        1.1,
+        0
+      ],
+      [
+        2.1,
+        0
+      ],
+      [
+        3.1,
+        0
+      ],
+      [
+        4.1,
+        0
+      ],
+      [
+        5.1,
+        0
+      ],
+      [
+        6.1,
+        0
+      ],
+      [
+        7.1,
+        0
+      ],
+      [
+        8.1,
+        0
+      ],
+      [
+        9.1,
+        0
+      ],
+      [
+        10.1,
+        0
+      ],
+      [
+        11.1,
+        0
+      ],
+      [
+        12.1,
+        0
+      ],
+      [
+        13.1,
+        0
+      ],
+      [
+        14.1,
+        0
+      ],
+      [
+        15.1,
+        0
+      ],
+      [
+        16.1,
+        0
+      ],
+      [
+        17.1,
+        0
+      ],
+      [
+        18.1,
+        0
+      ],
+      [
+        19.1,
+        0
+      ],
+      [
+        21.7,
+        0
+      ],
+      [
+        22.7,
+        0
+      ],
+      [
+        23.7,
+        0
+      ],
+      [
+        24.7,
+        0
+      ],
+      [
+        25.7,
+        0
+      ],
+      [
+        26.7,
+        0
+      ],
+      [
+        27.7,
+        0
+      ],
+      [
+        28.7,
+        0
+      ],
+      [
+        29.7,
+        0
+      ],
+      [
+        30.7,
+        0
+      ],
+      [
+        31.7,
+        0
+      ],
+      [
+        32.7,
+        0
+      ],
+      [
+        33.7,
+        0
+      ],
+      [
+        34.7,
+        0
+      ],
+      [
+        35.7,
+        0
+      ],
+      [
+        36.7,
+        0
+      ],
+      [
+        37.7,
+        0
+      ],
+      [
+        38.7,
+        0
+      ],
+      [
+        39.7,
+        0
+      ],
+      [
+        41.6,
+        0
+      ],
+      [
+        42.6,
+        0
+      ],
+      [
+        43.6,
+        0
+      ],
+      [
+        44.6,
+        0
+      ],
+      [
+        45.6,
+        0
+      ],
+      [
+        46.6,
+        0
+      ],
+      [
+        47.6,
+        0
+      ],
+      [
+        48.6,
+        0
+      ],
+      [
+        49.6,
+        0
+      ],
+      [
+        50.6,
+        0
+      ],
+      [
+        51.6,
+        0
+      ],
+      [
+        52.6,
+        0
+      ],
+      [
+        53.6,
+        0
+      ],
+      [
+        54.6,
+        0
+      ],
+      [
+        55.6,
+        0
+      ],
+      [
+        56.6,
+        0
+      ],
+      [
+        57.6,
+        0
+      ],
+      [
+        58.6,
+        0
+      ],
+      [
+        59.6,
+        0
+      ],
+      [
+        60.6,
+        0
+      ],
+      [
+        61.6,
+        0
+      ]
+    ],
+    "3g_run1": [
+      [
+        1.7,
+        0
+      ],
+      [
+        2.7,
+        0
+      ],
+      [
+        3.7,
+        0
+      ],
+      [
+        4.7,
+        0
+      ],
+      [
+        5.7,
+        0
+      ],
+      [
+        6.7,
+        0
+      ],
+      [
+        7.7,
+        0
+      ],
+      [
+        8.8,
+        0
+      ],
+      [
+        9.7,
+        0
+      ],
+      [
+        10.8,
+        0
+      ],
+      [
+        11.8,
+        0
+      ],
+      [
+        12.8,
+        0
+      ],
+      [
+        13.8,
+        0
+      ],
+      [
+        14.8,
+        0
+      ],
+      [
+        15.8,
+        0
+      ],
+      [
+        16.8,
+        0
+      ],
+      [
+        17.8,
+        0
+      ],
+      [
+        18.8,
+        0
+      ],
+      [
+        19.8,
+        0
+      ],
+      [
+        22.8,
+        0
+      ],
+      [
+        23.8,
+        0
+      ],
+      [
+        24.8,
+        0
+      ],
+      [
+        25.9,
+        0
+      ],
+      [
+        26.8,
+        0
+      ],
+      [
+        27.9,
+        0
+      ],
+      [
+        28.8,
+        0
+      ],
+      [
+        29.9,
+        0
+      ],
+      [
+        30.9,
+        0
+      ],
+      [
+        31.9,
+        0
+      ],
+      [
+        32.9,
+        0
+      ],
+      [
+        33.9,
+        0
+      ],
+      [
+        34.9,
+        0
+      ],
+      [
+        35.9,
+        0
+      ],
+      [
+        36.8,
+        0
+      ],
+      [
+        37.9,
+        0
+      ],
+      [
+        38.8,
+        0
+      ],
+      [
+        39.9,
+        0
+      ],
+      [
+        42.8,
+        0
+      ],
+      [
+        43.9,
+        0
+      ],
+      [
+        44.9,
+        0
+      ],
+      [
+        45.9,
+        0
+      ],
+      [
+        46.9,
+        0
+      ],
+      [
+        47.9,
+        0
+      ],
+      [
+        48.8,
+        0
+      ],
+      [
+        49.8,
+        0
+      ],
+      [
+        50.9,
+        0
+      ],
+      [
+        51.9,
+        0
+      ],
+      [
+        52.8,
+        0
+      ],
+      [
+        53.8,
+        0
+      ],
+      [
+        54.9,
+        0
+      ],
+      [
+        55.9,
+        0
+      ],
+      [
+        56.8,
+        0
+      ],
+      [
+        57.9,
+        0
+      ],
+      [
+        58.8,
+        0
+      ],
+      [
+        59.9,
+        0
+      ],
+      [
+        60.9,
+        0
+      ],
+      [
+        61.9,
+        0
+      ]
+    ],
+    "3g_run2": [
+      [
+        1.7,
+        0
+      ],
+      [
+        2.8,
+        0
+      ],
+      [
+        3.8,
+        0
+      ],
+      [
+        4.8,
+        0
+      ],
+      [
+        5.8,
+        0
+      ],
+      [
+        6.8,
+        0
+      ],
+      [
+        7.7,
+        0
+      ],
+      [
+        8.7,
+        0
+      ],
+      [
+        9.8,
+        0
+      ],
+      [
+        10.7,
+        0
+      ],
+      [
+        11.8,
+        0
+      ],
+      [
+        12.8,
+        0
+      ],
+      [
+        13.8,
+        0
+      ],
+      [
+        14.7,
+        0
+      ],
+      [
+        15.8,
+        0
+      ],
+      [
+        16.8,
+        0
+      ],
+      [
+        17.8,
+        0
+      ],
+      [
+        18.7,
+        0
+      ],
+      [
+        19.8,
+        0
+      ],
+      [
+        23.1,
+        0
+      ],
+      [
+        24.1,
+        0
+      ],
+      [
+        25.1,
+        0
+      ],
+      [
+        26.1,
+        0
+      ],
+      [
+        27.0,
+        0
+      ],
+      [
+        28.1,
+        0
+      ],
+      [
+        29.1,
+        0
+      ],
+      [
+        30.0,
+        0
+      ],
+      [
+        31.0,
+        0
+      ],
+      [
+        32.1,
+        0
+      ],
+      [
+        33.1,
+        0
+      ],
+      [
+        34.0,
+        0
+      ],
+      [
+        35.1,
+        0
+      ],
+      [
+        36.0,
+        0
+      ],
+      [
+        37.0,
+        0
+      ],
+      [
+        38.1,
+        0
+      ],
+      [
+        39.0,
+        0
+      ],
+      [
+        40.0,
+        0
+      ],
+      [
+        42.9,
+        0
+      ],
+      [
+        43.9,
+        0
+      ],
+      [
+        44.9,
+        0
+      ],
+      [
+        45.9,
+        0
+      ],
+      [
+        46.9,
+        0
+      ],
+      [
+        47.9,
+        0
+      ],
+      [
+        48.9,
+        0
+      ],
+      [
+        50.0,
+        0
+      ],
+      [
+        51.0,
+        0
+      ],
+      [
+        52.0,
+        0
+      ],
+      [
+        53.0,
+        0
+      ],
+      [
+        53.9,
+        0
+      ],
+      [
+        54.9,
+        0
+      ],
+      [
+        56.0,
+        0
+      ],
+      [
+        57.0,
+        0
+      ],
+      [
+        58.0,
+        0
+      ],
+      [
+        59.0,
+        0
+      ],
+      [
+        59.9,
+        0
+      ],
+      [
+        60.9,
+        0
+      ],
+      [
+        62.0,
+        0
+      ]
+    ],
+    "3g_run3": [
+      [
+        1.7,
+        0
+      ],
+      [
+        2.7,
+        0
+      ],
+      [
+        3.7,
+        0
+      ],
+      [
+        4.7,
+        0
+      ],
+      [
+        5.7,
+        0
+      ],
+      [
+        6.7,
+        0
+      ],
+      [
+        7.7,
+        0
+      ],
+      [
+        8.7,
+        0
+      ],
+      [
+        9.8,
+        0
+      ],
+      [
+        10.8,
+        0
+      ],
+      [
+        11.8,
+        0
+      ],
+      [
+        12.7,
+        0
+      ],
+      [
+        13.7,
+        0
+      ],
+      [
+        14.8,
+        0
+      ],
+      [
+        15.8,
+        0
+      ],
+      [
+        16.7,
+        0
+      ],
+      [
+        17.7,
+        0
+      ],
+      [
+        18.7,
+        0
+      ],
+      [
+        19.7,
+        0
+      ],
+      [
+        22.7,
+        0
+      ],
+      [
+        23.7,
+        0
+      ],
+      [
+        24.7,
+        0
+      ],
+      [
+        25.7,
+        0
+      ],
+      [
+        26.7,
+        0
+      ],
+      [
+        27.7,
+        0
+      ],
+      [
+        28.7,
+        0
+      ],
+      [
+        29.7,
+        0
+      ],
+      [
+        30.7,
+        0
+      ],
+      [
+        31.7,
+        0
+      ],
+      [
+        32.8,
+        0
+      ],
+      [
+        33.8,
+        0
+      ],
+      [
+        34.7,
+        0
+      ],
+      [
+        35.7,
+        0
+      ],
+      [
+        36.7,
+        0
+      ],
+      [
+        37.7,
+        0
+      ],
+      [
+        38.7,
+        0
+      ],
+      [
+        39.8,
+        0
+      ],
+      [
+        42.9,
+        0
+      ],
+      [
+        43.9,
+        0
+      ],
+      [
+        44.9,
+        0
+      ],
+      [
+        46.0,
+        0
+      ],
+      [
+        47.0,
+        0
+      ],
+      [
+        48.0,
+        0
+      ],
+      [
+        48.9,
+        0
+      ],
+      [
+        49.9,
+        0
+      ],
+      [
+        51.0,
+        0
+      ],
+      [
+        52.0,
+        0
+      ],
+      [
+        53.0,
+        0
+      ],
+      [
+        53.9,
+        0
+      ],
+      [
+        55.0,
+        0
+      ],
+      [
+        56.0,
+        0
+      ],
+      [
+        57.0,
+        0
+      ],
+      [
+        57.9,
+        0
+      ],
+      [
+        59.0,
+        0
+      ],
+      [
+        60.0,
+        0
+      ],
+      [
+        60.9,
+        0
+      ],
+      [
+        62.0,
+        0
+      ]
+    ],
+    "3g_run4": [
+      [
+        1.7,
+        0
+      ],
+      [
+        2.6,
+        0
+      ],
+      [
+        3.7,
+        0
+      ],
+      [
+        4.7,
+        0
+      ],
+      [
+        5.7,
+        0
+      ],
+      [
+        6.7,
+        0
+      ],
+      [
+        7.7,
+        0
+      ],
+      [
+        8.7,
+        0
+      ],
+      [
+        9.7,
+        0
+      ],
+      [
+        10.7,
+        0
+      ],
+      [
+        11.7,
+        0
+      ],
+      [
+        12.7,
+        0
+      ],
+      [
+        13.7,
+        0
+      ],
+      [
+        14.7,
+        0
+      ],
+      [
+        15.7,
+        0
+      ],
+      [
+        16.7,
+        0
+      ],
+      [
+        17.7,
+        0
+      ],
+      [
+        18.7,
+        0
+      ],
+      [
+        19.7,
+        0
+      ],
+      [
+        22.8,
+        0
+      ],
+      [
+        23.8,
+        0
+      ],
+      [
+        24.9,
+        0
+      ],
+      [
+        25.9,
+        0
+      ],
+      [
+        26.9,
+        0
+      ],
+      [
+        27.9,
+        0
+      ],
+      [
+        28.9,
+        0
+      ],
+      [
+        29.9,
+        0
+      ],
+      [
+        31.0,
+        0
+      ],
+      [
+        31.9,
+        0
+      ],
+      [
+        32.9,
+        0
+      ],
+      [
+        33.9,
+        0
+      ],
+      [
+        34.9,
+        0
+      ],
+      [
+        35.9,
+        0
+      ],
+      [
+        37.0,
+        0
+      ],
+      [
+        37.9,
+        0
+      ],
+      [
+        38.9,
+        0
+      ],
+      [
+        39.9,
+        0
+      ],
+      [
+        42.8,
+        0
+      ],
+      [
+        43.8,
+        0
+      ],
+      [
+        44.8,
+        0
+      ],
+      [
+        45.8,
+        0
+      ],
+      [
+        46.8,
+        0
+      ],
+      [
+        47.8,
+        0
+      ],
+      [
+        48.8,
+        0
+      ],
+      [
+        49.8,
+        0
+      ],
+      [
+        50.8,
+        0
+      ],
+      [
+        51.9,
+        0
+      ],
+      [
+        52.8,
+        0
+      ],
+      [
+        53.9,
+        0
+      ],
+      [
+        54.8,
+        0
+      ],
+      [
+        55.9,
+        0
+      ],
+      [
+        56.9,
+        0
+      ],
+      [
+        57.9,
+        0
+      ],
+      [
+        58.9,
+        0
+      ],
+      [
+        59.9,
+        0
+      ],
+      [
+        60.8,
+        0
+      ],
+      [
+        61.9,
+        0
+      ]
+    ],
+    "3g_run5": [
+      [
+        1.8,
+        0
+      ],
+      [
+        2.7,
+        0
+      ],
+      [
+        3.8,
+        0
+      ],
+      [
+        4.7,
+        0
+      ],
+      [
+        5.8,
+        0
+      ],
+      [
+        6.8,
+        0
+      ],
+      [
+        7.7,
+        0
+      ],
+      [
+        8.8,
+        0
+      ],
+      [
+        9.8,
+        0
+      ],
+      [
+        10.8,
+        0
+      ],
+      [
+        11.8,
+        0
+      ],
+      [
+        12.8,
+        0
+      ],
+      [
+        13.8,
+        0
+      ],
+      [
+        14.8,
+        0
+      ],
+      [
+        15.8,
+        0
+      ],
+      [
+        16.8,
+        0
+      ],
+      [
+        17.8,
+        0
+      ],
+      [
+        18.8,
+        0
+      ],
+      [
+        19.7,
+        0
+      ],
+      [
+        20.8,
+        0
+      ],
+      [
+        22.9,
+        0
+      ],
+      [
+        23.9,
+        0
+      ],
+      [
+        24.9,
+        0
+      ],
+      [
+        25.9,
+        0
+      ],
+      [
+        26.9,
+        0
+      ],
+      [
+        27.9,
+        0
+      ],
+      [
+        28.9,
+        0
+      ],
+      [
+        29.9,
+        0
+      ],
+      [
+        30.9,
+        0
+      ],
+      [
+        31.9,
+        0
+      ],
+      [
+        32.9,
+        0
+      ],
+      [
+        33.9,
+        0
+      ],
+      [
+        34.8,
+        0
+      ],
+      [
+        35.9,
+        0
+      ],
+      [
+        36.9,
+        0
+      ],
+      [
+        37.8,
+        0
+      ],
+      [
+        38.9,
+        0
+      ],
+      [
+        39.9,
+        0
+      ],
+      [
+        43.0,
+        0
+      ],
+      [
+        44.0,
+        0
+      ],
+      [
+        45.0,
+        0
+      ],
+      [
+        46.0,
+        0
+      ],
+      [
+        47.0,
+        0
+      ],
+      [
+        48.0,
+        0
+      ],
+      [
+        48.9,
+        0
+      ],
+      [
+        50.0,
+        0
+      ],
+      [
+        51.0,
+        0
+      ],
+      [
+        52.0,
+        0
+      ],
+      [
+        53.0,
+        0
+      ],
+      [
+        54.0,
+        0
+      ],
+      [
+        55.0,
+        0
+      ],
+      [
+        56.0,
+        0
+      ],
+      [
+        57.0,
+        0
+      ],
+      [
+        58.0,
+        0
+      ],
+      [
+        59.1,
+        0
+      ],
+      [
+        60.3,
+        0
+      ],
+      [
+        61.3,
+        0
+      ],
+      [
+        62.3,
+        0
+      ]
+    ],
+    "2g_run1": [
+      [
+        3.2,
+        0
+      ],
+      [
+        4.2,
+        0
+      ],
+      [
+        5.1,
+        0
+      ],
+      [
+        6.4,
+        0
+      ],
+      [
+        7.4,
+        0
+      ],
+      [
+        8.4,
+        0
+      ],
+      [
+        9.2,
+        0
+      ],
+      [
+        10.3,
+        0
+      ],
+      [
+        11.5,
+        0
+      ],
+      [
+        12.5,
+        0
+      ],
+      [
+        13.4,
+        0
+      ],
+      [
+        14.7,
+        0
+      ],
+      [
+        15.7,
+        0
+      ],
+      [
+        16.7,
+        0
+      ],
+      [
+        17.9,
+        0
+      ],
+      [
+        18.9,
+        0
+      ],
+      [
+        19.9,
+        0
+      ],
+      [
+        21.0,
+        0
+      ],
+      [
+        21.9,
+        0
+      ],
+      [
+        25.8,
+        0
+      ],
+      [
+        26.6,
+        0
+      ],
+      [
+        27.8,
+        0
+      ],
+      [
+        28.6,
+        0
+      ],
+      [
+        29.8,
+        0
+      ],
+      [
+        30.7,
+        0
+      ],
+      [
+        31.8,
+        0
+      ],
+      [
+        32.7,
+        0
+      ],
+      [
+        33.8,
+        0
+      ],
+      [
+        34.8,
+        0
+      ],
+      [
+        35.8,
+        0
+      ],
+      [
+        36.8,
+        0
+      ],
+      [
+        37.7,
+        0
+      ],
+      [
+        38.7,
+        0
+      ],
+      [
+        39.7,
+        0
+      ],
+      [
+        40.8,
+        0
+      ],
+      [
+        41.7,
+        0
+      ],
+      [
+        46.0,
+        0
+      ],
+      [
+        47.0,
+        0
+      ],
+      [
+        48.2,
+        0
+      ],
+      [
+        49.3,
+        0
+      ],
+      [
+        50.3,
+        0
+      ],
+      [
+        51.4,
+        0
+      ],
+      [
+        52.3,
+        0
+      ],
+      [
+        53.4,
+        0
+      ],
+      [
+        54.3,
+        0
+      ],
+      [
+        55.3,
+        0
+      ],
+      [
+        56.3,
+        0
+      ],
+      [
+        57.3,
+        0
+      ],
+      [
+        58.4,
+        0
+      ],
+      [
+        59.4,
+        0
+      ],
+      [
+        60.5,
+        0
+      ],
+      [
+        61.5,
+        0
+      ],
+      [
+        62.5,
+        0
+      ],
+      [
+        63.5,
+        0
+      ]
+    ],
+    "2g_run2": [
+      [
+        3.3,
+        0
+      ],
+      [
+        4.6,
+        0
+      ],
+      [
+        5.6,
+        0
+      ],
+      [
+        6.5,
+        0
+      ],
+      [
+        7.6,
+        0
+      ],
+      [
+        8.6,
+        0
+      ],
+      [
+        9.6,
+        0
+      ],
+      [
+        10.6,
+        0
+      ],
+      [
+        11.5,
+        0
+      ],
+      [
+        12.9,
+        0
+      ],
+      [
+        13.8,
+        0
+      ],
+      [
+        14.8,
+        0
+      ],
+      [
+        15.9,
+        0
+      ],
+      [
+        17.0,
+        0
+      ],
+      [
+        18.1,
+        0
+      ],
+      [
+        19.1,
+        0
+      ],
+      [
+        20.1,
+        0
+      ],
+      [
+        21.0,
+        0
+      ],
+      [
+        25.7,
+        0
+      ],
+      [
+        27.0,
+        0
+      ],
+      [
+        28.1,
+        0
+      ],
+      [
+        29.2,
+        0
+      ],
+      [
+        30.3,
+        0
+      ],
+      [
+        31.3,
+        0
+      ],
+      [
+        32.2,
+        0
+      ],
+      [
+        33.3,
+        0
+      ],
+      [
+        34.2,
+        0
+      ],
+      [
+        35.2,
+        0
+      ],
+      [
+        36.1,
+        0
+      ],
+      [
+        37.2,
+        0
+      ],
+      [
+        38.3,
+        0
+      ],
+      [
+        39.3,
+        0
+      ],
+      [
+        40.3,
+        0
+      ],
+      [
+        41.3,
+        0
+      ],
+      [
+        45.2,
+        0
+      ],
+      [
+        46.3,
+        0
+      ],
+      [
+        47.4,
+        0
+      ],
+      [
+        48.6,
+        0
+      ],
+      [
+        49.5,
+        0
+      ],
+      [
+        50.6,
+        0
+      ],
+      [
+        51.5,
+        0
+      ],
+      [
+        52.5,
+        0
+      ],
+      [
+        53.5,
+        0
+      ],
+      [
+        54.5,
+        0
+      ],
+      [
+        55.7,
+        0
+      ],
+      [
+        56.7,
+        0
+      ],
+      [
+        57.6,
+        0
+      ],
+      [
+        58.6,
+        0
+      ],
+      [
+        59.5,
+        0
+      ],
+      [
+        60.5,
+        0
+      ],
+      [
+        61.7,
+        0
+      ],
+      [
+        62.6,
+        0
+      ],
+      [
+        63.6,
+        0
+      ]
+    ],
+    "2g_run3": [
+      [
+        3.1,
+        0
+      ],
+      [
+        4.1,
+        0
+      ],
+      [
+        5.1,
+        0
+      ],
+      [
+        6.1,
+        0
+      ],
+      [
+        7.1,
+        0
+      ],
+      [
+        8.0,
+        0
+      ],
+      [
+        9.0,
+        0
+      ],
+      [
+        10.2,
+        0
+      ],
+      [
+        11.2,
+        0
+      ],
+      [
+        12.2,
+        0
+      ],
+      [
+        13.2,
+        0
+      ],
+      [
+        14.4,
+        0
+      ],
+      [
+        15.3,
+        0
+      ],
+      [
+        16.4,
+        0
+      ],
+      [
+        17.5,
+        0
+      ],
+      [
+        18.4,
+        0
+      ],
+      [
+        19.5,
+        0
+      ],
+      [
+        20.4,
+        0
+      ],
+      [
+        21.5,
+        0
+      ],
+      [
+        25.4,
+        0
+      ],
+      [
+        26.4,
+        0
+      ],
+      [
+        27.4,
+        0
+      ],
+      [
+        28.4,
+        0
+      ],
+      [
+        29.4,
+        0
+      ],
+      [
+        30.4,
+        0
+      ],
+      [
+        31.3,
+        0
+      ],
+      [
+        32.2,
+        0
+      ],
+      [
+        33.5,
+        0
+      ],
+      [
+        34.4,
+        0
+      ],
+      [
+        35.4,
+        0
+      ],
+      [
+        36.4,
+        0
+      ],
+      [
+        37.3,
+        0
+      ],
+      [
+        38.3,
+        0
+      ],
+      [
+        39.4,
+        0
+      ],
+      [
+        40.4,
+        0
+      ],
+      [
+        41.5,
+        0
+      ],
+      [
+        46.4,
+        0
+      ],
+      [
+        47.4,
+        0
+      ],
+      [
+        48.4,
+        0
+      ],
+      [
+        49.4,
+        0
+      ],
+      [
+        50.6,
+        0
+      ],
+      [
+        51.5,
+        0
+      ],
+      [
+        52.6,
+        0
+      ],
+      [
+        53.6,
+        0
+      ],
+      [
+        54.7,
+        0
+      ],
+      [
+        55.5,
+        0
+      ],
+      [
+        56.6,
+        0
+      ],
+      [
+        57.6,
+        0
+      ],
+      [
+        58.7,
+        0
+      ],
+      [
+        59.5,
+        0
+      ],
+      [
+        60.6,
+        0
+      ],
+      [
+        61.6,
+        0
+      ],
+      [
+        62.6,
+        0
+      ],
+      [
+        63.6,
+        0
+      ]
+    ],
+    "2g_run4": [
+      [
+        2.9,
+        0
+      ],
+      [
+        4.0,
+        0
+      ],
+      [
+        5.0,
+        0
+      ],
+      [
+        6.0,
+        0
+      ],
+      [
+        6.9,
+        0
+      ],
+      [
+        8.0,
+        0
+      ],
+      [
+        9.1,
+        0
+      ],
+      [
+        10.0,
+        0
+      ],
+      [
+        11.0,
+        0
+      ],
+      [
+        11.9,
+        0
+      ],
+      [
+        12.9,
+        0
+      ],
+      [
+        14.0,
+        0
+      ],
+      [
+        15.0,
+        0
+      ],
+      [
+        16.0,
+        0
+      ],
+      [
+        17.0,
+        0
+      ],
+      [
+        17.9,
+        0
+      ],
+      [
+        19.0,
+        0
+      ],
+      [
+        19.9,
+        0
+      ],
+      [
+        21.0,
+        0
+      ],
+      [
+        25.4,
+        0
+      ],
+      [
+        26.3,
+        0
+      ],
+      [
+        27.3,
+        0
+      ],
+      [
+        28.4,
+        0
+      ],
+      [
+        29.4,
+        0
+      ],
+      [
+        30.4,
+        0
+      ],
+      [
+        31.3,
+        0
+      ],
+      [
+        32.4,
+        0
+      ],
+      [
+        33.5,
+        0
+      ],
+      [
+        34.5,
+        0
+      ],
+      [
+        35.5,
+        0
+      ],
+      [
+        36.5,
+        0
+      ],
+      [
+        37.5,
+        0
+      ],
+      [
+        38.4,
+        0
+      ],
+      [
+        39.4,
+        0
+      ],
+      [
+        40.4,
+        0
+      ],
+      [
+        41.5,
+        0
+      ],
+      [
+        46.0,
+        0
+      ],
+      [
+        47.0,
+        0
+      ],
+      [
+        47.9,
+        0
+      ],
+      [
+        48.9,
+        0
+      ],
+      [
+        50.0,
+        0
+      ],
+      [
+        51.0,
+        0
+      ],
+      [
+        52.0,
+        0
+      ],
+      [
+        53.0,
+        0
+      ],
+      [
+        53.9,
+        0
+      ],
+      [
+        55.0,
+        0
+      ],
+      [
+        56.0,
+        0
+      ],
+      [
+        56.9,
+        0
+      ],
+      [
+        58.0,
+        0
+      ],
+      [
+        59.0,
+        0
+      ],
+      [
+        60.0,
+        0
+      ],
+      [
+        60.9,
+        0
+      ],
+      [
+        61.9,
+        0
+      ],
+      [
+        62.9,
+        0
+      ]
+    ],
+    "2g_run5": [
+      [
+        3.4,
+        0
+      ],
+      [
+        4.4,
+        0
+      ],
+      [
+        5.3,
+        0
+      ],
+      [
+        6.4,
+        0
+      ],
+      [
+        7.4,
+        0
+      ],
+      [
+        8.4,
+        0
+      ],
+      [
+        9.5,
+        0
+      ],
+      [
+        10.4,
+        0
+      ],
+      [
+        11.6,
+        0
+      ],
+      [
+        12.6,
+        0
+      ],
+      [
+        13.5,
+        0
+      ],
+      [
+        14.6,
+        0
+      ],
+      [
+        15.6,
+        0
+      ],
+      [
+        16.6,
+        0
+      ],
+      [
+        17.6,
+        0
+      ],
+      [
+        18.7,
+        0
+      ],
+      [
+        19.7,
+        0
+      ],
+      [
+        20.6,
+        0
+      ],
+      [
+        21.7,
+        0
+      ],
+      [
+        26.2,
+        0
+      ],
+      [
+        27.3,
+        0
+      ],
+      [
+        28.2,
+        0
+      ],
+      [
+        29.2,
+        0
+      ],
+      [
+        30.3,
+        0
+      ],
+      [
+        31.2,
+        0
+      ],
+      [
+        32.1,
+        0
+      ],
+      [
+        33.2,
+        0
+      ],
+      [
+        34.5,
+        0
+      ],
+      [
+        35.6,
+        0
+      ],
+      [
+        36.5,
+        0
+      ],
+      [
+        37.5,
+        0
+      ],
+      [
+        38.5,
+        0
+      ],
+      [
+        39.5,
+        0
+      ],
+      [
+        40.6,
+        0
+      ],
+      [
+        41.6,
+        0
+      ],
+      [
+        45.6,
+        0
+      ],
+      [
+        46.5,
+        0
+      ],
+      [
+        47.5,
+        0
+      ],
+      [
+        48.6,
+        0
+      ],
+      [
+        49.6,
+        0
+      ],
+      [
+        50.6,
+        0
+      ],
+      [
+        51.5,
+        0
+      ],
+      [
+        52.6,
+        0
+      ],
+      [
+        53.5,
+        0
+      ],
+      [
+        54.6,
+        0
+      ],
+      [
+        55.6,
+        0
+      ],
+      [
+        56.6,
+        0
+      ],
+      [
+        57.6,
+        0
+      ],
+      [
+        58.6,
+        0
+      ],
+      [
+        59.5,
+        0
+      ],
+      [
+        60.6,
+        0
+      ],
+      [
+        61.5,
+        0
+      ],
+      [
+        62.5,
+        0
+      ],
+      [
+        63.6,
+        0
+      ],
+      [
+        64.4,
+        0
+      ]
+    ]
+  }
+}

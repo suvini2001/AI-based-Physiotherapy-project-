@@ -83,6 +83,7 @@ def classify(w: Window, min_rtt_ms: float | None = None) -> str:
 class QualityController:
     level: int = 0
     good_streak: int = 0
+    up_after: int = UP_AFTER                       # good windows needed before stepping up
     min_rtt_ms: float | None = None                # lowest RTT seen on this connection
     history: list = field(default_factory=list)   # (verdict, level) per window, for logs/tests
 
@@ -97,7 +98,7 @@ class QualityController:
             self.good_streak = 0
         elif verdict == "good":
             self.good_streak += 1
-            if self.level > 0 and self.good_streak >= UP_AFTER:
+            if self.level > 0 and self.good_streak >= self.up_after:
                 self.level -= 1
                 self.good_streak = 0
         else:
@@ -126,13 +127,14 @@ class Pacer:
     first sees. Bursts are at most two messages; the long-run rate is `hz`."""
     CAPACITY = 2.0
 
-    def __init__(self):
-        self.tokens = self.CAPACITY
+    def __init__(self, capacity: float = CAPACITY):
+        self.capacity = capacity
+        self.tokens = capacity
         self.last = None
 
     def _refill(self, now: float, hz: float):
         if self.last is not None:
-            self.tokens = min(self.CAPACITY, self.tokens + (now - self.last) * hz)
+            self.tokens = min(self.capacity, self.tokens + (now - self.last) * hz)
         self.last = now
 
     def ready(self, now: float, hz: float) -> bool:
