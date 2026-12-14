@@ -37,6 +37,7 @@ CASES = {
     "test_session_queued_during_a_flush_is_not_overwritten": "session ends while an upload is running",
     "test_sessions_queued_at_the_same_time_are_all_kept": "25 sessions queued at the same moment",
     "test_corrupted_rejected_list_does_not_lose_a_rejected_session": "rejected-sessions file corrupted",
+    "test_reply_cut_off_by_a_server_crash_is_retried_not_a_crash": "server dies while sending its reply",
 }
 
 

@@ -112,7 +112,10 @@ def run_scenario(scenario, server, packager, token, n_sessions, downtime, rng):
     t0 = time.perf_counter()
 
     def upload():
-        result["out"] = run_one(packager, server.url, token, n_sessions, 10, max_flushes=6, retry_scale=1.0)
+        try:
+            result["out"] = run_one(packager, server.url, token, n_sessions, 10, max_flushes=6, retry_scale=1.0)
+        except Exception as e:                    # the device code crashed: record it, keep the experiment going
+            result["error"] = f"{type(e).__name__}: {e}"
 
     th = threading.Thread(target=upload)
     th.start()
@@ -135,6 +138,8 @@ def run_scenario(scenario, server, packager, token, n_sessions, downtime, rng):
         time.sleep(downtime)
         server.start()                            # back up, without the crash switch
     th.join()
+    if "out" not in result:
+        raise RuntimeError(f"device upload crashed: {result.get('error')}")
     uuids, counter, drain_s, flushes, remaining, n_rej = result["out"]
     if remaining:                                 # the app would flush again on its next trigger
         uuids2, c2, d2, f2, remaining, n_rej2 = run_one(packager, server.url, token, 0, 10, 6, 1.0)

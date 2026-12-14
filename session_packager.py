@@ -163,13 +163,18 @@ def _get_access_token(force: bool = False):
             json={"device_token": DEVICE_TOKEN},
             timeout=5,
         )
-    except (requests.exceptions.Timeout, requests.exceptions.ConnectionError):
+    except requests.exceptions.RequestException:
+        # any network failure, including a reply cut off half-way
         print("[packager] Server unreachable (login) - will retry")
         return None
 
     if r.status_code == 200:
-        body = r.json()
-        _access["token"] = body["access_token"]
+        try:
+            body = r.json()
+            _access["token"] = body["access_token"]
+        except (ValueError, KeyError, TypeError):
+            print("[packager] Unreadable login reply - will retry")
+            return None
         _access["expires_at"] = time.time() + float(body.get("expires_in", 900))
         return _access["token"]
 
@@ -247,13 +252,20 @@ def _try_send(payload: dict) -> bool:
     except requests.exceptions.Timeout:
         print("[packager] Timeout - will retry")
         return False
-    except requests.exceptions.ConnectionError:
+    except requests.exceptions.RequestException:
+        # server unreachable, or it went down while replying (the reply is
+        # cut off): the session may or may not be stored, so send it again;
+        # the server answers "duplicate" if it already has it
         print("[packager] Server unreachable - will retry")
         return False
 
     if r.status_code == 200:
-        results = r.json().get("results", [])
-        status = results[0].get("status") if results else None
+        try:
+            results = r.json().get("results", [])
+            status = results[0].get("status") if results else None
+        except (ValueError, AttributeError, IndexError, TypeError):
+            print("[packager] Unreadable reply - will retry")
+            return False
         if status in ("stored", "duplicate"):
             print(f"[packager] Server has it ({status})  "
                   f"uuid={payload.get('session_uuid')}")

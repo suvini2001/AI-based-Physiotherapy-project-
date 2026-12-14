@@ -179,3 +179,36 @@ def test_corrupted_rejected_list_does_not_lose_a_rejected_session(queue, monkeyp
     saved = json.loads((queue.parent / "rejected_queue.json").read_text(encoding="utf-8"))
     assert [x["session_uuid"] for x in saved] == [s["session_uuid"]]
     assert sp._load_queue() == []
+
+
+def test_reply_cut_off_by_a_server_crash_is_retried_not_a_crash(queue, monkeypatch):
+    """N13 found this: the server died while sending its reply, requests raised
+    ChunkedEncodingError, and the upload thread crashed. It must count as a
+    failed try, so the session is sent again (and answered "duplicate")."""
+    import requests
+
+    calls = {"n": 0}
+
+    class Reply:
+        status_code = 200
+
+        def json(self):
+            return {"results": [{"status": "duplicate"}]}
+
+    def post(url, **kw):
+        if url.endswith("/api/device/login"):
+            r = Reply(); r.json = lambda: {"access_token": "t", "expires_in": 900}; return r
+        calls["n"] += 1
+        if calls["n"] == 1:
+            raise requests.exceptions.ChunkedEncodingError("Connection broken: reset by peer")
+        return Reply()
+
+    monkeypatch.setattr(sp.requests, "post", post)
+    monkeypatch.setattr(sp, "DEVICE_TOKEN", "test-device")
+    if hasattr(sp, "_reset_auth"):
+        sp._reset_auth()
+    s = make()
+    sp._enqueue(dict(s))
+    sp.flush_queue()                              # must not raise
+    assert calls["n"] == 2                        # first try cut off, second answered
+    assert sp._load_queue() == []
