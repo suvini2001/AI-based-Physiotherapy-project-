@@ -3,6 +3,7 @@ import time
 import pytest
 from test_web_api import client, register, headers, clinician
 import ai_adapter
+import ai_routes
 from ai_adapter import adapter, AIError
 from models import Session as SessionModel, Rep, Fault
 
@@ -31,7 +32,9 @@ def fake_runtime(monkeypatch):
     monkeypatch.setenv('AI_PYTHON', '/explicit-test-runtime')
     monkeypatch.setattr(ai_adapter, 'Worker', FixtureWorker)
     monkeypatch.setattr(adapter, 'status', lambda: {'available': True})
-    yield
+    dispatches = []                       # sessions sent to the n8n agents
+    monkeypatch.setattr(ai_routes, 'send_session_event', dispatches.append)
+    yield dispatches
     adapter.shutdown()
 
 
@@ -93,6 +96,7 @@ def test_save_is_server_owned_atomic_idempotent_and_history_visible(client, fake
     second = client.post(url, headers=headers(account))
     assert first.json() == second.json()
     assert first.json()['total_reps'] == 1
+    assert fake_runtime == [first.json()['session_id']]   # sent to the agents exactly once
     with client.db_factory() as db:
         assert db.query(SessionModel).count() == 1
         assert db.query(Rep).count() == 1
@@ -180,6 +184,7 @@ def test_self_selected_practice_needs_no_prescription_and_is_saved_as_practice(c
     auth = headers(clinician(client))
     listed = client.get(f"/api/patients/{account['patient']['id']}/sessions", headers=auth).json()
     assert listed[0]['practice'] is True
+    assert fake_runtime == []             # practice is never sent to the agents
 
 
 def test_self_selected_start_returns_prescription_and_summary(client, fake_runtime):
