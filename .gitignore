@@ -24,6 +24,7 @@ data/fit3d/
 data/calib_pairs_fit3d.npz
 data/calib_pairs_all.npz
 data/population_curve_fit3d.json
+
 # Local web development credentials, environments, and private artifacts
 .venv-web/
 .env
@@ -36,6 +37,8 @@ data/population_curve_fit3d.json
 *.log
 offline_queue.json
 .pytest_cache/
+*.bak*
+project/.local-ai-cache/
 
 # Browser test artifacts
 dashboard/test-results/
