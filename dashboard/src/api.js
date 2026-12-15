@@ -72,6 +72,13 @@ export const api = {
     cachedGet(`summary/${patientId}`, () => axios.get(`${BASE}/api/patients/${patientId}/summary`, { headers: authHeaders() })),
   getReplay: (sessionId) =>
     cachedGet(`replay/${sessionId}`, () => axios.get(`${BASE}/api/sessions/${sessionId}/replay`, { headers: authHeaders() })),
+
+  // Agent reporting layer: the physiotherapist reads the agents' insights for a
+  // session and approves, edits or rejects the coaching draft.
+  getInsights: (sessionId) =>
+    axios.get(`${BASE}/api/sessions/${sessionId}/insights`, { headers: authHeaders() }),
+  reviewCoaching: (insightId, data) =>
+    axios.post(`${BASE}/api/insights/${insightId}/review`, data, { headers: authHeaders() }),
 }
 /** 'patient:<id>' from the signed-in patient's token (the id the server put in it). */
 export function patientOwner() {
@@ -116,4 +123,6 @@ export const patientApi = {
   prescription: (haveVersion) => patientCached('prescription', () => patientClient.get('/patient/me/prescription', { params: haveVersion != null ? { have_version: haveVersion } : {} })),
   finishSession: (aiSessionId) => patientClient.post(`/patient/me/ai-sessions/${aiSessionId}/finish`, null, { timeout: 30000 }),
   liveTicket: () => patientClient.post('/patient/me/ws-ticket'),
+  // Only coaching the physiotherapist approved; { message: null } until then.
+  getCoaching: () => patientCached('coaching', () => patientClient.get('/patient/me/coaching')),
 }

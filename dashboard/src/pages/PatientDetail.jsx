@@ -8,6 +8,7 @@ import { api } from '../api'
 import PatientExerciseHistory from '../components/PatientExerciseHistory'
 import AdherenceCalendar from '../components/AdherenceCalendar'
 import SkeletonReplay from '../components/SkeletonReplay'
+import AgentInsights from '../components/AgentInsights'
 
 const COLORS = { good: '#0B7A6F', warn: '#D97706', bad: '#DC2626' }
 
@@ -383,6 +384,11 @@ export default function PatientDetail() {
               </div>
 
               <FeedbackPanel key={`fb-${selectedSession.id}`} session={selectedSession} onSaved={handleFeedbackSaved} />
+
+              {/* Practice sessions are never sent to the agents, so they have no insights. */}
+              {!selectedSession.practice && (
+                <AgentInsights key={`ai-${selectedSession.id}`} sessionId={selectedSession.id} />
+              )}
 
               {reps.length > 0 && (
                 <div className="bg-white border border-line rounded-2xl p-6">

@@ -13,7 +13,7 @@ import datetime
 from pathlib import Path
 from typing import List, Optional
 
-from fastapi import APIRouter, Depends, HTTPException, Header, Request
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Header, Request
 from pydantic import BaseModel, Field
 from sqlalchemy.exc import IntegrityError
 from jose import JWTError, jwt
@@ -123,12 +123,18 @@ class SyncRequest(BaseModel):
 
 
 @router.post("/api/sync")
-def sync(body: SyncRequest, patient_id: int = Depends(current_patient_id), db=Depends(get_db)):
+def sync(body: SyncRequest, background_tasks: BackgroundTasks,
+         patient_id: int = Depends(current_patient_id), db=Depends(get_db)):
     results = []
+    dispatch = []                     # newly stored sessions, sent to the agents after commit
     for s in body.sessions:
         existing = db.query(SessionModel).filter(
             SessionModel.session_uuid == s.session_uuid).first()
         if existing is not None:
+            # Another patient's session never counts as "already stored" for this one,
+            # and its id is not revealed.
+            if existing.patient_id != patient_id:
+                raise HTTPException(409, "Session identifier conflict")
             results.append({"session_uuid": s.session_uuid, "status": "duplicate",
                             "session_id": existing.id})
             continue
@@ -160,14 +166,21 @@ def sync(body: SyncRequest, patient_id: int = Depends(current_patient_id), db=De
         except IntegrityError:                # a concurrent upload won the race
             dup = db.query(SessionModel).filter(
                 SessionModel.session_uuid == s.session_uuid).first()
+            if dup is not None and dup.patient_id != patient_id:
+                raise HTTPException(409, "Session identifier conflict")
             results.append({"session_uuid": s.session_uuid, "status": "duplicate",
                             "session_id": dup.id if dup else None})
             continue
 
         results.append({"session_uuid": s.session_uuid, "status": "stored",
                         "session_id": sess.id})
+        dispatch.append(sess.id)
 
     db.commit()
+    # Same seam as the browser path: each newly stored session goes to the n8n agents.
+    from agents_integration import send_session_event
+    for sid in dispatch:
+        background_tasks.add_task(send_session_event, sid)
     return {"results": results}
 
 

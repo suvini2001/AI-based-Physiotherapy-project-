@@ -15,6 +15,7 @@ export default function PatientSession() {
   const [lastSession, setLastSession] = useState(null)
   const [error, setError] = useState('')
   const [feedback, setFeedback] = useState(null)
+  const [coaching, setCoaching] = useState(null)   // agent coaching, shown only once the physio approved it
   const sync = usePatientSync()       // uploads anything left on this device (app open, online, every 60 s)
   useEffect(() => {
     let active = true
@@ -22,6 +23,15 @@ export default function PatientSession() {
       if (active) setFeedback(data.feedback)
     }).catch(() => {})
     return () => { active = false }
+  }, [])
+  useEffect(() => {
+    let on = true
+    const load = () => patientApi.getCoaching()
+      .then(({ data }) => { if (on) setCoaching(data?.message || null) })
+      .catch(() => {})
+    load()
+    const t = setInterval(load, 15000)
+    return () => { on = false; clearInterval(t) }
   }, [])
   useEffect(() => {
     let active = true
@@ -146,6 +156,13 @@ export default function PatientSession() {
                 Today's goal: {feedback.next_target_reps} reps
               </p>
             )}
+          </section>
+        )}
+
+        {coaching && (
+          <section className="rounded-3xl border border-line bg-white p-5">
+            <p className="text-xs font-semibold uppercase tracking-wider text-muted">Coaching tip, approved by your physiotherapist</p>
+            <p className="mt-2 whitespace-pre-wrap text-[15px] leading-relaxed text-ink">{coaching}</p>
           </section>
         )}
 

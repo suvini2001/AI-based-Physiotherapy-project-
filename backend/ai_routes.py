@@ -4,7 +4,7 @@ from datetime import datetime, timezone
 import json
 from typing import Literal
 
-from fastapi import Depends, HTTPException, Request
+from fastapi import BackgroundTasks, Depends, HTTPException, Request
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.orm import Session
@@ -14,6 +14,7 @@ from ai_adapter import adapter, AIError, MAX_FRAME_BYTES
 from models import Patient, Prescription, Session as SessionModel, Rep, Fault
 from live import hub
 import replay
+from agents_integration import send_session_event
 
 
 class StartAI(BaseModel):
@@ -92,7 +93,8 @@ def install_ai_routes(app, current_patient, current_physio, get_db, latest_presc
         return adapter.discard(session_id, patient.id)
 
     @app.post('/patient/me/ai-sessions/{session_id}/finish')
-    def finish(session_id: str, patient: Patient = Depends(current_patient), db: Session = Depends(get_db)):
+    def finish(session_id: str, background_tasks: BackgroundTasks, patient: Patient = Depends(current_patient),
+               db: Session = Depends(get_db)):
         with adapter.owned(session_id, patient.id, wait=True) as entry:
             if entry.saved_id is not None:
                 return {'saved': True, 'practice': bool(entry.prescription.get('self_selected')),
@@ -137,7 +139,10 @@ def install_ai_routes(app, current_patient, current_physio, get_db, latest_presc
             except OSError:
                 pass            # the session is saved; only the replay is missing
             # Practice sessions are saved too; raw_json carries prescription.self_selected=True,
-            # which the clinician dashboard shows as "Practice".
+            # which the clinician dashboard shows as "Practice". Only prescribed sessions go to
+            # the n8n agents (they draft the summary and coaching the physiotherapist reviews).
+            if not entry.prescription.get('self_selected'):
+                background_tasks.add_task(send_session_event, saved.id)
             return {'saved': True, 'practice': bool(entry.prescription.get('self_selected')),
                     'session_id': saved.id, 'total_reps': summary['total_reps'],
                     'summary': result_summary(summary)}
