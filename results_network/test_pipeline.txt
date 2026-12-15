@@ -1,0 +1,57 @@
+﻿.....s...............................F............................F..... [ 30%]
+........................................................................ [ 61%]
+.................................................................sss.... [ 92%]
+.s.s.............                                                        [100%]
+================================== FAILURES ===================================
+________ test_dtw_regression_true_curl_scores_higher_than_2d_collapse _________
+
+    def test_dtw_regression_true_curl_scores_higher_than_2d_collapse():
+        import numpy as np
+        from assessment.dtw import load_template, dtw_score
+        template = load_template('template.json')
+        true_curl = list(np.linspace(160, 40, 30)) + list(np.linspace(40, 160, 30))
+        collapsed = list(np.linspace(150, 5, 30)) + list(np.linspace(5, 150, 30))
+        score_true = dtw_score(true_curl, template)
+        score_col = dtw_score(collapsed, template)
+>       assert score_true > 70.0, f"True curl should score > 70, got {score_true}"
+E       AssertionError: True curl should score > 70, got 11.9
+E       assert 11.9 > 70.0
+
+tests\test_assessment.py:79: AssertionError
+__________________ test_shipped_template_is_marked_synthetic __________________
+
+    def test_shipped_template_is_marked_synthetic():
+        t = load_template("template.json")
+        if t.get("calibrated"):
+            assert "synthetic" not in t["recorded_by"]
+>           assert t["n_people"] >= 3
+E           assert 1 >= 3
+
+tests\test_dtw.py:71: AssertionError
+============================== warnings summary ===============================
+.venv\Lib\site-packages\fastapi\telemetry\_api.py:10
+  D:\Projects\AI-based-Physiotherapy-project-\.venv\Lib\site-packages\fastapi\telemetry\_api.py:10: DeprecationWarning: The opentelemetry._logs module is deprecated since version 1.46.0 and will be removed in a future release. Use opentelemetry.logs instead.
+    from opentelemetry._logs import Logger, LoggerProvider, SeverityNumber
+
+.venv\Lib\site-packages\fastapi\testclient.py:1
+  D:\Projects\AI-based-Physiotherapy-project-\.venv\Lib\site-packages\fastapi\testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+    from starlette.testclient import TestClient as TestClient  # noqa
+
+tests/test_packager_sync.py: 3 warnings
+tests/test_prescription_versions.py: 45 warnings
+  D:\Projects\AI-based-Physiotherapy-project-\.venv\Lib\site-packages\sqlalchemy\sql\schema.py:4362: DeprecationWarning: datetime.datetime.utcnow() is deprecated and scheduled for removal in a future version. Use timezone-aware objects to represent datetimes in UTC: datetime.datetime.now(datetime.UTC).
+    return util.wrap_callable(lambda ctx: fn(), fn)  # type: ignore[call-arg, no-any-return, no-untyped-call]  # noqa: E501
+
+tests/test_packager_sync.py::test_offline_queue_arrives_without_loss_or_duplicates
+tests/test_packager_sync.py::test_post_after_flush_is_not_duplicated
+tests/test_prescription_versions.py::test_old_sessions_keep_the_old_version
+tests/test_prescription_versions.py::test_sync_without_a_version_still_works
+tests/test_prescription_versions.py::test_bad_version_is_refused
+  D:\Projects\AI-based-Physiotherapy-project-\tests\..\backend\sync.py:85: DeprecationWarning: datetime.datetime.utcnow() is deprecated and scheduled for removal in a future version. Use timezone-aware objects to represent datetimes in UTC: datetime.datetime.now(datetime.UTC).
+    dev.last_seen_at = datetime.datetime.utcnow()
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ===========================
+FAILED tests/test_assessment.py::test_dtw_regression_true_curl_scores_higher_than_2d_collapse
+FAILED tests/test_dtw.py::test_shipped_template_is_marked_synthetic - assert ...
+2 failed, 225 passed, 7 skipped, 55 warnings in 7.92s

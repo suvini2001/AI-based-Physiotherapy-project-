@@ -1,0 +1,71 @@
+﻿..........sss.sFF..............................................s........ [ 76%]
+......................                                                   [100%]
+================================== FAILURES ===================================
+_________________________ test_jpeg_bounds_and_format _________________________
+
+    def test_jpeg_bounds_and_format():
+        encoded = cv2.imencode('.jpg', np.zeros((480, 640, 3), np.uint8))[1].tobytes()
+>       assert decode_frame(base64.b64encode(encoded)).shape == (480, 640, 3)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+backend\tests\test_ai_worker.py:38: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+encoded = b'/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAIBAQEBAQIBAQECAgICAgQDAgICAgUEBAMEBgUGBgYFBgYGBwkIBgcJBwYGCAsICQoKCgoKBggLDAsKDAkK...KKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKAP/Z'
+
+    def decode_frame(encoded):
+        import numpy as np
+        import cv2
+>       from PIL import Image
+E       ModuleNotFoundError: No module named 'PIL'
+
+backend\ai_worker.py:52: ModuleNotFoundError
+___________ test_real_geometry_calibration_counting_and_no_pose_gap ___________
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x000001A86FCBC6B0>
+
+    def test_real_geometry_calibration_counting_and_no_pose_gap(monkeypatch):
+        # Unit fixture: synthetic landmarks exercise real shoulder geometry/FSM/scoring.
+        # Not camera evidence and never written to the application database.
+>       import pose.landmarks
+
+backend\tests\test_ai_worker.py:47: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+pose\__init__.py:2: in <module>
+    from .landmarks import LandmarkExtractor
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+    import cv2
+    import numpy as np
+>   import mediapipe as mp
+E   ModuleNotFoundError: No module named 'mediapipe'
+
+pose\landmarks.py:3: ModuleNotFoundError
+============================== warnings summary ===============================
+.venv\Lib\site-packages\fastapi\telemetry\_api.py:10
+  D:\Projects\AI-based-Physiotherapy-project-\.venv\Lib\site-packages\fastapi\telemetry\_api.py:10: DeprecationWarning: The opentelemetry._logs module is deprecated since version 1.46.0 and will be removed in a future release. Use opentelemetry.logs instead.
+    from opentelemetry._logs import Logger, LoggerProvider, SeverityNumber
+
+.venv\Lib\site-packages\fastapi\testclient.py:1
+  D:\Projects\AI-based-Physiotherapy-project-\.venv\Lib\site-packages\fastapi\testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+    from starlette.testclient import TestClient as TestClient  # noqa
+
+backend/tests/test_ai_api.py: 39 warnings
+backend/tests/test_contracts.py: 5 warnings
+backend/tests/test_doctor_history.py: 5 warnings
+backend/tests/test_live_channel.py: 22 warnings
+backend/tests/test_network_week3_6.py: 19 warnings
+backend/tests/test_web_api.py: 5 warnings
+  D:\Projects\AI-based-Physiotherapy-project-\.venv\Lib\site-packages\sqlalchemy\sql\schema.py:4362: DeprecationWarning: datetime.datetime.utcnow() is deprecated and scheduled for removal in a future version. Use timezone-aware objects to represent datetimes in UTC: datetime.datetime.now(datetime.UTC).
+    return util.wrap_callable(lambda ctx: fn(), fn)  # type: ignore[call-arg, no-any-return, no-untyped-call]  # noqa: E501
+
+backend/tests/test_contracts.py: 1 warning
+backend/tests/test_network_week3_6.py: 10 warnings
+  D:\Projects\AI-based-Physiotherapy-project-\backend\sync.py:85: DeprecationWarning: datetime.datetime.utcnow() is deprecated and scheduled for removal in a future version. Use timezone-aware objects to represent datetimes in UTC: datetime.datetime.now(datetime.UTC).
+    dev.last_seen_at = datetime.datetime.utcnow()
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ===========================
+FAILED backend/tests/test_ai_worker.py::test_jpeg_bounds_and_format - ModuleN...
+FAILED backend/tests/test_ai_worker.py::test_real_geometry_calibration_counting_and_no_pose_gap
+2 failed, 87 passed, 5 skipped, 108 warnings in 18.94s

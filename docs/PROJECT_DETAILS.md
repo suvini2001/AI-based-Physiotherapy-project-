@@ -101,7 +101,7 @@ The following are reported research results from the original README, model meta
 | Elbow population curve, side-on comparison | 15.8° MAE | Original README; same comparison reported with ML at 11.5° |
 | Elbow per-person gain | 4.4°; 13/16 recordings; p = 0.051 | Original README; not significant at conventional 0.05 threshold |
 | Shoulder E3 median MAE | Front 5.56°; profile 9.11° | Shoulder model metadata; front curve was selected by preregistered rule, ML deployed for consistency |
-| Offline sync E4 | Earlier run failed: 20 expected new sessions, zero on server after run | `project/experiments/e4_results.json` (26 Nov 2026); sync integration since updated, but no new passing result is committed |
+| Offline sync E4 | Passed: 20 of 20 sessions on the server, 0 lost, 0 duplicates, queue empty after flush (5 duplicate uploads, 3 lost replies and an expired token handled) | `experiments/e4_results.json` and `experiments/e4_write_up.md` (run 12 Dec 2026, local server, fictional data). The 26 Nov failure in `project/experiments/e4_results.json` came from the old harness |
 
 Relevant research artifacts: `project/traning notebooks/04b_expanding_compare.ipynb`, `S02_shoulder_compare_train.ipynb`, `rehab24_validation_v4.ipynb`, model `.txt.json` metadata and original E4 experiment files. Report precise dataset split, metric definitions and evaluation caveats alongside final results. A fresh local test run and independent reproducibility check are still required.
 
@@ -132,7 +132,7 @@ Perception validation is a separate track: count error, angle MAE, FPS, valid-fr
 | Multi-agent pipeline | Webhook, four LLM agents, structured parsers and final gate connected to callback in the primary export |
 | Agent result persistence and clinician review | Callback, insights storage, review UI and patient-approved feedback routes connected |
 | Desktop offline synchronization | Client and router connected; post-commit agent dispatch added; optional router disabled by default |
-| Networking validation | Updated E4 harness; earlier failed result remains; correct harness and rerun |
+| Networking validation | E4 passed on 12 Dec 2026; live-monitoring, sync, auth, crash-recovery and queue experiments saved in `results_network/` (local server, emulated links); deployed-server and real-network runs still to do |
 | Agent failure handling | Three dispatch attempts by default; durable recovery not implemented |
 | Fair single-agent/human benchmark | Planned; no completed results asserted |
 | Reproducible launch | Backend entry point present; configure separate web/AI/n8n services and verify from fresh clone |
