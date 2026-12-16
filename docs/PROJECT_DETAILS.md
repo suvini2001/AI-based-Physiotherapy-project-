@@ -56,7 +56,7 @@ The local webcam path processes raw frames on the device. The isolated browser d
 
 ### 4.3 Agent architecture and communication
 
-The primary live workflow is `project/agents/workflows/PhysioTrack Integration — session-completed (real agents).json`. Its export is marked active and the source-level connections cover the entire analysis and review path:
+The primary live workflow is `agents/workflows/PhysioTrack Integration — session-completed (real agents).json`. Its export is marked active and the source-level connections cover the entire analysis and review path:
 
 ```mermaid
 flowchart TD
@@ -103,7 +103,7 @@ The following are reported research results from the original README, model meta
 | Shoulder E3 median MAE | Front 5.56°; profile 9.11° | Shoulder model metadata; front curve was selected by preregistered rule, ML deployed for consistency |
 | Offline sync E4 | Passed: 20 of 20 sessions on the server, 0 lost, 0 duplicates, queue empty after flush (5 duplicate uploads, 3 lost replies and an expired token handled) | `experiments/e4_results.json` and `experiments/e4_write_up.md` (run 12 Dec 2026, local server, fictional data). The 26 Nov failure in `project/experiments/e4_results.json` came from the old harness |
 
-Relevant research artifacts: `project/traning notebooks/04b_expanding_compare.ipynb`, `S02_shoulder_compare_train.ipynb`, `rehab24_validation_v4.ipynb`, model `.txt.json` metadata and original E4 experiment files. Report precise dataset split, metric definitions and evaluation caveats alongside final results. A fresh local test run and independent reproducibility check are still required.
+Relevant research artifacts: `notebooks/training/04b_expanding_compare.ipynb`, `S02_shoulder_compare_train.ipynb`, `rehab24_validation_v4.ipynb`, model `.txt.json` metadata and original E4 experiment files. Report precise dataset split, metric definitions and evaluation caveats alongside final results. A fresh local test run and independent reproducibility check are still required.
 
 ## 6. Comparative evaluation plan
 
@@ -155,8 +155,8 @@ See [README](../README.md) for installation and [Workflow](Workflow.md) for exac
 
 - Original implementation: https://github.com/suvini2001/AI-based-Physiotherapy-project- (main `2bb5a757377e9bcc8ecfb30c1b4694000121d080`): README, configuration, model metadata, agent exports/contracts, backend code, web demo documentation and E4 results.
 - Competition repository: https://github.com/suvini2001/Kinetiq-peradeniya (main `b44e78534bf970fd69e4f687dd8cf698f248e115`).
-- Current integration evidence: `project/backend/ai_routes.py`, `agents_integration.py`, `sync.py`, `project/session_packager.py`, the main n8n integration export, `project/dashboard/src/components/AgentInsights.jsx` and the E4 experiment.
+- Current integration evidence: `backend/ai_routes.py`, `agents_integration.py`, `sync.py`, `session_packager.py`, the main n8n integration export, `project/dashboard/src/components/AgentInsights.jsx` and the E4 experiment.
 - Supplied final proposal: `PhysioAI_KinetiQ_Final_Proposal_Updated(1).pdf`, pages 2–10, including its references and planned evaluation.
-- Dataset terms: `project/data/README.md`; REHAB24-6 DOI `10.5281/zenodo.13305826`.
+- Dataset terms: `data/README.md`; REHAB24-6 DOI `10.5281/zenodo.13305826`.
 
 Documentation is based on static source inspection of the competition repository and the supplied proposal; the complete system and experimental results were not independently rerun.
