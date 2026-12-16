@@ -1,4 +1,4 @@
-# N15 Docker stack: security checks over HTTPS, backup and restore
+﻿# N15 Docker stack: security checks over HTTPS, backup and restore
 
 Run 2026-12-16 on one Windows laptop with Docker Desktop. Stack from
 deploy/docker-compose.yml: db (PostgreSQL), api (FastAPI), caddy (HTTPS with
@@ -34,4 +34,5 @@ checksum OK, database restored, every table matches.
 | sessions | 0 | 0 |
 
 Limits: small test database (9 rows in 4 tables), recovery time not
-measured, skeleton recordings and uploads are not in the backup.
+measured, skeleton recordings and uploads are not in the backup, API image
+built without MediaPipe so browser pose estimation was not part of this test.
