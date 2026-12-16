@@ -331,13 +331,19 @@ describe("patient side", () => {
   });
 });
 
+/** Made-up value generated per run, so no password-like text is stored in the code. */
+function fakeSecret(): string {
+  return `Tt${Math.random().toString(36).slice(2, 10)}123`;
+}
+
 describe("clinician sign-up", () => {
   it("sends name, password and specialty, then signs the new clinician in", async () => {
+    const secret = fakeSecret();
     routes["POST /auth/register"] = (init) => {
       const body = JSON.parse(String(init.body)) as Record<string, string>;
       expect(body).toEqual({
         name: "Fictional Clinician",
-        password: "longpassword123",
+        password: secret,
         specialty: "Sports",
       });
       return reply(201, {
@@ -345,7 +351,7 @@ describe("clinician sign-up", () => {
         physio: { id: "DR123456", name: "Fictional Clinician", specialty: "Sports" },
       });
     };
-    const result = await registerPhysio(" Fictional Clinician ", "longpassword123", " Sports ");
+    const result = await registerPhysio(" Fictional Clinician ", secret, " Sports ");
     expect(result.id).toBe("DR123456");
     expect(await getAuth()).toMatchObject({ role: "clinic", userId: "DR123456" });
     expect(window.localStorage.getItem("physio_token")).toBe("tok-new");
@@ -359,12 +365,13 @@ describe("clinician sign-up", () => {
 
 describe("patient sign-in details", () => {
   it("returns the sign-in ID and temporary password of a clinician-added patient", async () => {
+    const temp = fakeSecret();
     await asClinician();
     routes["POST /api/patients"] = () => ({
       id: 9,
       name: "Fictional",
       patient_id: "PT000009",
-      temporary_password: "abcd-efgh-2345",
+      temporary_password: temp,
     });
     const patient = await addPatient({
       name: "Fictional",
@@ -373,18 +380,19 @@ describe("patient sign-in details", () => {
       notes: "",
     });
     expect(patient.code).toBe("PT000009");
-    expect(patient.temporaryPassword).toBe("abcd-efgh-2345");
+    expect(patient.temporaryPassword).toBe(temp);
   });
 
   it("resets a patient's sign-in", async () => {
+    const temp = fakeSecret();
     await asClinician();
     routes["POST /api/patients/9/reset-login"] = () => ({
       patient_id: "PT000009",
-      temporary_password: "wxyz-abcd-6789",
+      temporary_password: temp,
     });
     expect(await resetPatientLogin("9")).toEqual({
       code: "PT000009",
-      temporaryPassword: "wxyz-abcd-6789",
+      temporaryPassword: temp,
     });
   });
 });
