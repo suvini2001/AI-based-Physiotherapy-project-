@@ -84,7 +84,4 @@ uploads_chunks/
 backend/replays/
 backend/uploads_chunks/
 results_network/n7_server_frame_log.csv
-
-# generated / local
-agents/eval/config.ada.yaml
-/how *.env
+caddy-root.crt

@@ -34,10 +34,15 @@ services:
       LIVE_LOG_PATH: /data/logs/live_frame_log.csv
       TRUST_PROXY: "1"            # behind Caddy: client address from X-Forwarded-For (rate limits)
       DEPLOYED: "1"
+      BACKUP_PASSWORD: ${BACKUP_PASSWORD}
+      BACKUP_DIR: /data/backups
+      BACKUP_DIR_2: /data/backups2
     volumes:
       - "upload_data:/data/uploads"
       - "replay_data:/data/replays"
       - "log_data:/data/logs"
+      - "backup_data:/data/backups"
+      - "backup2_data:/data/backups2"
     depends_on:
       db: { condition: service_healthy }
     expose: [ "8000" ]
@@ -59,4 +64,4 @@ services:
     depends_on: [ api ]
     restart: unless-stopped
 
-volumes: { db_data: {}, upload_data: {}, replay_data: {}, log_data: {}, caddy_data: {}, caddy_config: {} }
+volumes: { db_data: {}, upload_data: {}, replay_data: {}, log_data: {}, caddy_data: {}, caddy_config: {}, backup_data: {}, backup2_data: {} }
