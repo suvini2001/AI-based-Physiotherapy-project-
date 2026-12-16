@@ -99,9 +99,13 @@ device_login_limiter = LoginLimiter(
     "device", _env_int("RATE_DEVICE_PER_MIN", 10), _env_int("RATE_DEVICE_FAIL_PER_15MIN", 5))
 password_login_limiter = LoginLimiter(
     "password", _env_int("RATE_LOGIN_PER_MIN", 10), _env_int("RATE_LOGIN_FAIL_PER_15MIN", 8))
+# Open clinician sign-up: a few accounts per address per minute is plenty.
+clinician_signup_limiter = LoginLimiter(
+    "clinician-signup", _env_int("RATE_SIGNUP_PER_MIN", 3), _env_int("RATE_SIGNUP_FAIL_PER_15MIN", 20))
 
 
 def reset_all():
     """For tests."""
     device_login_limiter.reset()
     password_login_limiter.reset()
+    clinician_signup_limiter.reset()

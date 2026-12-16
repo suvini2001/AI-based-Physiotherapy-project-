@@ -1,16 +1,29 @@
-# React + Vite
+# PhysioAI
 
-This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
+**Small steps. Meaningful progress.**
+Your physiotherapy journey, supported by technology and guided by your physiotherapist.
 
-Currently, two official plugins are available:
+PhysioAI is a research prototype for guided home physiotherapy with physiotherapist-reviewed guidance. It is **not a medical device**. All patient records are fictional, movement tracking is simulated, and data is stored only in the browser.
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+## Portals
 
-## React Compiler
+- **Patient portal** (`/patient`) — today’s prescribed exercise, three-step camera setup, live exercise with simulated tracking, session summary, progress and approved messages.
+- **Physiotherapist portal** (`/clinic`) — overview, patients, patient records and prescriptions, AI-assisted session review (human approval required), simulated live monitor, printable A4 reports and the audit log.
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+Demo access is available on both sign-in pages. Manual demo sign-in: `PT1042 / PhysioDemo2026` (patient) and `DR001 / ClinicDemo2026` (physiotherapist).
 
-## Expanding the Oxlint configuration
+## Development
 
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and Oxlint's TypeScript related rules in your project.
+```sh
+npm install    # or: bun install
+npm run dev
+npm run build
+npm run lint
+npm run test
+```
+
+Stack: React 19, TypeScript, TanStack Start/Router, Tailwind CSS v4, Radix UI, Lucide, Recharts, Vite, PWA.
+
+## Design system
+
+All colour, radius, shadow and type decisions live in `src/styles.css` as tokens. Shared building blocks (brand, page headers, status badges, metric cards, empty/error/loading states, step indicator, notices) are in `src/components/shared.tsx`; buttons and form controls in `src/components/ui/button.tsx`; the accessible dialog in `src/components/modal.tsx`. Imagery is registered in `src/lib/images.ts` — see `ASSET_CREDITS.md`.
