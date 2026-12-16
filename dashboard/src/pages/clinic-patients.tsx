@@ -16,6 +16,7 @@ import {
 } from "@/components/shared";
 import { Button, inputStyles, labelStyles } from "@/components/ui/button";
 import { Modal } from "@/components/modal";
+import { LoginDetails } from "@/components/login-details";
 import { cn } from "@/lib/utils";
 
 const statusLabels: Record<string, string> = {
@@ -239,7 +240,7 @@ export function ClinicPatientsPage() {
                           </div>
                         </td>
                         <td className="tabular px-5 py-4 text-sm text-muted-foreground">
-                          {s.patient.id}
+                          {s.patient.code ?? "No sign-in yet"}
                         </td>
                         <td className="px-5 py-4">
                           {s.prescription ? (
@@ -309,7 +310,7 @@ export function ClinicPatientsPage() {
                         <div className="min-w-0 flex-1">
                           <p className="font-semibold">{s.patient.name}</p>
                           <p className="text-sm text-muted-foreground">
-                            {s.patient.id} ·{" "}
+                            {s.patient.code ?? "No sign-in yet"} ·{" "}
                             {s.prescription
                               ? EXERCISE_LABELS[s.prescription.exercise]
                               : "Not prescribed"}
@@ -345,7 +346,10 @@ export function ClinicPatientsPage() {
         <Modal
           title="Add a patient"
           description="Use fictional details only. You can add a prescription after registration."
-          onClose={() => setAddOpen(false)}
+          onClose={() => {
+            setAddOpen(false);
+            query.retry();
+          }}
         >
           <AddPatientForm
             onSaved={() => {
@@ -366,20 +370,35 @@ function AddPatientForm({ onSaved }: { onSaved: () => void }) {
   const [notes, setNotes] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [created, setCreated] = useState<{ code: string; password: string } | null>(null);
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     setBusy(true);
     setError("");
     try {
       const patient = await addPatient({ name, dob, language, notes });
-      toast.success(`Patient added: ${patient.id}`);
-      onSaved();
+      if (patient.code && patient.temporaryPassword) {
+        setCreated({ code: patient.code, password: patient.temporaryPassword });
+      } else {
+        toast.success(`Patient added: ${patient.name}`);
+        onSaved();
+      }
     } catch (r) {
       setError(r instanceof Error ? r.message : "Could not add patient");
     } finally {
       setBusy(false);
     }
   };
+  if (created)
+    return (
+      <div className="space-y-4">
+        <p className="font-semibold text-heading">{name.trim()} has been added.</p>
+        <LoginDetails code={created.code} password={created.password} />
+        <Button className="w-full" onClick={onSaved}>
+          Done
+        </Button>
+      </div>
+    );
   return (
     <form className="space-y-4" onSubmit={(e) => void submit(e)} noValidate>
       <div>

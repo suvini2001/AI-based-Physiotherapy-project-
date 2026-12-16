@@ -841,14 +841,22 @@ def create_patient(
     db: Session = Depends(get_db),
     physio=Depends(get_current_physio),
 ):
+    name = str(data.get("name") or "").strip()
+    if not name:
+        raise HTTPException(status_code=400, detail="Name is required")
+    # A clinician-added patient gets a sign-in ID and a temporary password,
+    # returned once so the clinician can hand them over.
+    temporary_password = new_temporary_password()
     p = Patient(
-        name=data["name"],
+        name=name,
         dob=data.get("dob"),
         notes=data.get("notes"),
+        password_hash=hash_patient_password(temporary_password),
     )
 
     db.add(p)
     db.flush()
+    p.patient_id = unused_patient_code(db)
     ensure_assignment(db, physio["id"], p.id)   # the creating clinician looks after them
     db.commit()
     db.refresh(p)
@@ -856,6 +864,55 @@ def create_patient(
     return {
         "id": p.id,
         "name": p.name,
+        "patient_id": p.patient_id,
+        "temporary_password": temporary_password,
+    }
+
+
+def new_temporary_password() -> str:
+    """12+ characters with letters and digits, easy to read out (no 0/O, 1/l)."""
+    letters = "abcdefghjkmnpqrstuvwxyz"
+    digits = "23456789"
+    word = "".join(secrets.choice(letters) for _ in range(8))
+    return f"{word[:4]}-{word[4:]}-{''.join(secrets.choice(digits) for _ in range(4))}"
+
+
+def unused_patient_code(db: Session) -> str:
+    for _ in range(20):
+        code = "PT" + str(secrets.randbelow(1000000)).zfill(6)
+        if not db.query(Patient.id).filter(Patient.patient_id == code).first():
+            return code
+    raise HTTPException(status_code=500, detail="Could not create a patient ID. Please try again.")
+
+
+@app.post("/api/patients/{patient_id}/reset-login")
+def reset_patient_login(
+    patient_id: int,
+    db: Session = Depends(get_db),
+    physio=Depends(get_current_physio),
+):
+    """Give a patient a new temporary password (and a sign-in ID if they have none).
+    Only a clinician assigned to the patient may do this; a patient nobody looks
+    after yet is assigned to the clinician who resets it."""
+    patient = db.query(Patient).filter(Patient.id == patient_id).first()
+    if patient is None:
+        raise HTTPException(status_code=404, detail="Patient not found")
+    anyone_assigned = db.query(PhysioPatient.id).filter(
+        PhysioPatient.patient_id == patient.id).first() is not None
+    if anyone_assigned and not is_assigned(db, physio["id"], patient.id):
+        raise HTTPException(status_code=403, detail="Only this patient's physiotherapist can reset their sign-in")
+    temporary_password = new_temporary_password()
+    if not patient.patient_id:
+        patient.patient_id = unused_patient_code(db)
+    patient.password_hash = hash_patient_password(temporary_password)
+    ensure_assignment(db, physio["id"], patient.id)
+    audit(db, physio_id=physio["id"], action="reset_patient_login", patient_id=patient.id)
+    db.commit()
+    return {
+        "id": patient.id,
+        "name": patient.name,
+        "patient_id": patient.patient_id,
+        "temporary_password": temporary_password,
     }
 
 

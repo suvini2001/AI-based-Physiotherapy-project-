@@ -565,16 +565,21 @@ export async function addPatient(input: {
   dob: string;
   language: Language;
   notes: string;
-}): Promise<Patient> {
+}): Promise<Patient & { temporaryPassword?: string }> {
   if (input.name.trim().length < 2) throw new Error("Enter the patient's full name.");
-  const created = await request<{ id: number; name: string }>("/api/patients", {
+  const created = await request<{
+    id: number;
+    name: string;
+    patient_id?: string;
+    temporary_password?: string;
+  }>("/api/patients", {
     body: { name: input.name.trim(), dob: input.dob || null, notes: input.notes || null },
     role: "clinic",
   });
   patientRowsCache = null;
   writeSettings(String(created.id), { ...DEFAULT_SETTINGS, language: input.language });
   const auth = await getAuth();
-  return {
+  const patient: Patient & { temporaryPassword?: string } = {
     id: String(created.id),
     name: created.name,
     dob: input.dob,
@@ -582,6 +587,21 @@ export async function addPatient(input: {
     assignedPhysioId: auth?.userId ?? "",
     language: input.language,
   };
+  if (created.patient_id) patient.code = created.patient_id;
+  if (created.temporary_password) patient.temporaryPassword = created.temporary_password;
+  return patient;
+}
+
+/** New temporary password for a patient (and a sign-in ID if they had none). */
+export async function resetPatientLogin(
+  patientId: string,
+): Promise<{ code: string; temporaryPassword: string }> {
+  const data = await request<{ patient_id: string; temporary_password: string }>(
+    `/api/patients/${encodeURIComponent(patientId)}/reset-login`,
+    { method: "POST", role: "clinic" },
+  );
+  patientRowsCache = null;
+  return { code: data.patient_id, temporaryPassword: data.temporary_password };
 }
 
 // ---------------------------------------------------------------------------
@@ -884,6 +904,7 @@ export async function discardDraftSession(): Promise<void> {
 // Messages and coaching review
 // ---------------------------------------------------------------------------
 export async function getPatientMessages(patientId: string): Promise<PatientMessage[]> {
+  if (currentRole() === "clinic") return clinicianViewOfMessages(patientId);
   const [coaching, feedback] = await Promise.all([
     request<{ message: string | null; session_id?: number }>("/patient/me/coaching", {
       role: "patient",
@@ -918,6 +939,46 @@ export async function getPatientMessages(patientId: string): Promise<PatientMess
     });
   }
   return messages.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+}
+
+/** What the patient has been sent, seen from the clinician's side: every written
+ * feedback and every approved coaching message, newest first. The /patient/me/*
+ * endpoints only accept the patient's own token, so the clinician reads the
+ * per-session endpoints instead. A session that cannot be read is skipped. */
+async function clinicianViewOfMessages(patientId: string): Promise<PatientMessage[]> {
+  const sessions = (await getPatientSessions(patientId)).slice(0, 20);
+  const perSession = await Promise.all(
+    sessions.map(async (session) => {
+      const [feedback, insights] = await Promise.all([
+        request<RawFeedback[]>(`/api/sessions/${encodeURIComponent(session.id)}/feedback`, {
+          role: "clinic",
+        }).catch(() => [] as RawFeedback[]),
+        getInsights(session.id).catch(() => null),
+      ]);
+      const out: PatientMessage[] = feedback.map((f) => ({
+        id: `feedback-${f.id}`,
+        sessionId: String(f.session_id),
+        physioId: f.physio_id,
+        physioName: f.physio_id,
+        message: f.message,
+        createdAt: f.created_at ?? session.date,
+        read: true,
+      }));
+      if (insights?.insightId && insights.coaching.status === "approved") {
+        out.push({
+          id: `coaching-${session.id}`,
+          sessionId: session.id,
+          physioId: "",
+          physioName: "Approved AI coaching",
+          message: insights.coaching.patientMessage,
+          createdAt: session.date,
+          read: true,
+        });
+      }
+      return out;
+    }),
+  );
+  return perSession.flat().sort((a, b) => b.createdAt.localeCompare(a.createdAt));
 }
 
 export async function markMessageRead(patientId: string, messageId: string): Promise<void> {

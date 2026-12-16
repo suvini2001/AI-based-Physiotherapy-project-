@@ -1,19 +1,8 @@
 import { useState, type FormEvent } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
-import {
-  AlertCircle,
-  ArrowLeft,
-  Check,
-  CheckCircle2,
-  Copy,
-  Eye,
-  EyeOff,
-  FlaskConical,
-  KeyRound,
-} from "lucide-react";
+import { AlertCircle, ArrowLeft, Check, CheckCircle2, Copy, Eye, EyeOff } from "lucide-react";
 import { toast } from "sonner";
 import {
-  demoSignIn,
   passwordStrength,
   registerPatient,
   registerPhysio,
@@ -147,50 +136,6 @@ function FormError({ message }: { message: string }) {
   );
 }
 
-function DemoAccess({
-  role,
-  loading,
-  onOpen,
-  credentials,
-}: {
-  role: "patient" | "clinic";
-  loading: boolean;
-  onOpen: () => void;
-  credentials: string;
-}) {
-  return (
-    <section
-      aria-labelledby={`${role}-demo-title`}
-      className="mt-6 rounded-xl border border-dashed border-input bg-surface-soft p-4"
-    >
-      <div className="flex items-start gap-3">
-        <FlaskConical className="mt-0.5 size-5 shrink-0 text-muted-foreground" aria-hidden="true" />
-        <div className="min-w-0 flex-1">
-          <h3 id={`${role}-demo-title`} className="text-[0.95rem] font-semibold">
-            Exploring the prototype?
-          </h3>
-          <p className="mt-0.5 text-sm leading-6 text-muted-foreground">
-            Open a demonstration account with fictional data. This is not a real clinical sign-in.
-          </p>
-          <Button
-            type="button"
-            variant="outline"
-            className="mt-3 w-full"
-            disabled={loading}
-            onClick={onOpen}
-          >
-            <KeyRound />
-            {role === "patient" ? "Open patient demo" : "Open clinician demo"}
-          </Button>
-          <p className="mt-2 text-center text-xs text-muted-foreground">
-            Manual demo sign-in: {credentials}
-          </p>
-        </div>
-      </div>
-    </section>
-  );
-}
-
 export function PatientSignInPage() {
   const [mode, setMode] = useState<"signin" | "register">("signin");
   return (
@@ -291,7 +236,7 @@ function FormHeading({
 
 function PatientSignInForm({ onRegister }: { onRegister: () => void }) {
   const navigate = useNavigate();
-  const [identifier, setIdentifier] = useState("PT1042");
+  const [identifier, setIdentifier] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
@@ -299,7 +244,7 @@ function PatientSignInForm({ onRegister }: { onRegister: () => void }) {
     event.preventDefault();
     setError("");
     if (!identifier.trim()) {
-      setError("Enter your patient ID or full name.");
+      setError("Enter your patient ID.");
       return;
     }
     setLoading(true);
@@ -312,29 +257,17 @@ function PatientSignInForm({ onRegister }: { onRegister: () => void }) {
       setLoading(false);
     }
   };
-  const demo = async () => {
-    setLoading(true);
-    setError("");
-    try {
-      await demoSignIn("patient");
-      await navigate({ to: "/patient" });
-    } catch {
-      setError("The demo could not be opened. Please try again.");
-    } finally {
-      setLoading(false);
-    }
-  };
   return (
     <section>
       <FormHeading
         eyebrow="Patient portal"
         title="Welcome back"
-        description="Sign in with your patient ID or full name."
+        description="Sign in with your patient ID (it starts with PT) and your password."
       />
       <form className="mt-7 space-y-5" onSubmit={(event) => void submit(event)} noValidate>
         <div>
           <label className={labelStyles} htmlFor="patient-id">
-            Patient ID or full name
+            Patient ID
           </label>
           <input
             id="patient-id"
@@ -342,6 +275,7 @@ function PatientSignInForm({ onRegister }: { onRegister: () => void }) {
             value={identifier}
             onChange={(event) => setIdentifier(event.target.value)}
             autoComplete="username"
+            placeholder="PT123456"
             required
             aria-invalid={Boolean(error) && !identifier.trim()}
           />
@@ -357,7 +291,7 @@ function PatientSignInForm({ onRegister }: { onRegister: () => void }) {
             autoComplete="current-password"
           />
           <p id="patient-password-help" className="mt-2 text-sm text-muted-foreground">
-            At least 12 characters, with letters and numbers.
+            If your physiotherapist added you, use the temporary password they gave you.
           </p>
         </div>
         <FormError message={error} />
@@ -375,12 +309,6 @@ function PatientSignInForm({ onRegister }: { onRegister: () => void }) {
           Create an account
         </button>
       </p>
-      <DemoAccess
-        role="patient"
-        loading={loading}
-        onOpen={() => void demo()}
-        credentials="PT1042 · PhysioDemo2026"
-      />
     </section>
   );
 }

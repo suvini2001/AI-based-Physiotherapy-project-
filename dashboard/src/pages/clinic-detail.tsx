@@ -1,6 +1,15 @@
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import { Link } from "@tanstack/react-router";
-import { ArrowRight, Bot, ClipboardList, FileText, Plus, Save, UserRoundPen } from "lucide-react";
+import {
+  ArrowRight,
+  Bot,
+  ClipboardList,
+  FileText,
+  KeyRound,
+  Plus,
+  Save,
+  UserRoundPen,
+} from "lucide-react";
 import {
   Bar,
   BarChart,
@@ -21,6 +30,7 @@ import {
   getPatientSessions,
   getPrescriptionHistory,
   logAudit,
+  resetPatientLogin,
   savePrescription,
   type Exercise,
   type Prescription,
@@ -43,6 +53,8 @@ import {
 } from "@/components/shared";
 import { Button, buttonVariants, inputStyles, labelStyles } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import { Modal } from "@/components/modal";
+import { LoginDetails } from "@/components/login-details";
 
 const tabs = [
   "Overview",
@@ -75,6 +87,21 @@ export function ClinicPatientDetail({ patientId }: { patientId: string }) {
   const [tab, setTab] = useState<Tab>("Overview");
   const [note, setNote] = useState("");
   const [saving, setSaving] = useState(false);
+  const [resetOpen, setResetOpen] = useState(false);
+  const [resetting, setResetting] = useState(false);
+  const [login, setLogin] = useState<{ code: string; password: string } | null>(null);
+  const resetLogin = async () => {
+    setResetting(true);
+    try {
+      const result = await resetPatientLogin(patientId);
+      setLogin({ code: result.code, password: result.temporaryPassword });
+      query.retry();
+    } catch (r) {
+      toast.error(r instanceof Error ? r.message : "Could not reset the sign-in");
+    } finally {
+      setResetting(false);
+    }
+  };
   const tabRefs = useRef<Record<string, HTMLButtonElement | null>>({});
   const query = useMockData(async () => {
     const [patient, sessions, history, messages] = await Promise.all([
@@ -169,8 +196,10 @@ export function ClinicPatientDetail({ patientId }: { patientId: string }) {
                       {patient.name}
                     </h1>
                     <p className="text-[0.95rem] text-muted-foreground">
-                      <span className="tabular font-medium text-foreground">{patient.id}</span> ·{" "}
-                      {patient.language} ·{" "}
+                      <span className="tabular font-medium text-foreground">
+                        {patient.code ?? "No sign-in yet"}
+                      </span>{" "}
+                      · {patient.language} ·{" "}
                       {patient.dob
                         ? `Born ${formatDate(patient.dob)}`
                         : "Date of birth not supplied"}
@@ -192,6 +221,45 @@ export function ClinicPatientDetail({ patientId }: { patientId: string }) {
                     <FileText />
                     Progress report
                   </Link>
+                  <Button
+                    variant="outline"
+                    onClick={() => {
+                      setLogin(null);
+                      setResetOpen(true);
+                    }}
+                  >
+                    <KeyRound />
+                    {patient.code ? "Reset sign-in" : "Create sign-in"}
+                  </Button>
+                  {resetOpen ? (
+                    <Modal
+                      title={patient.code ? "Reset the patient’s sign-in" : "Create a sign-in"}
+                      description={
+                        patient.code
+                          ? "This makes a new temporary password. The old password stops working."
+                          : "This gives the patient a patient ID and a temporary password."
+                      }
+                      onClose={() => setResetOpen(false)}
+                    >
+                      {login ? (
+                        <div className="space-y-4">
+                          <LoginDetails code={login.code} password={login.password} />
+                          <Button className="w-full" onClick={() => setResetOpen(false)}>
+                            Done
+                          </Button>
+                        </div>
+                      ) : (
+                        <div className="flex flex-col gap-3">
+                          <Button loading={resetting} onClick={() => void resetLogin()}>
+                            {patient.code ? "Make a new temporary password" : "Create sign-in"}
+                          </Button>
+                          <Button variant="outline" onClick={() => setResetOpen(false)}>
+                            Cancel
+                          </Button>
+                        </div>
+                      )}
+                    </Modal>
+                  ) : null}
                 </div>
               </div>
 

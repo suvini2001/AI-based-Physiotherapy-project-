@@ -5,6 +5,7 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
+  addPatient,
   BASE,
   createDraftSession,
   discardDraftSession,
@@ -16,6 +17,7 @@ import {
   listPatients,
   passwordStrength,
   registerPhysio,
+  resetPatientLogin,
   saveDraftSession,
   savePrescription,
   sendAiFrame,
@@ -352,5 +354,37 @@ describe("clinician sign-up", () => {
   it("checks the password before calling the server", async () => {
     await expect(registerPhysio("Fictional Clinician", "short")).rejects.toThrow("12 characters");
     expect(calls).toHaveLength(0);
+  });
+});
+
+describe("patient sign-in details", () => {
+  it("returns the sign-in ID and temporary password of a clinician-added patient", async () => {
+    await asClinician();
+    routes["POST /api/patients"] = () => ({
+      id: 9,
+      name: "Fictional",
+      patient_id: "PT000009",
+      temporary_password: "abcd-efgh-2345",
+    });
+    const patient = await addPatient({
+      name: "Fictional",
+      dob: "",
+      language: "English",
+      notes: "",
+    });
+    expect(patient.code).toBe("PT000009");
+    expect(patient.temporaryPassword).toBe("abcd-efgh-2345");
+  });
+
+  it("resets a patient's sign-in", async () => {
+    await asClinician();
+    routes["POST /api/patients/9/reset-login"] = () => ({
+      patient_id: "PT000009",
+      temporary_password: "wxyz-abcd-6789",
+    });
+    expect(await resetPatientLogin("9")).toEqual({
+      code: "PT000009",
+      temporaryPassword: "wxyz-abcd-6789",
+    });
   });
 });

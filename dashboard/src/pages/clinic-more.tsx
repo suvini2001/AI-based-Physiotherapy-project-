@@ -429,8 +429,13 @@ export function ClinicAuditPage() {
 
 export function ClinicReportsPage() {
   const patients = useMockData(listPatients);
-  const [selected, setSelected] = useState("PT1042");
+  const [selected, setSelected] = useState("");
+  useEffect(() => {
+    const first = patients.data?.[0];
+    if (!selected && first) setSelected(first.id);
+  }, [patients.data, selected]);
   const report = useMockData(async () => {
+    if (!selected) throw new Error("Choose a patient to prepare a report.");
     const [patient, sessions, prescription, physio] = await Promise.all([
       getPatient(selected),
       getPatientSessions(selected),
@@ -471,7 +476,8 @@ export function ClinicReportsPage() {
               >
                 {data.map((p) => (
                   <option key={p.id} value={p.id}>
-                    {p.name} · {p.id}
+                    {p.name}
+                    {p.code ? ` · ${p.code}` : ""}
                   </option>
                 ))}
               </select>
@@ -479,117 +485,124 @@ export function ClinicReportsPage() {
           )}
         </QueryState>
       </div>
-      <QueryState query={report}>
-        {({ patient, sessions, prescription, physio }) => (
-          <article
-            className="card-surface mx-auto max-w-[210mm] p-6 sm:p-10 print:max-w-none print:border-0 print:p-0"
-            aria-label={`Progress report for ${patient.name}`}
-          >
-            <header className="flex flex-col gap-4 border-b border-border pb-6 sm:flex-row sm:items-start sm:justify-between">
-              <div className="flex items-center gap-3">
-                <LogoMark className="size-11" />
-                <div>
-                  <p className="text-lg font-bold tracking-tight text-navy">
-                    Physio<span className="text-role">AI</span>
+      {!selected ? (
+        <EmptyState
+          title="No patient selected"
+          message="Add a patient to prepare a progress report."
+        />
+      ) : (
+        <QueryState query={report}>
+          {({ patient, sessions, prescription, physio }) => (
+            <article
+              className="card-surface mx-auto max-w-[210mm] p-6 sm:p-10 print:max-w-none print:border-0 print:p-0"
+              aria-label={`Progress report for ${patient.name}`}
+            >
+              <header className="flex flex-col gap-4 border-b border-border pb-6 sm:flex-row sm:items-start sm:justify-between">
+                <div className="flex items-center gap-3">
+                  <LogoMark className="size-11" />
+                  <div>
+                    <p className="text-lg font-bold tracking-tight text-navy">
+                      Physio<span className="text-role">AI</span>
+                    </p>
+                    <p className="text-sm text-muted-foreground">{BRAND.tagline}</p>
+                  </div>
+                </div>
+                <div className="text-sm text-muted-foreground sm:text-right">
+                  <p>
+                    Prepared{" "}
+                    {formatDate(new Date().toISOString(), {
+                      day: "numeric",
+                      month: "long",
+                      year: "numeric",
+                    })}
                   </p>
-                  <p className="text-sm text-muted-foreground">{BRAND.tagline}</p>
+                  <p>By {physio.name}</p>
                 </div>
+              </header>
+              <div className="py-6">
+                <h1 className="text-2xl font-bold tracking-tight">Movement progress report</h1>
+                <dl className="mt-4 grid gap-x-8 gap-y-2 text-[0.95rem] sm:grid-cols-2">
+                  <div className="flex gap-2">
+                    <dt className="text-muted-foreground">Patient:</dt>
+                    <dd className="font-semibold">{patient.name}</dd>
+                  </div>
+                  <div className="flex gap-2">
+                    <dt className="text-muted-foreground">Patient ID:</dt>
+                    <dd className="tabular font-semibold">{patient.id}</dd>
+                  </div>
+                  <div className="flex gap-2">
+                    <dt className="text-muted-foreground">Date of birth:</dt>
+                    <dd>{patient.dob ? formatDate(patient.dob) : "Not supplied"}</dd>
+                  </div>
+                  <div className="flex gap-2">
+                    <dt className="text-muted-foreground">Preferred language:</dt>
+                    <dd>{patient.language}</dd>
+                  </div>
+                </dl>
               </div>
-              <div className="text-sm text-muted-foreground sm:text-right">
-                <p>
-                  Prepared{" "}
-                  {formatDate(new Date().toISOString(), {
-                    day: "numeric",
-                    month: "long",
-                    year: "numeric",
-                  })}
-                </p>
-                <p>By {physio.name}</p>
+              <div className="mb-6 grid gap-3 sm:grid-cols-3 print:grid-cols-3">
+                <MetricCard size="compact" label="Recorded sessions" value={sessions.length} />
+                <MetricCard
+                  size="compact"
+                  label="Latest measured range"
+                  value={sessions[0] ? `${sessions[0].meanRom}°` : "No data"}
+                />
+                <MetricCard
+                  size="compact"
+                  label="Current prescription"
+                  value={prescription ? `${prescription.targetRom}°` : "None"}
+                  detail={
+                    prescription
+                      ? `${EXERCISE_LABELS[prescription.exercise]} · ${prescription.targetReps} reps`
+                      : undefined
+                  }
+                />
               </div>
-            </header>
-            <div className="py-6">
-              <h1 className="text-2xl font-bold tracking-tight">Movement progress report</h1>
-              <dl className="mt-4 grid gap-x-8 gap-y-2 text-[0.95rem] sm:grid-cols-2">
-                <div className="flex gap-2">
-                  <dt className="text-muted-foreground">Patient:</dt>
-                  <dd className="font-semibold">{patient.name}</dd>
+              {sessions.length ? (
+                <ProgressCharts sessions={sessions} targetRom={prescription?.targetRom ?? 120} />
+              ) : (
+                <EmptyState
+                  title="No recorded sessions"
+                  message="There is no movement data to chart for this patient yet."
+                />
+              )}
+              <section className="print-card mt-6 space-y-5 border-t border-border pt-6">
+                <div>
+                  <h2 className="text-lg font-semibold">Recorded session metrics</h2>
+                  <p className="mt-1 text-[0.95rem] leading-7">
+                    {rangeSummary(sessions, prescription?.targetRom ?? 120, "clinic")}
+                  </p>
                 </div>
-                <div className="flex gap-2">
-                  <dt className="text-muted-foreground">Patient ID:</dt>
-                  <dd className="tabular font-semibold">{patient.id}</dd>
+                <div>
+                  <h2 className="text-lg font-semibold">Recorded trend</h2>
+                  <p className="mt-1 text-[0.95rem] leading-7">
+                    {sessions.length < 3
+                      ? "Insufficient history to describe a movement trend."
+                      : sessions[0]?.insights.progress.summary}
+                  </p>
                 </div>
-                <div className="flex gap-2">
-                  <dt className="text-muted-foreground">Date of birth:</dt>
-                  <dd>{patient.dob ? formatDate(patient.dob) : "Not supplied"}</dd>
+                <div>
+                  <h2 className="text-lg font-semibold">Clinician notes</h2>
+                  <p className="mt-1 whitespace-pre-line text-[0.95rem] leading-7">
+                    {patient.notes || "No notes recorded."}
+                  </p>
                 </div>
-                <div className="flex gap-2">
-                  <dt className="text-muted-foreground">Preferred language:</dt>
-                  <dd>{patient.language}</dd>
+                <div>
+                  <h2 className="text-lg font-semibold">Current prescription notes</h2>
+                  <p className="mt-1 text-[0.95rem] leading-7">
+                    {prescription?.notes ?? "No prescription has been created."}
+                  </p>
                 </div>
-              </dl>
-            </div>
-            <div className="mb-6 grid gap-3 sm:grid-cols-3 print:grid-cols-3">
-              <MetricCard size="compact" label="Recorded sessions" value={sessions.length} />
-              <MetricCard
-                size="compact"
-                label="Latest measured range"
-                value={sessions[0] ? `${sessions[0].meanRom}°` : "No data"}
-              />
-              <MetricCard
-                size="compact"
-                label="Current prescription"
-                value={prescription ? `${prescription.targetRom}°` : "None"}
-                detail={
-                  prescription
-                    ? `${EXERCISE_LABELS[prescription.exercise]} · ${prescription.targetReps} reps`
-                    : undefined
-                }
-              />
-            </div>
-            {sessions.length ? (
-              <ProgressCharts sessions={sessions} targetRom={prescription?.targetRom ?? 120} />
-            ) : (
-              <EmptyState
-                title="No recorded sessions"
-                message="There is no movement data to chart for this patient yet."
-              />
-            )}
-            <section className="print-card mt-6 space-y-5 border-t border-border pt-6">
-              <div>
-                <h2 className="text-lg font-semibold">Recorded session metrics</h2>
-                <p className="mt-1 text-[0.95rem] leading-7">
-                  {rangeSummary(sessions, prescription?.targetRom ?? 120, "clinic")}
-                </p>
-              </div>
-              <div>
-                <h2 className="text-lg font-semibold">Recorded trend</h2>
-                <p className="mt-1 text-[0.95rem] leading-7">
-                  {sessions.length < 3
-                    ? "Insufficient history to describe a movement trend."
-                    : sessions[0]?.insights.progress.summary}
-                </p>
-              </div>
-              <div>
-                <h2 className="text-lg font-semibold">Clinician notes</h2>
-                <p className="mt-1 whitespace-pre-line text-[0.95rem] leading-7">
-                  {patient.notes || "No notes recorded."}
-                </p>
-              </div>
-              <div>
-                <h2 className="text-lg font-semibold">Current prescription notes</h2>
-                <p className="mt-1 text-[0.95rem] leading-7">
-                  {prescription?.notes ?? "No prescription has been created."}
-                </p>
-              </div>
-            </section>
-            <footer className="mt-8 border-t border-border pt-4 text-sm leading-6 text-muted-foreground">
-              PhysioAI · {BRAND.disclosure} Fictional demonstration data. Measured movement trends
-              do not diagnose a condition or establish recovery. Patient guidance is reviewed by a
-              physiotherapist.
-            </footer>
-          </article>
-        )}
-      </QueryState>
+              </section>
+              <footer className="mt-8 border-t border-border pt-4 text-sm leading-6 text-muted-foreground">
+                PhysioAI · {BRAND.disclosure} Fictional demonstration data. Measured movement trends
+                do not diagnose a condition or establish recovery. Patient guidance is reviewed by a
+                physiotherapist.
+              </footer>
+            </article>
+          )}
+        </QueryState>
+      )}
     </div>
   );
 }
