@@ -1,0 +1,574 @@
+@import "tailwindcss" source(none);
+@source "../src";
+@import "tw-animate-css";
+/* Inter is self-hosted (no third-party font request; works offline in the PWA). */
+@import "@fontsource-variable/inter";
+
+@custom-variant dark (&:is(.dark *));
+
+/* -------------------------------------------------------------------------
+ * PhysioAI design system
+ * Calm blue-and-white enterprise healthcare palette.
+ * 65% white / off-white · 25% soft blue surfaces · 10% strong blue accents.
+ * ---------------------------------------------------------------------- */
+
+@theme inline {
+  --radius-sm: 0.5rem;
+  --radius-md: 0.625rem;
+  --radius-lg: 0.75rem; /* 12px – buttons, inputs */
+  --radius-xl: 1rem; /* 16px – inner panels */
+  --radius-2xl: 1.125rem; /* 18px – cards */
+  --radius-3xl: 1.5rem; /* 24px – hero media */
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-heading: var(--heading);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-secondary-blue: var(--secondary-blue);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-navy: var(--navy);
+  --color-surface-soft: var(--surface-soft);
+  --color-role: var(--role);
+  --color-role-strong: var(--role-strong);
+  --color-role-soft: var(--role-soft);
+  --color-role-soft-foreground: var(--role-soft-foreground);
+  --color-role-foreground: var(--role-foreground);
+  --color-success: var(--success);
+  --color-success-soft: var(--success-soft);
+  --color-warning: var(--warning);
+  --color-warning-soft: var(--warning-soft);
+  --color-danger: var(--danger);
+  --color-danger-soft: var(--danger-soft);
+  --color-info: var(--info);
+  --color-info-soft: var(--info-soft);
+  --font-sans:
+    "Inter Variable", "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-display:
+    "Inter Variable", "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --color-border-hover: var(--border-hover);
+  --color-surface-feature: var(--surface-feature);
+  --shadow-card: 0 3px 10px rgb(23 54 93 / 0.05), 0 10px 24px rgb(23 54 93 / 0.04);
+  --shadow-raised: 0 8px 20px rgb(37 99 184 / 0.1), 0 16px 32px rgb(23 54 93 / 0.08);
+  --shadow-primary: 0 4px 12px rgb(37 99 184 / 0.22);
+}
+
+:root {
+  /* Brand palette */
+  --brand-blue: #2563b8;
+  --brand-blue-hover: #1d4f99;
+  --navy: #17365d;
+  --heading: #142d4e;
+  --secondary-blue: #4a90e2;
+  --soft-blue: #eaf3fc;
+  --light-blue: #dcebfa;
+
+  --background: #f0f5fb;
+  --foreground: #1e293b;
+  --card: #ffffff;
+  --card-foreground: #1e293b;
+  --popover: #ffffff;
+  --popover-foreground: #1e293b;
+  --primary: var(--brand-blue);
+  --primary-foreground: #ffffff;
+  --secondary: var(--soft-blue);
+  --secondary-foreground: var(--navy);
+  --muted: #edf2f8;
+  /* WCAG AA >= 4.5:1 against #FFFFFF, #F4F7FB, and #EAF3FC */
+  --muted-foreground: #596980;
+  --accent: var(--light-blue);
+  --accent-foreground: var(--navy);
+  --destructive: #b91c1c;
+  --destructive-foreground: #ffffff;
+  --border: #d5e1ee;
+  /* Hover boundary for genuinely interactive cards */
+  --border-hover: #8bb6e3;
+  /* Form-control boundaries need >= 3:1 against white */
+  --input: #8596ad;
+  --ring: #2563b8;
+  --surface-soft: #f7fafe;
+  /* Pale-blue surface for supporting feature cards */
+  --surface-feature: #e8f1fb;
+
+  /* Role accent (patient portal) */
+  --role: #2563b8;
+  --role-strong: #1d4f99;
+  --role-soft: #eaf3fc;
+  --role-soft-foreground: #142d4e;
+  --role-foreground: #ffffff;
+
+  /* Functional colours – only for meaningful states */
+  --success: #15803d;
+  --success-soft: #ecfdf3;
+  --warning: #a16207;
+  --warning-soft: #fffbeb;
+  --danger: #b91c1c;
+  --danger-soft: #fef2f2;
+  --info: #1d4ed8;
+  --info-soft: #eff6ff;
+  color-scheme: light;
+}
+
+/* Clinician workspace: same identity, slightly stronger navy accents */
+.clinic-theme {
+  --role: #1d4f99;
+  --role-strong: #17365d;
+  --role-soft: #e6eef8;
+  --role-soft-foreground: #142d4e;
+  --role-foreground: #ffffff;
+  --ring: #1d4f99;
+}
+
+.dark {
+  color-scheme: dark;
+  --background: #0f1b2d;
+  --foreground: #e6edf6;
+  --heading: #f1f6fc;
+  --card: #15253b;
+  --card-foreground: #e6edf6;
+  --popover: #15253b;
+  --popover-foreground: #e6edf6;
+  --primary: #7fb2ef;
+  --primary-foreground: #0f1b2d;
+  --secondary: #1c3150;
+  --secondary-foreground: #e6edf6;
+  --muted: #1c3150;
+  --muted-foreground: #a9b8cc;
+  --accent: #23406a;
+  --accent-foreground: #e6edf6;
+  --border: #2a4163;
+  --input: #6f86a6;
+  --ring: #7fb2ef;
+  --surface-soft: #132238;
+  --surface-feature: #172b47;
+  --border-hover: #4f7fbd;
+  --navy: #cfe1f7;
+  --role: #7fb2ef;
+  --role-strong: #a8cbf5;
+  --role-soft: #1c3150;
+  --role-soft-foreground: #dbe9fa;
+  --role-foreground: #0f1b2d;
+  --success: #6fd49a;
+  --success-soft: #13301f;
+  --warning: #f2c46b;
+  --warning-soft: #33280f;
+  --danger: #f59b9b;
+  --danger-soft: #3a1717;
+  --info: #93b8f7;
+  --info-soft: #172a4d;
+}
+
+.dark .clinic-theme {
+  --role: #8db9f0;
+  --role-strong: #b5d1f6;
+  --role-soft: #1d3352;
+  --role-soft-foreground: #dbe9fa;
+  --role-foreground: #0f1b2d;
+  --ring: #8db9f0;
+}
+
+.high-contrast {
+  --background: #ffffff;
+  --foreground: #0b1220;
+  --heading: #0b1220;
+  --card: #ffffff;
+  --muted-foreground: #273449;
+  --border: #4a5a70;
+  --border-hover: #0b1f3a;
+  --surface-feature: #ffffff;
+  --input: #273449;
+  --role: #17365d;
+  --role-strong: #0b1f3a;
+  --role-soft: #dde9f8;
+  --role-soft-foreground: #0b1f3a;
+  --ring: #0b1f3a;
+}
+
+.dark.high-contrast {
+  --background: #000000;
+  --foreground: #ffffff;
+  --heading: #ffffff;
+  --card: #0b0f17;
+  --muted-foreground: #e2e8f0;
+  --border: #cbd5e1;
+  --input: #e2e8f0;
+  --role: #a8cbf5;
+  --role-soft: #13233b;
+  --role-soft-foreground: #ffffff;
+}
+
+/* Text enlargement scales the whole interface (Tailwind sizes use rem). */
+html.text-large {
+  font-size: 112.5%;
+}
+
+@layer base {
+  * {
+    border-color: var(--color-border);
+  }
+  html {
+    scroll-behavior: smooth;
+    scroll-padding-top: 6rem;
+  }
+  body {
+    background-color: var(--color-background);
+    color: var(--color-foreground);
+    font-family: var(--font-sans);
+    font-size: 1rem;
+    line-height: 1.6;
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+    font-feature-settings: "cv11", "ss01";
+  }
+  h1,
+  h2,
+  h3,
+  h4 {
+    color: var(--color-heading);
+    line-height: 1.24;
+    letter-spacing: -0.02em;
+  }
+  button,
+  a,
+  input,
+  select,
+  textarea {
+    -webkit-tap-highlight-color: transparent;
+  }
+  button,
+  [role="button"],
+  a {
+    touch-action: manipulation;
+  }
+  :focus-visible {
+    outline: 3px solid var(--color-ring);
+    outline-offset: 2px;
+    border-radius: 6px;
+  }
+  ::selection {
+    background: var(--color-accent);
+    color: var(--color-accent-foreground);
+  }
+  img {
+    max-width: 100%;
+  }
+}
+
+/* -------------------------------------------------------------------------
+ * Card system & micro-interactions
+ * ---------------------------------------------------------------------- */
+
+@utility card-surface {
+  border: 1px solid var(--color-border);
+  border-radius: 1.25rem;
+  background: var(--color-card);
+  color: var(--color-card-foreground);
+  box-shadow: var(--shadow-card);
+}
+
+@utility card-clinical {
+  border: 1px solid var(--color-border);
+  border-radius: 1.125rem;
+  background: var(--color-card);
+  color: var(--color-card-foreground);
+  box-shadow: var(--shadow-card);
+}
+
+/* Pale-blue feature surface: restrained gradient for supporting feature cards */
+@utility card-feature {
+  border: 1px solid color-mix(in oklab, var(--color-role) 14%, var(--color-border));
+  border-radius: 1.25rem;
+  background:
+    radial-gradient(120% 80% at 100% 0%, color-mix(in oklab, var(--color-accent) 70%, transparent) 0%, transparent 60%),
+    linear-gradient(180deg, var(--color-surface-feature) 0%, var(--color-card) 100%);
+  color: var(--color-card-foreground);
+  box-shadow: var(--shadow-card);
+}
+
+@utility card-primary-action {
+  border: 1px solid color-mix(in oklab, var(--color-role) 22%, var(--color-border));
+  border-radius: 1.375rem;
+  background:
+    radial-gradient(90% 120% at 100% 0%, color-mix(in oklab, var(--color-accent) 85%, transparent) 0%, transparent 55%),
+    linear-gradient(135deg, var(--color-card) 0%, var(--color-role-soft) 70%, var(--color-surface-feature) 100%);
+  color: var(--color-card-foreground);
+  box-shadow: var(--shadow-card);
+}
+
+.interactive-card {
+  background: var(--color-card);
+  border: 1px solid var(--color-border);
+  border-radius: 1.25rem;
+  box-shadow: var(--shadow-card);
+  transition:
+    transform 220ms ease,
+    box-shadow 220ms ease,
+    border-color 220ms ease,
+    background-color 220ms ease;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .interactive-card:hover {
+    transform: translateY(-4px);
+    border-color: var(--color-border-hover);
+    box-shadow: var(--shadow-raised);
+  }
+}
+
+.interactive-card:focus-visible {
+  outline: 3px solid var(--color-role);
+  outline-offset: 3px;
+}
+
+@utility card-interactive {
+  transition:
+    transform 220ms ease,
+    box-shadow 220ms ease,
+    border-color 220ms ease,
+    background-color 220ms ease;
+  @media (hover: hover) and (pointer: fine) {
+    &:hover {
+      transform: translateY(-4px);
+      border-color: var(--color-border-hover);
+      box-shadow: var(--shadow-raised);
+    }
+  }
+  &:focus-visible {
+    outline: 3px solid var(--color-role);
+    outline-offset: 3px;
+  }
+}
+
+.image-card-media {
+  transition: transform 240ms ease;
+}
+
+@layer components {
+/* -------------------------------------------------------------------------
+ * Dashboard bento grid
+ * 1 column on phones, 6 on tablets/laptops (beside the sidebar), 12 from 1280px.
+ * Content-based heights; 16px gaps on mobile, 20–24px on larger screens.
+ * ---------------------------------------------------------------------- */
+.bento {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1rem;
+  align-items: start;
+}
+@media (min-width: 768px) {
+  .bento {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 1.25rem;
+  }
+}
+@media (min-width: 1280px) {
+  .bento {
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+    gap: 1.5rem;
+  }
+}
+.bento > * {
+  min-width: 0;
+}
+
+/* Soft-blue icon container; deepens slightly inside an interactive card */
+.icon-tile {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 2.75rem;
+  height: 2.75rem;
+  border-radius: 0.875rem;
+  background: var(--color-role-soft);
+  color: var(--color-role);
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--color-role) 10%, transparent);
+  transition:
+    background-color 220ms ease,
+    color 220ms ease;
+}
+.icon-tile svg {
+  width: 1.25rem;
+  height: 1.25rem;
+}
+.arrow-nudge {
+  transition: transform 200ms ease;
+}
+@media (hover: hover) and (pointer: fine) {
+  .group:hover .icon-tile {
+    background: var(--color-accent);
+  }
+  .group:hover .arrow-nudge {
+    transform: translateX(3px);
+  }
+}
+
+/* Light-blue hover surface for clinical rows and list items */
+.row-hover {
+  transition: background-color 180ms ease;
+}
+.row-hover:hover {
+  background: color-mix(in oklab, var(--color-role-soft) 70%, transparent);
+}
+
+/* Segmented control used for chart filters */
+.segmented {
+  display: inline-flex;
+  gap: 0.25rem;
+  padding: 0.25rem;
+  border-radius: 0.875rem;
+  border: 1px solid var(--color-border);
+  background: var(--color-surface-soft);
+}
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .group:hover .image-card-media {
+    transform: scale(1.03);
+  }
+}
+
+@utility soft-divider {
+  border-color: color-mix(in oklab, var(--color-border) 72%, transparent);
+}
+
+@utility text-balance {
+  text-wrap: balance;
+}
+
+@utility text-pretty {
+  text-wrap: pretty;
+}
+
+@utility scrollbar-subtle {
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-border) transparent;
+}
+
+@utility tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+@utility pb-safe-nav {
+  padding-bottom: calc(6.5rem + env(safe-area-inset-bottom));
+}
+
+.skeleton {
+  border-radius: var(--radius-lg);
+  background: linear-gradient(
+    90deg,
+    var(--color-muted),
+    color-mix(in oklab, var(--color-muted) 50%, var(--color-card)),
+    var(--color-muted)
+  );
+  background-size: 220% 100%;
+  animation: shimmer 2.2s ease-in-out infinite;
+}
+
+@keyframes shimmer {
+  to {
+    background-position: -220% 0;
+  }
+}
+@keyframes gentle-pulse {
+  50% {
+    opacity: 0.55;
+  }
+}
+@keyframes enter-up {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.page-enter {
+  animation: enter-up 220ms ease-out both;
+}
+.live-dot {
+  animation: gentle-pulse 2s ease-in-out infinite;
+}
+
+.reduce-motion *,
+.reduce-motion *::before,
+.reduce-motion *::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  scroll-behavior: auto !important;
+  transition-duration: 0.01ms !important;
+}
+
+.reduce-motion .interactive-card:hover,
+.reduce-motion .group:hover .arrow-nudge,
+.reduce-motion .group:hover .image-card-media {
+  transform: none !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
+  }
+  .interactive-card:hover,
+  .group:hover .arrow-nudge,
+  .group:hover .image-card-media {
+    transform: none !important;
+  }
+}
+
+.print-only {
+  display: none;
+}
+
+@media print {
+  html,
+  body {
+    background: white !important;
+    color: #0b1220 !important;
+    font-size: 11pt;
+  }
+  .no-print {
+    display: none !important;
+  }
+  .print-only {
+    display: block !important;
+  }
+  .print-card {
+    break-inside: avoid;
+    box-shadow: none !important;
+  }
+  .card-surface,
+  .card-clinical,
+  .interactive-card {
+    box-shadow: none !important;
+    border-color: #cbd5e1 !important;
+  }
+  main {
+    padding: 0 !important;
+    max-width: none !important;
+  }
+  @page {
+    size: A4;
+    margin: 14mm;
+  }
+}

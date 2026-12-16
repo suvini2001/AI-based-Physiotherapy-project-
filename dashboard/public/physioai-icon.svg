@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" fill="none">
+  <defs>
+    <linearGradient id="physioai-mark" x1="6" y1="4" x2="44" y2="44" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#2563B8" />
+      <stop offset="1" stop-color="#1D4F99" />
+    </linearGradient>
+  </defs>
+  <rect width="48" height="48" rx="13" fill="url(#physioai-mark)" />
+  <circle cx="18.5" cy="12" r="4" fill="#FFFFFF" />
+  <path
+    d="M16.5 37.5L19.4 22.5L31.5 14"
+    stroke="#FFFFFF"
+    stroke-width="4.2"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+  />
+  <path
+    d="M27.5 33.5C32.5 30.2 35.2 25.4 35.5 20.5"
+    stroke="#DCEBFA"
+    stroke-width="2.6"
+    stroke-linecap="round"
+    stroke-dasharray="0.5 5.2"
+  />
+</svg>

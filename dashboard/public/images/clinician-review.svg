@@ -1,0 +1,55 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 400" role="img" aria-labelledby="t d">
+  <title id="t">Physiotherapist reviewing movement data</title>
+  <desc id="d">Original illustration: a physiotherapist at a desk in a modern clinic reviews a patient's movement chart on a laptop.</desc>
+  <defs>
+    <linearGradient id="w" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#F1F6FC"/><stop offset="1" stop-color="#E4EEF9"/></linearGradient>
+  </defs>
+  <rect width="560" height="400" fill="url(#w)"/>
+  <!-- wall panels -->
+  <rect x="36" y="44" width="160" height="110" rx="14" fill="#FFFFFF"/>
+  <path d="M56 128 L86 104 L112 116 L144 80 L176 92" fill="none" stroke="#9CC3F0" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M56 140 H176" stroke="#D6E8FA" stroke-width="4" stroke-linecap="round"/>
+  <rect x="404" y="40" width="118" height="150" rx="14" fill="#FFFFFF"/>
+  <circle cx="463" cy="86" r="20" fill="#D6E8FA"/>
+  <path d="M463 66 v40 M443 86 h40" stroke="#9CC3F0" stroke-width="4" opacity="0"/>
+  <rect x="428" y="122" width="70" height="8" rx="4" fill="#D6E8FA"/>
+  <rect x="428" y="140" width="52" height="8" rx="4" fill="#E6EEF8"/>
+  <rect x="428" y="158" width="62" height="8" rx="4" fill="#E6EEF8"/>
+  <!-- plant -->
+  <rect x="470" y="246" width="44" height="50" rx="9" fill="#FFFFFF" stroke="#C3D8F0" stroke-width="3"/>
+  <path d="M492 248 C486 214 464 206 458 186 C480 192 492 210 492 236 C494 202 508 184 526 176 C520 202 506 220 494 248" fill="#8FB9A8"/>
+  <!-- desk -->
+  <rect x="40" y="292" width="480" height="18" rx="9" fill="#FFFFFF" stroke="#C3D8F0" stroke-width="3"/>
+  <rect x="70" y="310" width="14" height="70" rx="6" fill="#9DB4CE"/>
+  <rect x="476" y="310" width="14" height="70" rx="6" fill="#9DB4CE"/>
+  <!-- chair back -->
+  <rect x="300" y="196" width="96" height="120" rx="24" fill="#17365D" opacity="0.85"/>
+  <!-- physio -->
+  <path d="M296 300 C290 240 296 198 318 178 C330 168 352 168 364 178 C384 198 388 246 380 300 Z" fill="#2563B8"/>
+  <path d="M324 176 L340 198 L356 176" fill="#FFFFFF"/>
+  <rect x="356" y="214" width="14" height="18" rx="3" fill="#FFFFFF" opacity="0.9"/>
+  <!-- stethoscope-free: lanyard -->
+  <path d="M326 182 C326 214 336 234 340 240 C344 234 354 214 354 182" fill="none" stroke="#D6E8FA" stroke-width="3"/>
+  <!-- arms to keyboard -->
+  <path d="M316 194 C296 226 270 262 236 282" fill="none" stroke="#2563B8" stroke-width="20" stroke-linecap="round"/>
+  <circle cx="230" cy="285" r="10" fill="#7A4B30"/>
+  <path d="M364 196 C372 236 330 270 280 286" fill="none" stroke="#1D4F99" stroke-width="20" stroke-linecap="round"/>
+  <circle cx="274" cy="287" r="10" fill="#7A4B30"/>
+  <!-- head (hair tied back) -->
+  <rect x="330" y="142" width="20" height="30" rx="9" fill="#7A4B30"/>
+  <ellipse cx="338" cy="126" rx="27" ry="30" fill="#8A5636"/>
+  <path d="M312 124 C308 96 328 86 344 88 C364 90 370 108 366 122 C360 108 344 104 330 108 C320 110 314 116 312 124 Z" fill="#1F2733"/>
+  <circle cx="368" cy="114" r="12" fill="#1F2733"/>
+  <path d="M312 130 C308 134 308 140 312 142" stroke="#6E4128" stroke-width="3" fill="none" stroke-linecap="round"/>
+  <!-- laptop (facing viewer, screen angled) -->
+  <path d="M120 292 L150 196 L272 196 L250 292 Z" fill="#17365D"/>
+  <path d="M130 286 L156 204 L262 204 L242 286 Z" fill="#FFFFFF"/>
+  <path d="M152 262 L172 246 L190 252 L212 226 L236 232" fill="none" stroke="#2563B8" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M154 232 H244" stroke="#D6E8FA" stroke-width="3" stroke-dasharray="6 6"/>
+  <rect x="162" y="212" width="46" height="7" rx="3.5" fill="#9CC3F0"/>
+  <rect x="104" y="290" width="160" height="7" rx="3.5" fill="#9DB4CE"/>
+  <!-- mug & notepad -->
+  <rect x="408" y="262" width="28" height="30" rx="6" fill="#FFFFFF" stroke="#9CC3F0" stroke-width="3"/>
+  <path d="M436 270 C446 270 446 284 436 284" fill="none" stroke="#9CC3F0" stroke-width="3"/>
+  <rect x="58" y="276" width="44" height="16" rx="4" fill="#D6E8FA"/>
+</svg>

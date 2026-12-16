@@ -171,3 +171,19 @@ def test_websocket_closed(client):
     with pytest.raises(WebSocketDisconnect):
         with client.websocket_connect('/ws/live/1'):
             pass
+
+
+def test_patient_sees_only_own_sessions(client):
+    me = register(client, 'Fictional Patient A')
+    other = register(client, 'Fictional Patient B')
+    db = client.db_factory()
+    for owner, reps in ((me, 5), (me, 7), (other, 9)):
+        db.add(SessionModel(patient_id=owner['patient']['id'], exercise='elbow_flexion',
+                            total_reps=reps, mean_rom=100.0, mean_quality=80.0, date='2026-12-10'))
+    db.commit()
+    db.close()
+
+    response = client.get('/patient/me/sessions', headers=headers(me))
+    assert response.status_code == 200
+    assert [s['total_reps'] for s in response.json()] == [7, 5]          # newest first, only mine
+    assert client.get('/patient/me/sessions').status_code in (401, 403)  # needs a sign-in

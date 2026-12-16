@@ -55,7 +55,7 @@ from assignments import (
     fix_physio_id_column,
 )
 import attention
-from ratelimit import password_login_limiter
+from ratelimit import password_login_limiter, clinician_signup_limiter
 from models import (
     Base,
     Patient,
@@ -66,6 +66,7 @@ from models import (
     PhysioPatient,
     AuditLog,
     SessionFeedback,
+    Physio,
 )
 
 
@@ -190,9 +191,29 @@ if os.getenv("CLINICIAN_PASSWORD_HASH"):
 
 
 def require_clinician_config():
-    if not SECRET_KEY or len(SECRET_KEY) < 32 or not PHYSIO_ACCOUNTS:
+    # Accounts can now come from web sign-up (physios table), so only the
+    # signing secret is required. The .env account (CLINICIAN_ID) is optional.
+    if not SECRET_KEY or len(SECRET_KEY) < 32:
         raise HTTPException(503, "Clinician authentication is not configured")
     return SECRET_KEY
+
+
+def find_physio(db, physio_id):
+    """The clinician account for an ID: the .env account first, then web sign-ups."""
+    key = str(physio_id or "").strip().upper()
+    if not key:
+        return None
+    if key in PHYSIO_ACCOUNTS:
+        return PHYSIO_ACCOUNTS[key]
+    row = db.query(Physio).filter(Physio.physio_id == key).first()
+    if row is None:
+        return None
+    return {
+        "id": row.physio_id,
+        "name": row.name,
+        "specialty": row.specialty or "Physiotherapy",
+        "password_hash": row.password_hash,
+    }
 
 
 def public_physio(account):
@@ -221,6 +242,7 @@ def create_access_token(
 
 def get_current_physio(
     token: str = Depends(oauth2_scheme),
+    db: Session = Depends(get_db),
 ):
     credentials_exception = HTTPException(
         status_code=status.HTTP_401_UNAUTHORIZED,
@@ -239,14 +261,13 @@ def get_current_physio(
 
         physio_id = payload.get("sub")
 
-        if (
-            payload.get("role") != "clinician"
-            or physio_id is None
-            or physio_id not in PHYSIO_ACCOUNTS
-        ):
+        if payload.get("role") != "clinician" or physio_id is None:
             raise credentials_exception
 
-        return PHYSIO_ACCOUNTS[physio_id]
+        physio = find_physio(db, physio_id)
+        if physio is None:
+            raise credentials_exception
+        return physio
 
     except JWTError:
         raise credentials_exception
@@ -256,12 +277,11 @@ def get_current_physio(
 def login(
     request: Request,
     form_data: OAuth2PasswordRequestForm = Depends(),
+    db: Session = Depends(get_db),
 ):
     require_clinician_config()
     client = password_login_limiter.check(request)
-    physio = PHYSIO_ACCOUNTS.get(
-        form_data.username.upper()
-    )
+    physio = find_physio(db, form_data.username)
 
     if (
         not physio
@@ -291,6 +311,59 @@ def login(
             "name": physio["name"],
             "specialty": physio["specialty"],
         },
+    }
+
+
+class ClinicianRegistration(BaseModel):
+    name: str = Field(min_length=1, max_length=150)
+    password: str = Field(min_length=12, max_length=128)
+    specialty: Optional[str] = Field(default=None, max_length=150)
+
+
+@app.post("/auth/register", status_code=201)
+def register_clinician(
+    request: Request,
+    data: ClinicianRegistration,
+    db: Session = Depends(get_db),
+):
+    """Open clinician sign-up: anyone who reaches the site can create an account.
+    Each account gets a new ID (DR + 6 digits), shown once and used to sign in."""
+    require_clinician_config()
+    clinician_signup_limiter.check(request)
+    name = data.name.strip()
+    if not name:
+        raise HTTPException(status_code=400, detail="Name is required")
+    specialty = (data.specialty or "").strip() or "Physiotherapy"
+    password_hash = hash_patient_password(data.password)
+
+    # Retry to handle an unlikely ID collision.
+    for _ in range(10):
+        physio_id = "DR" + str(secrets.randbelow(1000000)).zfill(6)
+        if physio_id in PHYSIO_ACCOUNTS:
+            continue
+        row = Physio(
+            physio_id=physio_id,
+            name=name,
+            specialty=specialty,
+            password_hash=password_hash,
+        )
+        db.add(row)
+        try:
+            db.commit()
+            break
+        except IntegrityError:
+            db.rollback()
+    else:
+        raise HTTPException(status_code=500, detail="Could not create an account ID. Please try again.")
+
+    token = create_access_token(
+        data={"sub": physio_id},
+        expires_delta=timedelta(minutes=ACCESS_TOKEN_EXPIRE_MINUTES),
+    )
+    return {
+        "access_token": token,
+        "token_type": "bearer",
+        "physio": {"id": physio_id, "name": name, "specialty": specialty},
     }
 
 
@@ -669,6 +742,33 @@ def patient_my_last_session(
         "date": last.date,
         **measurement_provenance(last),
     }
+
+
+@app.get("/patient/me/sessions")
+def patient_my_sessions(
+    limit: int = Query(default=100, ge=1, le=500),
+    patient: Patient = Depends(get_current_patient),
+    db: Session = Depends(get_db),
+):
+    """The signed-in patient's own sessions, newest first (for the progress page)."""
+    sessions = db.query(SessionModel).filter(
+        SessionModel.patient_id == patient.id
+    ).order_by(
+        SessionModel.id.desc()
+    ).limit(limit).all()
+
+    return [
+        {
+            "id": s.id,
+            "exercise": s.exercise,
+            "total_reps": s.total_reps,
+            "mean_rom": s.mean_rom,
+            "mean_quality": s.mean_quality,
+            "date": s.date,
+            **measurement_provenance(s),
+        }
+        for s in sessions
+    ]
 
 
 # ============================================================

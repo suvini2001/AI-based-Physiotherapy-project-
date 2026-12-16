@@ -1,0 +1,58 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 400" role="img" aria-labelledby="t d">
+  <title id="t">Preparing for a home exercise session</title>
+  <desc id="d">Original illustration: a middle-aged woman in comfortable clothes stands in a bright living room beside a tablet on a stand, getting ready for her prescribed exercise.</desc>
+  <defs>
+    <linearGradient id="w" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#F3F8FE"/><stop offset="1" stop-color="#E6F0FB"/></linearGradient>
+    <linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FFFFFF"/><stop offset="1" stop-color="#DCEBFA"/></linearGradient>
+  </defs>
+  <rect width="560" height="400" fill="url(#w)"/>
+  <!-- window -->
+  <rect x="328" y="40" width="178" height="196" rx="16" fill="#FFFFFF"/>
+  <rect x="340" y="52" width="154" height="172" rx="10" fill="url(#g)"/>
+  <path d="M417 52v172" stroke="#FFFFFF" stroke-width="7"/>
+  <path d="M340 224 L494 96 L494 224 Z" fill="#FFFFFF" opacity="0.35"/>
+  <!-- curtain -->
+  <path d="M508 36 C496 110 512 180 500 248 L520 248 L520 36 Z" fill="#D6E8FA"/>
+  <!-- floor & rug -->
+  <rect y="300" width="560" height="100" fill="#DCEAF8"/>
+  <path d="M0 300 H560" stroke="#C3D8F0" stroke-width="3"/>
+  <ellipse cx="232" cy="344" rx="170" ry="26" fill="#C9DEF5"/>
+  <!-- sofa -->
+  <rect x="352" y="232" width="180" height="70" rx="20" fill="#9CC3F0"/>
+  <rect x="364" y="210" width="156" height="44" rx="16" fill="#B5D3F4"/>
+  <rect x="358" y="300" width="10" height="16" rx="4" fill="#7E99B8"/>
+  <rect x="516" y="300" width="10" height="16" rx="4" fill="#7E99B8"/>
+  <rect x="384" y="218" width="46" height="34" rx="12" fill="#FFFFFF" opacity="0.7"/>
+  <!-- plant -->
+  <rect x="34" y="250" width="50" height="52" rx="10" fill="#FFFFFF" stroke="#C3D8F0" stroke-width="3"/>
+  <path d="M59 252 C52 214 26 204 20 182 C44 188 58 208 59 238 C61 200 76 178 96 170 C90 198 74 218 61 252" fill="#8FB9A8"/>
+  <!-- tablet on stand -->
+  <path d="M120 330 L140 230 M160 330 L140 230" stroke="#7E99B8" stroke-width="6" stroke-linecap="round"/>
+  <rect x="104" y="170" width="72" height="56" rx="8" fill="#17365D"/>
+  <rect x="110" y="176" width="60" height="44" rx="4" fill="#EAF3FC"/>
+  <circle cx="140" cy="191" r="6" fill="#2563B8"/>
+  <path d="M140 197 v12 M140 201 l10 -6" stroke="#2563B8" stroke-width="4" stroke-linecap="round"/>
+  <!-- woman -->
+  <ellipse cx="262" cy="338" rx="62" ry="8" fill="#17365D" opacity="0.08"/>
+  <path d="M248 250 L240 332" stroke="#475569" stroke-width="26" stroke-linecap="round"/>
+  <path d="M276 250 L284 332" stroke="#3E4C61" stroke-width="26" stroke-linecap="round"/>
+  <ellipse cx="236" cy="338" rx="20" ry="7" fill="#FFFFFF" stroke="#C3D8F0" stroke-width="2"/>
+  <ellipse cx="290" cy="338" rx="20" ry="7" fill="#FFFFFF" stroke="#C3D8F0" stroke-width="2"/>
+  <!-- top (soft teal-blue tunic) -->
+  <path d="M226 262 C220 210 226 168 246 150 C256 142 276 142 286 150 C304 168 310 210 302 262 Z" fill="#5E97DA"/>
+  <!-- dupatta/scarf -->
+  <path d="M248 150 C262 176 286 182 296 160 C292 200 280 230 300 262 L288 264 C272 232 280 196 278 180 C266 184 254 172 248 150 Z" fill="#F2B880" opacity="0.95"/>
+  <!-- arms: one relaxed, one touching tablet -->
+  <path d="M240 166 C224 198 222 228 230 252" fill="none" stroke="#5E97DA" stroke-width="20" stroke-linecap="round"/>
+  <circle cx="231" cy="258" r="9.5" fill="#9A6545"/>
+  <path d="M290 166 C304 196 300 220 288 236" fill="none" stroke="#5E97DA" stroke-width="20" stroke-linecap="round"/>
+  <circle cx="285" cy="240" r="9.5" fill="#9A6545"/>
+  <!-- head -->
+  <rect x="256" y="122" width="20" height="28" rx="9" fill="#8E5B3D"/>
+  <ellipse cx="266" cy="106" rx="27" ry="30" fill="#9A6545"/>
+  <path d="M238 108 C234 78 254 68 270 70 C292 72 298 92 294 108 C288 92 272 88 258 92 C248 94 242 100 238 108 Z" fill="#1F2733"/>
+  <path d="M240 104 C236 120 238 136 246 146" stroke="#1F2733" stroke-width="10" fill="none" stroke-linecap="round"/>
+  <path d="M292 110 C296 114 296 120 292 122" stroke="#7A4B30" stroke-width="3" fill="none" stroke-linecap="round"/>
+  <!-- water bottle on side table -->
+  <rect x="196" y="276" width="56" height="8" rx="4" fill="#FFFFFF" stroke="#C3D8F0" stroke-width="2" opacity="0"/>
+</svg>
