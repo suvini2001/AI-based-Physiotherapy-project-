@@ -102,18 +102,20 @@ export function ProgressCharts({
                 iconType="plainline"
                 wrapperStyle={{ fontSize: 13 }}
               />
-              <ReferenceLine
-                y={targetRom}
-                stroke="var(--navy)"
-                strokeDasharray="6 5"
-                strokeWidth={1.5}
-                label={{
-                  value: `Target ${targetRom}°`,
-                  position: "insideTopRight",
-                  fill: "var(--navy)",
-                  fontSize: 12,
-                }}
-              />
+              {targetRom > 0 ? (
+                <ReferenceLine
+                  y={targetRom}
+                  stroke="var(--navy)"
+                  strokeDasharray="6 5"
+                  strokeWidth={1.5}
+                  label={{
+                    value: `Target ${targetRom}°`,
+                    position: "insideTopRight",
+                    fill: "var(--navy)",
+                    fontSize: 12,
+                  }}
+                />
+              ) : null}
               <Line
                 type="monotone"
                 dataKey="rom"

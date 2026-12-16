@@ -10,3 +10,4 @@ python-dotenv==1.2.4
 requests==2.34.2  # backend/agents_integration.py posts session events to n8n
 pytest==9.2.0
 httpx==0.28.1
+jsonschema==4.23.0

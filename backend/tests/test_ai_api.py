@@ -1,7 +1,7 @@
 """Adapter/HTTP contract tests use an explicit worker double, never a production fallback."""
 import time
 import pytest
-from test_web_api import client, register, headers, clinician
+from test_web_api import client, register, headers, clinician, link
 import ai_adapter
 import ai_routes
 from ai_adapter import adapter, AIError
@@ -40,6 +40,7 @@ def fake_runtime(monkeypatch):
 
 def prescribed(client):
     account = register(client)
+    link(client, account)
     result = client.post('/api/prescriptions', headers=headers(clinician(client)),
                          json={'patient_id': account['patient']['id'], 'exercise': 'elbow_flexion', 'target_reps': 3})
     assert result.status_code == 200
@@ -181,7 +182,7 @@ def test_self_selected_practice_needs_no_prescription_and_is_saved_as_practice(c
     finished = client.post(f'/patient/me/ai-sessions/{sid}/finish', headers=headers(account)).json()
     assert finished['saved'] is True and finished['practice'] is True
     assert finished['summary']['total_reps'] == 1
-    auth = headers(clinician(client))
+    auth = link(client, account)
     listed = client.get(f"/api/patients/{account['patient']['id']}/sessions", headers=auth).json()
     assert listed[0]['practice'] is True
     assert fake_runtime == []             # practice is never sent to the agents

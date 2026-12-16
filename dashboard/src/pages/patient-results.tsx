@@ -26,6 +26,7 @@ import { toast } from "sonner";
 import {
   discardDraftSession,
   FAULT_LABELS,
+  formatTarget,
   getDraftSession,
   getPrescription,
   saveDraftSession,
@@ -210,7 +211,7 @@ function Results({
         <MetricCard
           label="Average measured range"
           value={`${session.meanRom}°`}
-          detail={`Prescribed target is ${targetRom}°`}
+          detail={`Prescribed target: ${formatTarget(targetRom)}`}
           icon={<Target />}
         />
         <MetricCard

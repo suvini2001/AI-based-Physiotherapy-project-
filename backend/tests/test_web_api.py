@@ -41,13 +41,36 @@ def client():
 
 
 def register(client, name='Fictional Demo Patient'):
-    response = client.post('/patient/register-secure', json={'name': name, 'password': PASSWORD})
+    response = client.post('/patient/register-secure', json={'name': name, 'password': PASSWORD, 'email': 'patient@example.org'})
     assert response.status_code == 201, response.text
     return response.json()
 
 
 def headers(account):
     return {'Authorization': 'Bearer ' + account['access_token']}
+
+
+def link(client, account, physio_headers=None):
+    """The patient makes a share code and the clinician (DRTEST unless given) enters it.
+    This is the only way a clinician gets access to a patient."""
+    physio_headers = physio_headers or headers(clinician(client))
+    made = client.post('/patient/me/share-code', headers=headers(account))
+    assert made.status_code == 201, made.text
+    r = client.post('/api/patients/link', headers=physio_headers, json={'code': made.json()['code']})
+    assert r.status_code == 200, r.text
+    return physio_headers
+
+
+def device_headers(client, account):
+    """Headers from a registered device's login: the only kind /api/sync accepts."""
+    from models import Device
+    token = 'device-' + secrets.token_hex(16)
+    with client.db_factory() as db:
+        db.add(Device(patient_id=account['patient']['id'], device_token=token, label='test device'))
+        db.commit()
+    login = client.post('/api/device/login', json={'device_token': token})
+    assert login.status_code == 200, login.text
+    return {'Authorization': 'Bearer ' + login.json()['access_token']}
 
 
 def clinician(client):
@@ -67,7 +90,7 @@ def test_registration_login_prescription_history(client):
         assert stored.password_hash != PASSWORD
     logged = client.post('/patient/login-secure', json={'patient_id': patient['patient_id'].lower(), 'password': PASSWORD})
     assert logged.status_code == 200
-    clinician_headers = headers(clinician(client))
+    clinician_headers = link(client, account)
     for reps in (7, 3):
         assert client.post('/api/prescriptions', headers=clinician_headers, json={'patient_id': patient['id'], 'exercise': 'shoulder_abduction', 'target_reps': reps}).status_code == 200
     me = client.get('/patient/me', headers=headers(account)).json()
@@ -111,7 +134,9 @@ def test_legacy_auth_disabled(client, path):
     assert client.post(path, json={'name': 'Anyone'}).status_code == 404
 
 
-def test_simulation_and_forged_uploads_never_persist(client):
+def test_simulation_and_forged_uploads_never_persist(client, monkeypatch):
+    # pretend the AI runtime is missing, whatever this machine has installed
+    monkeypatch.setattr(main.adapter, 'status', lambda: {'available': False})
     account = register(client)
     for mock in (True, False):
         response = client.post('/api/sessions', headers=headers(account), json={'patient_id': account['patient']['id'], 'isMock': mock, 'total_reps': 10})
@@ -163,7 +188,7 @@ def test_missing_secrets_fail_closed(client, monkeypatch):
     monkeypatch.setattr(main, 'SECRET_KEY', None)
     assert client.post('/auth/login', data={'username': 'DRTEST', 'password': PASSWORD}).status_code == 503
     monkeypatch.setattr(main, 'PATIENT_JWT_SECRET', None)
-    assert client.post('/patient/register-secure', json={'name': 'Fictional', 'password': PASSWORD}).status_code == 503
+    assert client.post('/patient/register-secure', json={'name': 'Fictional', 'password': PASSWORD, 'email': 'patient@example.org'}).status_code == 503
 
 
 def test_websocket_closed(client):

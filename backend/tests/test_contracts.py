@@ -78,7 +78,7 @@ def test_real_server_messages_follow_the_contract(client, monkeypatch):
     v = validator('live_messages.v1.schema.json')
     a = register(client)
     pid = a['patient']['id']
-    h = assign(client, pid)
+    h = assign(client, a)
     seen = []
 
     def drain(ws, n):

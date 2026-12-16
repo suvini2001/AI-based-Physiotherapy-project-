@@ -6,6 +6,8 @@ import {
   passwordStrength,
   registerPatient,
   registerPhysio,
+  requestPasswordReset,
+  resetPassword,
   signInPatient,
   signInPhysio,
   type Language,
@@ -137,13 +139,184 @@ function FormError({ message }: { message: string }) {
 }
 
 export function PatientSignInPage() {
-  const [mode, setMode] = useState<"signin" | "register">("signin");
+  const [mode, setMode] = useState<"signin" | "register" | "forgot">("signin");
   return (
     <AuthShell role="patient">
       {mode === "signin" ? (
-        <PatientSignInForm onRegister={() => setMode("register")} />
-      ) : (
+        <PatientSignInForm
+          onRegister={() => setMode("register")}
+          onForgot={() => setMode("forgot")}
+        />
+      ) : mode === "register" ? (
         <PatientRegisterForm onSignIn={() => setMode("signin")} />
+      ) : (
+        <ForgotPasswordForm onSignIn={() => setMode("signin")} />
+      )}
+    </AuthShell>
+  );
+}
+
+function ForgotPasswordForm({ onSignIn }: { onSignIn: () => void }) {
+  const [identifier, setIdentifier] = useState("");
+  const [error, setError] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [sent, setSent] = useState("");
+  const submit = async (event: FormEvent) => {
+    event.preventDefault();
+    setError("");
+    setLoading(true);
+    try {
+      setSent(await requestPasswordReset(identifier));
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "Please try again.");
+    } finally {
+      setLoading(false);
+    }
+  };
+  return (
+    <section>
+      <FormHeading
+        eyebrow="Patient portal"
+        title="Reset your password"
+        description="Enter your patient ID or the email address on your account. We’ll email you a link to choose a new password."
+      />
+      {sent ? (
+        <div className="mt-7 space-y-5" aria-live="polite">
+          <InlineNotice tone="brand">{sent}</InlineNotice>
+          <p className="text-sm text-muted-foreground">
+            Didn’t get it? Check your spam folder, or ask again in a few minutes. Your
+            physiotherapist cannot reset your password for you.
+          </p>
+          <Button size="lg" className="w-full" onClick={onSignIn}>
+            Back to sign in
+          </Button>
+        </div>
+      ) : (
+        <form className="mt-7 space-y-5" onSubmit={(event) => void submit(event)} noValidate>
+          <div>
+            <label className={labelStyles} htmlFor="forgot-identifier">
+              Patient ID or email address
+            </label>
+            <input
+              id="forgot-identifier"
+              className={inputStyles}
+              value={identifier}
+              onChange={(event) => setIdentifier(event.target.value)}
+              autoComplete="username"
+              placeholder="PT123456 or you@example.com"
+              required
+            />
+          </div>
+          <FormError message={error} />
+          <Button type="submit" size="lg" className="w-full" loading={loading}>
+            Email me a reset link
+          </Button>
+          <p className="text-center text-[0.95rem] text-muted-foreground">
+            <button
+              type="button"
+              onClick={onSignIn}
+              className="min-h-12 font-semibold text-role underline-offset-4 hover:underline"
+            >
+              Back to sign in
+            </button>
+          </p>
+        </form>
+      )}
+    </section>
+  );
+}
+
+/** Opened from the emailed link: /patient/reset-password?token=… */
+export function PatientResetPasswordPage() {
+  const navigate = useNavigate();
+  const [token] = useState(() =>
+    typeof window === "undefined"
+      ? ""
+      : (new URLSearchParams(window.location.search).get("token") ?? ""),
+  );
+  const [password, setPassword] = useState("");
+  const [confirm, setConfirm] = useState("");
+  const [error, setError] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [doneFor, setDoneFor] = useState("");
+  const submit = async (event: FormEvent) => {
+    event.preventDefault();
+    setError("");
+    if (password !== confirm) {
+      setError("The two passwords are different.");
+      return;
+    }
+    setLoading(true);
+    try {
+      setDoneFor(await resetPassword(token, password));
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "Please try again.");
+    } finally {
+      setLoading(false);
+    }
+  };
+  return (
+    <AuthShell role="patient">
+      {doneFor ? (
+        <section className="text-center" aria-live="polite">
+          <span className="mx-auto grid size-14 place-items-center rounded-full bg-success-soft text-success">
+            <CheckCircle2 className="size-8" aria-hidden="true" />
+          </span>
+          <h1 className="mt-5 text-[1.75rem] font-bold tracking-tight">Password changed</h1>
+          <p className="mt-2 leading-7 text-muted-foreground">
+            Sign in with patient ID <strong className="tabular text-foreground">{doneFor}</strong>{" "}
+            and your new password. Your sessions and history are all still there.
+          </p>
+          <Button
+            size="lg"
+            className="mt-6 w-full"
+            onClick={() => void navigate({ to: "/patient/sign-in" })}
+          >
+            Go to sign in
+          </Button>
+        </section>
+      ) : (
+        <section>
+          <FormHeading
+            eyebrow="Patient portal"
+            title="Choose a new password"
+            description="This link works once, for 30 minutes."
+          />
+          <form className="mt-7 space-y-5" onSubmit={(event) => void submit(event)} noValidate>
+            <div>
+              <label className={labelStyles} htmlFor="reset-password">
+                New password
+              </label>
+              <PasswordInput
+                id="reset-password"
+                value={password}
+                onChange={setPassword}
+                autoComplete="new-password"
+              />
+              <StrengthMeter password={password} id="reset-password" />
+            </div>
+            <div>
+              <label className={labelStyles} htmlFor="reset-confirm">
+                Type it again
+              </label>
+              <PasswordInput
+                id="reset-confirm"
+                value={confirm}
+                onChange={setConfirm}
+                autoComplete="new-password"
+              />
+            </div>
+            <FormError
+              message={
+                error ||
+                (!token ? "This link is not complete. Open the link from your email again." : "")
+              }
+            />
+            <Button type="submit" size="lg" className="w-full" loading={loading} disabled={!token}>
+              Save new password
+            </Button>
+          </form>
+        </section>
       )}
     </AuthShell>
   );
@@ -234,7 +407,13 @@ function FormHeading({
   );
 }
 
-function PatientSignInForm({ onRegister }: { onRegister: () => void }) {
+function PatientSignInForm({
+  onRegister,
+  onForgot,
+}: {
+  onRegister: () => void;
+  onForgot: () => void;
+}) {
   const navigate = useNavigate();
   const [identifier, setIdentifier] = useState("");
   const [password, setPassword] = useState("");
@@ -290,8 +469,14 @@ function PatientSignInForm({ onRegister }: { onRegister: () => void }) {
             onChange={setPassword}
             autoComplete="current-password"
           />
-          <p id="patient-password-help" className="mt-2 text-sm text-muted-foreground">
-            If your physiotherapist added you, use the temporary password they gave you.
+          <p id="patient-password-help" className="mt-2 text-sm">
+            <button
+              type="button"
+              onClick={onForgot}
+              className="font-semibold text-role underline-offset-4 hover:underline"
+            >
+              Forgot your password?
+            </button>
           </p>
         </div>
         <FormError message={error} />
@@ -315,6 +500,7 @@ function PatientSignInForm({ onRegister }: { onRegister: () => void }) {
 
 function PatientRegisterForm({ onSignIn }: { onSignIn: () => void }) {
   const [name, setName] = useState("");
+  const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [language, setLanguage] = useState<Language>("English");
   const [error, setError] = useState("");
@@ -326,7 +512,7 @@ function PatientRegisterForm({ onSignIn }: { onSignIn: () => void }) {
     setError("");
     setLoading(true);
     try {
-      const result = await registerPatient(name, password, language);
+      const result = await registerPatient(name, password, language, email);
       setRegistered(result.patient);
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "Registration failed. Please try again.");
@@ -364,8 +550,8 @@ function PatientRegisterForm({ onSignIn }: { onSignIn: () => void }) {
           </Button>
         </div>
         <InlineNotice tone="brand" className="mt-5 text-left">
-          Your physiotherapist will add your first exercise. Until then, your home page will show
-          that you’re waiting for a prescription.
+          Next, open Settings and choose “Share with my physiotherapist” to get a code for them.
+          They’ll add your first exercise after that.
         </InlineNotice>
         <Button size="lg" className="mt-6 w-full" onClick={() => void navigate({ to: "/patient" })}>
           Continue to my home
@@ -392,6 +578,23 @@ function PatientRegisterForm({ onSignIn }: { onSignIn: () => void }) {
             autoComplete="name"
             required
           />
+        </div>
+        <div>
+          <label className={labelStyles} htmlFor="register-email">
+            Email address
+          </label>
+          <input
+            id="register-email"
+            type="email"
+            className={inputStyles}
+            value={email}
+            onChange={(event) => setEmail(event.target.value)}
+            autoComplete="email"
+            required
+          />
+          <p className="mt-2 text-sm text-muted-foreground">
+            Only used to send you a link if you forget your password.
+          </p>
         </div>
         <div>
           <label className={labelStyles} htmlFor="register-language">

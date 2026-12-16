@@ -117,7 +117,7 @@ def make_env(threaded=False):
         main.app.dependency_overrides[main.get_db] = db_override
         client = TestClient(main.app)
         client.factory = factory
-        r = client.post("/patient/register-secure", json={"name": "Fictional Patient", "password": PASSWORD})
+        r = client.post("/patient/register-secure", json={"name": "Fictional Patient", "password": PASSWORD, "email": "patient@example.org"})
         assert r.status_code == 201, r.text
         pid = r.json()["patient"]["id"]
         return client, pid, new_device(client, pid)
@@ -137,7 +137,7 @@ def make_env(threaded=False):
     main.app.dependency_overrides[main.get_db] = db_override
     client = TestClient(main.app)
     client.factory = factory
-    r = client.post("/patient/register-secure", json={"name": "Fictional Patient", "password": PASSWORD})
+    r = client.post("/patient/register-secure", json={"name": "Fictional Patient", "password": PASSWORD, "email": "patient@example.org"})
     assert r.status_code == 201, r.text
     pid = r.json()["patient"]["id"]
     token = new_device(client, pid)
@@ -380,7 +380,7 @@ def n3_auth():
         ("sync with garbage token", client.post("/api/sync", json=body, headers={"Authorization": "Bearer abc.def.ghi"}).status_code, 401),
     ]
     # token, not payload, decides the owner
-    other = client.post("/patient/register-secure", json={"name": "Other", "password": PASSWORD}).json()["patient"]["id"]
+    other = client.post("/patient/register-secure", json={"name": "Other", "password": PASSWORD, "email": "other@example.org"}).json()["patient"]["id"]
     s = make_session()
     s["patient_id"] = other
     client.post("/api/sync", json={"sessions": [s]}, headers=good)

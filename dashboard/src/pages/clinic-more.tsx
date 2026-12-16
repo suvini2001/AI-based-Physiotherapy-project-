@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Activity, Download, Printer, Radio, Search } from "lucide-react";
 import { toast } from "sonner";
 import {
+  formatTarget,
   EXERCISE_LABELS,
   getPatient,
   getPatientSessions,
@@ -589,7 +590,7 @@ export function ClinicReportsPage() {
                 <MetricCard
                   size="compact"
                   label="Current prescription"
-                  value={prescription ? `${prescription.targetRom}°` : "None"}
+                  value={prescription ? formatTarget(prescription.targetRom) : "None"}
                   detail={
                     prescription
                       ? `${EXERCISE_LABELS[prescription.exercise]} · ${prescription.targetReps} reps`

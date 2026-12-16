@@ -1,15 +1,19 @@
-import { useState } from "react";
+import { useState, type FormEvent } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import {
   BellRing,
   CalendarCheck2,
   Check,
+  Copy,
   ClipboardList,
   Database,
   Download,
   Eye,
   Inbox,
+  KeyRound,
   LogOut,
+  Mail,
+  Share2,
   ShieldCheck,
   Trash2,
   TrendingUp,
@@ -19,14 +23,21 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import {
+  formatTarget,
+  changeMyEmail,
+  changeMyPassword,
+  createShareCode,
   deleteMyData,
   EXERCISE_LABELS,
   exportPatientData,
   getPatientMessages,
   getPatientSessions,
+  getMyAccount,
   getPrescription,
   getSettings,
+  listMyPhysios,
   markMessageRead,
+  removeMyPhysio,
   signOut,
   updateSettings,
   type PatientSettings,
@@ -113,7 +124,7 @@ export function PatientProgressPage() {
                   value={`${latest.meanRom}°`}
                   detail={
                     prescription
-                      ? `Target set by your physiotherapist: ${prescription.targetRom}°`
+                      ? `Target set by your physiotherapist: ${formatTarget(prescription.targetRom)}`
                       : "No current target"
                   }
                   icon={<TrendingUp />}
@@ -345,6 +356,7 @@ function SettingsForm({ initial }: { initial: PatientSettings }) {
   const navigate = useNavigate();
   const [settings, setSettings] = useState(initial);
   const [deleteOpen, setDeleteOpen] = useState(false);
+  const [deletePassword, setDeletePassword] = useState("");
   const [viewData, setViewData] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const change = async (patch: Partial<PatientSettings>) => {
@@ -367,9 +379,14 @@ function SettingsForm({ initial }: { initial: PatientSettings }) {
   };
   const remove = async () => {
     setBusy(true);
-    await deleteMyData(auth.userId);
-    toast("Your demo data was deleted");
-    await navigate({ to: "/" });
+    try {
+      await deleteMyData(auth.userId, deletePassword);
+      toast("Your account and all your data were deleted");
+      await navigate({ to: "/" });
+    } catch (reason) {
+      toast.error(reason instanceof Error ? reason.message : "Could not delete your account");
+      setBusy(false);
+    }
   };
   return (
     <div className="space-y-5">
@@ -381,7 +398,9 @@ function SettingsForm({ initial }: { initial: PatientSettings }) {
           </div>
           <div className="rounded-xl bg-surface-soft p-4 ring-1 ring-border">
             <dt className="text-sm text-muted-foreground">Patient ID</dt>
-            <dd className="tabular mt-0.5 font-semibold">{auth.userId}</dd>
+            <dd className="tabular mt-0.5 font-semibold">
+              <PatientCode />
+            </dd>
           </div>
         </dl>
         <label htmlFor="language" className={cn(labelStyles, "mt-5")}>
@@ -401,6 +420,9 @@ function SettingsForm({ initial }: { initial: PatientSettings }) {
           Shared with your physiotherapist. Prototype content is currently in English.
         </p>
       </SettingsSection>
+
+      <SharingSection />
+      <SignInSection />
 
       <SettingsSection
         id="display-settings"
@@ -486,8 +508,9 @@ function SettingsForm({ initial }: { initial: PatientSettings }) {
 
       <SettingsSection id="privacy-settings" icon={<ShieldCheck />} title="Privacy and stored data">
         <p className="leading-7 text-muted-foreground">
-          Your camera view is never recorded. Your demo sessions and settings are stored only in
-          this browser.
+          Your camera view is never recorded or sent as video; only joint positions and angles are
+          measured. Your sessions are stored by PhysioAI and shown only to the physiotherapists you
+          share your code with.
         </p>
         <div className="mt-4 flex flex-wrap gap-3">
           <Button
@@ -505,10 +528,11 @@ function SettingsForm({ initial }: { initial: PatientSettings }) {
         <div className="mt-5 rounded-xl border border-danger/25 bg-danger-soft/50 p-4">
           <p className="flex items-center gap-2 font-semibold text-danger">
             <Database className="size-4" aria-hidden="true" />
-            Delete my data
+            Delete my account
           </p>
           <p className="mt-1 text-sm leading-6">
-            Permanently removes your account, sessions, messages and settings from this device.
+            Permanently removes your account, sessions, prescriptions and messages. Only you can do
+            this; your physiotherapist cannot.
           </p>
           <Button variant="danger-outline" className="mt-3" onClick={() => setDeleteOpen(true)}>
             <Trash2 />
@@ -525,13 +549,24 @@ function SettingsForm({ initial }: { initial: PatientSettings }) {
       {deleteOpen ? (
         <Modal
           tone="danger"
-          title="Delete all your data?"
-          description="This removes your patient account, prescriptions, sessions, messages and preferences from this device. This cannot be undone."
+          title="Delete your account and all your data?"
+          description="This permanently removes your patient account, prescriptions, sessions and messages. It cannot be undone."
           onClose={() => setDeleteOpen(false)}
         >
+          <label htmlFor="delete-password" className={labelStyles}>
+            Your password
+          </label>
+          <input
+            id="delete-password"
+            type="password"
+            className={cn(inputStyles, "mb-4")}
+            value={deletePassword}
+            onChange={(e) => setDeletePassword(e.target.value)}
+            autoComplete="current-password"
+          />
           <div className="flex flex-col gap-3">
             <Button variant="danger" size="lg" loading={busy} onClick={() => void remove()}>
-              Delete my data and sign out
+              Delete my account
             </Button>
             <Button variant="outline" size="lg" onClick={() => setDeleteOpen(false)}>
               Keep my data
@@ -555,5 +590,246 @@ function SettingsForm({ initial }: { initial: PatientSettings }) {
         Settings are saved on this device for the demonstration.
       </InlineNotice>
     </div>
+  );
+}
+
+/* -------------------------------------------------------------------------
+ * The patient's own account: sharing and sign-in details
+ * ---------------------------------------------------------------------- */
+
+function PatientCode() {
+  const query = useMockData(getMyAccount);
+  return <>{query.data?.code || "…"}</>;
+}
+
+function SharingSection() {
+  const physios = useMockData(listMyPhysios);
+  const [code, setCode] = useState<{ code: string; expiresAt: string } | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [removing, setRemoving] = useState<string | null>(null);
+  const makeCode = async () => {
+    setBusy(true);
+    try {
+      setCode(await createShareCode());
+    } catch (reason) {
+      toast.error(reason instanceof Error ? reason.message : "Could not make a code");
+    } finally {
+      setBusy(false);
+    }
+  };
+  const copy = async () => {
+    if (!code) return;
+    try {
+      await navigator.clipboard.writeText(code.code);
+      toast.success("Code copied");
+    } catch {
+      toast.error("Copy is not available. Please read the code out instead.");
+    }
+  };
+  const remove = async (id: string, name: string) => {
+    setRemoving(id);
+    try {
+      await removeMyPhysio(id);
+      toast.success(`${name} can no longer see your record`);
+      physios.retry();
+    } catch (reason) {
+      toast.error(reason instanceof Error ? reason.message : "Could not remove access");
+    } finally {
+      setRemoving(null);
+    }
+  };
+  return (
+    <SettingsSection
+      id="sharing-settings"
+      icon={<Share2 />}
+      title="Share with my physiotherapist"
+      description="Your physiotherapist can only see your record after you give them a code. You can remove their access at any time."
+    >
+      {code ? (
+        <div className="rounded-2xl border border-border bg-card p-5" aria-live="polite">
+          <p className="text-sm font-medium text-muted-foreground">Your one-time code</p>
+          <p className="tabular mt-1 text-3xl font-bold tracking-widest text-heading">
+            {code.code}
+          </p>
+          <p className="mt-2 text-sm text-muted-foreground">
+            Give this to your physiotherapist. It works once, until{" "}
+            {new Date(code.expiresAt).toLocaleString()}.
+          </p>
+          <Button variant="outline" className="mt-3" onClick={() => void copy()}>
+            <Copy />
+            Copy code
+          </Button>
+        </div>
+      ) : (
+        <Button onClick={() => void makeCode()} loading={busy}>
+          <Share2 />
+          Get a code for my physiotherapist
+        </Button>
+      )}
+      <h3 className="mt-6 text-sm font-semibold">Who can see my record</h3>
+      <QueryState query={physios}>
+        {(list) =>
+          list.length ? (
+            <ul className="mt-2 divide-y divide-border rounded-xl ring-1 ring-border">
+              {list.map((p) => (
+                <li key={p.id} className="flex flex-wrap items-center justify-between gap-3 p-3">
+                  <div>
+                    <p className="font-medium">{p.name}</p>
+                    <p className="text-sm text-muted-foreground">
+                      {p.specialty ?? "Physiotherapist"} · {p.id}
+                    </p>
+                  </div>
+                  <Button
+                    variant="danger-outline"
+                    size="sm"
+                    loading={removing === p.id}
+                    onClick={() => void remove(p.id, p.name)}
+                  >
+                    Remove access
+                  </Button>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="mt-2 text-sm text-muted-foreground">
+              No physiotherapist can see your record yet.
+            </p>
+          )
+        }
+      </QueryState>
+    </SettingsSection>
+  );
+}
+
+function SignInSection() {
+  const account = useMockData(getMyAccount);
+  const [email, setEmail] = useState("");
+  const [emailPassword, setEmailPassword] = useState("");
+  const [current, setCurrent] = useState("");
+  const [next, setNext] = useState("");
+  const [busy, setBusy] = useState<"email" | "password" | null>(null);
+  const saveEmail = async (event: FormEvent) => {
+    event.preventDefault();
+    setBusy("email");
+    try {
+      await changeMyEmail(email, emailPassword);
+      toast.success("Email address saved");
+      setEmail("");
+      setEmailPassword("");
+      account.retry();
+    } catch (reason) {
+      toast.error(reason instanceof Error ? reason.message : "Could not save the email address");
+    } finally {
+      setBusy(null);
+    }
+  };
+  const savePassword = async (event: FormEvent) => {
+    event.preventDefault();
+    setBusy("password");
+    try {
+      await changeMyPassword(current, next);
+      toast.success("Password changed. Other devices have been signed out.");
+      setCurrent("");
+      setNext("");
+    } catch (reason) {
+      toast.error(reason instanceof Error ? reason.message : "Could not change the password");
+    } finally {
+      setBusy(null);
+    }
+  };
+  return (
+    <SettingsSection
+      id="signin-settings"
+      icon={<KeyRound />}
+      title="Sign-in and password"
+      description="Only you can change these. Your physiotherapist cannot see or reset your password."
+    >
+      <form className="space-y-3" onSubmit={(event) => void saveEmail(event)} noValidate>
+        <p className="flex items-center gap-2 font-medium">
+          <Mail className="size-4" aria-hidden="true" />
+          Email for password resets:{" "}
+          <span className="font-semibold">
+            {account.data ? account.data.email || "not set" : "…"}
+          </span>
+        </p>
+        {account.data && !account.data.email ? (
+          <InlineNotice tone="warning">
+            Add an email address, or you won’t be able to reset a forgotten password.
+          </InlineNotice>
+        ) : null}
+        <div className="grid gap-3 sm:grid-cols-2">
+          <div>
+            <label htmlFor="new-email" className={labelStyles}>
+              New email address
+            </label>
+            <input
+              id="new-email"
+              type="email"
+              className={inputStyles}
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              autoComplete="email"
+            />
+          </div>
+          <div>
+            <label htmlFor="email-password" className={labelStyles}>
+              Your password
+            </label>
+            <input
+              id="email-password"
+              type="password"
+              className={inputStyles}
+              value={emailPassword}
+              onChange={(e) => setEmailPassword(e.target.value)}
+              autoComplete="current-password"
+            />
+          </div>
+        </div>
+        <Button type="submit" variant="outline" loading={busy === "email"}>
+          Save email address
+        </Button>
+      </form>
+      <form
+        className="mt-6 space-y-3 border-t border-border pt-5"
+        onSubmit={(event) => void savePassword(event)}
+        noValidate
+      >
+        <p className="font-medium">Change password</p>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <div>
+            <label htmlFor="current-password" className={labelStyles}>
+              Current password
+            </label>
+            <input
+              id="current-password"
+              type="password"
+              className={inputStyles}
+              value={current}
+              onChange={(e) => setCurrent(e.target.value)}
+              autoComplete="current-password"
+            />
+          </div>
+          <div>
+            <label htmlFor="next-password" className={labelStyles}>
+              New password
+            </label>
+            <input
+              id="next-password"
+              type="password"
+              className={inputStyles}
+              value={next}
+              onChange={(e) => setNext(e.target.value)}
+              autoComplete="new-password"
+            />
+          </div>
+        </div>
+        <p className="text-sm text-muted-foreground">
+          At least 12 characters, with letters and numbers.
+        </p>
+        <Button type="submit" variant="outline" loading={busy === "password"}>
+          Change password
+        </Button>
+      </form>
+    </SettingsSection>
   );
 }

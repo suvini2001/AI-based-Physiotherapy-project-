@@ -55,8 +55,8 @@ from assignments import (
     fix_physio_id_column,
 )
 import attention
-from patient_delete import delete_patient_records, delete_patient_files
 from ratelimit import password_login_limiter, clinician_signup_limiter
+from patient_accounts import normalise_email, install_patient_account_routes
 from models import (
     Base,
     Patient,
@@ -80,6 +80,8 @@ from models import (
 Base.metadata.create_all(bind=engine)
 ensure_prescription_version_columns(engine)   # adds the version columns to older databases
 fix_physio_id_column(engine)                  # physio_patient.physio_id -> string clinician id
+from schema_upgrade import add_missing_columns as _add_missing_columns  # noqa: E402
+_add_missing_columns(engine, Base.metadata)   # new columns on older databases (see schema_upgrade.py)
 try:
     with SessionLocal() as _db:
         backfill_from_prescriptions(_db)      # prescribing clinicians are assigned to their patients
@@ -122,8 +124,8 @@ app.add_middleware(
     CORSMiddleware,
     allow_origins=os.getenv(
         "CORS_ORIGINS",
-        "http://localhost:5173,http://localhost:5174,http://127.0.0.1:5173,http://127.0.0.1:5174,http://localhost:3000",
-    ).split(','),
+        "http://localhost:8080,http://127.0.0.1:8080,http://localhost:5173,http://localhost:5174,http://127.0.0.1:5173,http://127.0.0.1:5174,http://localhost:3000",
+    ).replace(" ", "").split(','),
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -385,6 +387,8 @@ patient_bearer = HTTPBearer(auto_error=False)
 class SecurePatientRegistration(BaseModel):
     name: str = Field(min_length=1, max_length=150)
     password: str = Field(min_length=12, max_length=128)
+    # Where a password-reset link is sent. Required for new accounts.
+    email: str = Field(min_length=3, max_length=254)
 
 
 class SecurePatientLogin(BaseModel):
@@ -445,6 +449,8 @@ def create_patient_access_token(
         "sub": str(patient.id),
         "role": "patient",
         "exp": expires,
+        "iat": int(datetime.now(timezone.utc).timestamp()),
+        "tv": patient.token_version or 0,
     }
 
     return jwt.encode(
@@ -498,6 +504,11 @@ def get_current_patient(
         ).first()
 
         if patient is None or not patient.password_hash:
+            raise unauthorized
+
+        # A password reset or change ends every browser sign-in made before it.
+        # (Device tokens are cut off separately, by revoking the device.)
+        if payload.get("via") != "device" and int(payload.get("tv") or 0) != (patient.token_version or 0):
             raise unauthorized
 
         return patient
@@ -564,6 +575,7 @@ def patient_response(
         "id": patient.id,
         "patient_id": patient.patient_id,
         "name": patient.name,
+        "email": patient.email,
         "has_prescription": presc is not None,
         "exercise": presc.exercise if presc else None,
         "target_reps": (
@@ -597,6 +609,7 @@ def patient_register_secure(
             detail="Name is required",
         )
 
+    email = normalise_email(data.email)
     password_hash = hash_patient_password(
         data.password
     )
@@ -612,6 +625,7 @@ def patient_register_secure(
             name=name,
             patient_id=patient_id,
             password_hash=password_hash,
+            email=email,
             notes="Secure self-registration",
         )
 
@@ -781,9 +795,9 @@ def list_patients(
     db: Session = Depends(get_db),
     physio=Depends(get_current_physio),
 ):
-    """All patients, those needing attention first (see backend/attention.py)."""
-    patients = db.query(Patient).all()
+    """This clinician's patients (shared with them by code), those needing attention first."""
     mine = assigned_patient_ids(db, physio["id"])
+    patients = db.query(Patient).filter(Patient.id.in_(mine)).all() if mine else []
 
     result = []
 
@@ -836,114 +850,36 @@ def _attention_fields(db: Session, patient_id: int) -> dict:
     }
 
 
-@app.post("/api/patients")
-def create_patient(
-    data: dict,
-    db: Session = Depends(get_db),
-    physio=Depends(get_current_physio),
-):
-    name = str(data.get("name") or "").strip()
-    if not name:
-        raise HTTPException(status_code=400, detail="Name is required")
-    # A clinician-added patient gets a sign-in ID and a temporary password,
-    # returned once so the clinician can hand them over.
-    temporary_password = new_temporary_password()
-    p = Patient(
-        name=name,
-        dob=data.get("dob"),
-        notes=data.get("notes"),
-        password_hash=hash_patient_password(temporary_password),
-    )
-
-    db.add(p)
-    db.flush()
-    p.patient_id = unused_patient_code(db)
-    ensure_assignment(db, physio["id"], p.id)   # the creating clinician looks after them
-    db.commit()
-    db.refresh(p)
-
-    return {
-        "id": p.id,
-        "name": p.name,
-        "patient_id": p.patient_id,
-        "temporary_password": temporary_password,
-    }
+# Clinicians no longer create patient accounts or set passwords. A patient
+# registers, then gives their physiotherapist a one-time share code
+# (POST /api/patients/link in patient_accounts.py).
 
 
-def new_temporary_password() -> str:
-    """12+ characters with letters and digits, easy to read out (no 0/O, 1/l)."""
-    letters = "abcdefghjkmnpqrstuvwxyz"
-    digits = "23456789"
-    word = "".join(secrets.choice(letters) for _ in range(8))
-    return f"{word[:4]}-{word[4:]}-{''.join(secrets.choice(digits) for _ in range(4))}"
-
-
-def unused_patient_code(db: Session) -> str:
-    for _ in range(20):
-        code = "PT" + str(secrets.randbelow(1000000)).zfill(6)
-        if not db.query(Patient.id).filter(Patient.patient_id == code).first():
-            return code
-    raise HTTPException(status_code=500, detail="Could not create a patient ID. Please try again.")
-
-
-@app.post("/api/patients/{patient_id}/reset-login")
-def reset_patient_login(
-    patient_id: int,
-    db: Session = Depends(get_db),
-    physio=Depends(get_current_physio),
-):
-    """Give a patient a new temporary password (and a sign-in ID if they have none).
-    Only a clinician assigned to the patient may do this; a patient nobody looks
-    after yet is assigned to the clinician who resets it."""
-    patient = db.query(Patient).filter(Patient.id == patient_id).first()
-    if patient is None:
-        raise HTTPException(status_code=404, detail="Patient not found")
-    anyone_assigned = db.query(PhysioPatient.id).filter(
-        PhysioPatient.patient_id == patient.id).first() is not None
-    if anyone_assigned and not is_assigned(db, physio["id"], patient.id):
-        raise HTTPException(status_code=403, detail="Only this patient's physiotherapist can reset their sign-in")
-    temporary_password = new_temporary_password()
-    if not patient.patient_id:
-        patient.patient_id = unused_patient_code(db)
-    patient.password_hash = hash_patient_password(temporary_password)
-    ensure_assignment(db, physio["id"], patient.id)
-    audit(db, physio_id=physio["id"], action="reset_patient_login", patient_id=patient.id)
-    db.commit()
-    return {
-        "id": patient.id,
-        "name": patient.name,
-        "patient_id": patient.patient_id,
-        "temporary_password": temporary_password,
-    }
-
-
-@app.delete("/api/patients/{patient_id}", status_code=204)
-def delete_patient(
-    patient_id: int,
-    db: Session = Depends(get_db),
-    physio=Depends(get_current_physio),
-):
-    """Permanently delete a patient profile. Same rule as reset-login: the patient's
-    own physiotherapist, or any clinician if nobody looks after them yet."""
+def require_patient_access(db: Session, physio: dict, patient_id: int) -> Patient:
+    """The patient, if this clinician has been given access by the patient's share code."""
     patient = db.get(Patient, patient_id)
     if patient is None:
-        raise HTTPException(status_code=404, detail="Patient not found")
-    anyone_assigned = db.query(PhysioPatient.id).filter(
-        PhysioPatient.patient_id == patient.id).first() is not None
-    if anyone_assigned and not is_assigned(db, physio["id"], patient.id):
-        raise HTTPException(status_code=403, detail="Only this patient's physiotherapist can delete this profile")
-    delete_patient_records(db, patient)
-    db.add(AuditLog(physio_id=physio["id"], action="delete_patient", detail=f"id={patient_id}"))
-    db.commit()
-    delete_patient_files(patient_id)
+        raise HTTPException(404, "Patient not found")
+    if not is_assigned(db, physio["id"], patient_id):
+        raise HTTPException(403, "This patient has not shared their record with you")
+    return patient
+
+
+def require_session_access(db: Session, physio: dict, session_id: int) -> SessionModel:
+    session = db.get(SessionModel, session_id)
+    if session is None:
+        raise HTTPException(404, "Session not found")
+    require_patient_access(db, physio, session.patient_id)
+    return session
 
 
 @app.get("/api/patients/{patient_id}/sessions")
 def get_sessions(
     patient_id: int,
     db: Session = Depends(get_db),
-    _=Depends(get_current_physio),
+    physio=Depends(get_current_physio),
 ):
+    require_patient_access(db, physio, patient_id)
     sessions = db.query(SessionModel).filter(
         SessionModel.patient_id == patient_id
     ).order_by(
@@ -975,8 +911,9 @@ def get_sessions(
 def get_reps(
     session_id: int,
     db: Session = Depends(get_db),
-    _=Depends(get_current_physio),
+    physio=Depends(get_current_physio),
 ):
+    require_session_access(db, physio, session_id)
     reps = db.query(Rep).filter(
         Rep.session_id == session_id
     ).all()
@@ -1030,8 +967,7 @@ def set_prescription(
     db: Session = Depends(get_db),
     physio=Depends(get_current_physio),
 ):
-    if db.get(Patient, data.patient_id) is None:
-        raise HTTPException(404, "Patient not found")
+    require_patient_access(db, physio, data.patient_id)
     row = add_prescription(
         db,
         patient_id=data.patient_id,
@@ -1040,7 +976,6 @@ def set_prescription(
         target_rom=data.target_rom,
         prescribed_by=physio["id"],
     )
-    ensure_assignment(db, physio["id"], data.patient_id)
     audit(db, physio_id=physio["id"], action="set_prescription",
           patient_id=data.patient_id, detail=f"version={row.version}")
     db.commit()
@@ -1055,8 +990,7 @@ def prescription_history(
     physio=Depends(get_current_physio),
 ):
     """Every version of this patient's prescription, newest first."""
-    if db.get(Patient, patient_id) is None:
-        raise HTTPException(404, "Patient not found")
+    require_patient_access(db, physio, patient_id)
     rows = db.query(Prescription).filter(
         Prescription.patient_id == patient_id
     ).order_by(Prescription.version.desc(), Prescription.id.desc()).all()
@@ -1164,12 +1098,7 @@ def patient_summary(
     and a needs_attention flag for this patient (rules: backend/attention.py).
     Also writes an audit log entry.
     """
-    patient = db.query(Patient).filter(
-        Patient.id == patient_id
-    ).first()
-
-    if patient is None:
-        raise HTTPException(status_code=404, detail="Patient not found")
+    patient = require_patient_access(db, physio, patient_id)
 
     # Audit: doctor viewed this patient
     audit(
@@ -1244,12 +1173,7 @@ def get_reps_audited(
     Same as get_reps but writes an audit log entry.
     Use this endpoint from the doctor dashboard.
     """
-    session = db.query(SessionModel).filter(
-        SessionModel.id == session_id
-    ).first()
-
-    if session is None:
-        raise HTTPException(status_code=404, detail="Session not found")
+    session = require_session_access(db, physio, session_id)
 
     # Audit: doctor viewed this session's reps
     audit(
@@ -1340,8 +1264,9 @@ def feedback_response(f: SessionFeedback):
 def list_session_feedback(
     session_id: int,
     db: Session = Depends(get_db),
-    _=Depends(get_current_physio),
+    physio=Depends(get_current_physio),
 ):
+    require_session_access(db, physio, session_id)
     rows = db.query(SessionFeedback).filter(
         SessionFeedback.session_id == session_id
     ).order_by(SessionFeedback.id.desc()).all()
@@ -1355,9 +1280,7 @@ def add_session_feedback(
     db: Session = Depends(get_db),
     physio=Depends(get_current_physio),
 ):
-    session = db.get(SessionModel, session_id)
-    if session is None:
-        raise HTTPException(404, "Session not found")
+    session = require_session_access(db, physio, session_id)
     message = data.message.strip()
     if not message:
         raise HTTPException(422, "Feedback cannot be empty")
@@ -1421,9 +1344,10 @@ def patient_my_feedback(
 def patient_fault_counts(
     patient_id: int,
     db: Session = Depends(get_db),
-    _=Depends(get_current_physio),
+    physio=Depends(get_current_physio),
 ):
     """How often each posture/form fault appeared across all sessions."""
+    require_patient_access(db, physio, patient_id)
     rows = db.query(Fault.fault_text).join(Rep, Fault.rep_id == Rep.id).join(
         SessionModel, Rep.session_id == SessionModel.id
     ).filter(SessionModel.patient_id == patient_id).all()
@@ -1450,9 +1374,7 @@ def session_replay(
     physio=Depends(get_current_physio),
 ):
     """Skeleton recording of one session (format skeleton.v1), for replay."""
-    s = db.get(SessionModel, session_id)
-    if s is None:
-        raise HTTPException(404, "Session not found")
+    s = require_session_access(db, physio, session_id)
     doc = replay.load(s)
     if doc is None:
         raise HTTPException(404, "No skeleton recording for this session")
@@ -1461,4 +1383,12 @@ def session_replay(
     return doc
 
 from doctor_routes import install_doctor_routes
-install_doctor_routes(app, get_current_physio, get_db, latest_prescription, audit)
+install_doctor_routes(app, get_current_physio, get_db, latest_prescription, audit,
+                      require_patient_access)
+
+install_patient_account_routes(
+    app, get_db=get_db, current_patient=get_current_patient, current_physio=get_current_physio,
+    hash_password=hash_patient_password, verify_password=verify_patient_password,
+    find_physio=find_physio, audit=audit, patient_response=patient_response,
+    issue_token=create_patient_access_token,
+)

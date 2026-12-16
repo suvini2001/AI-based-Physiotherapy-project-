@@ -1,7 +1,7 @@
 """Open clinician sign-up (POST /auth/register). Isolated SQLite data only."""
 import secrets
 
-from test_web_api import PASSWORD, client, headers, register  # noqa: F401  (client is a fixture)
+from test_web_api import PASSWORD, client, headers, link, register  # noqa: F401  (client is a fixture)
 
 NEW_PASSWORD = secrets.token_urlsafe(16)
 
@@ -25,12 +25,13 @@ def test_signup_then_login_and_use_api(client):
     assert login.status_code == 200
     assert login.json()["physio"]["id"] == physio["id"]
     assert client.post("/auth/login", data={"username": physio["id"], "password": "wrong-password-123"}).status_code == 401
-    # A new clinician can create a patient and is assigned to them.
-    created = client.post("/api/patients", headers=headers(account), json={"name": "Fictional Patient"})
-    assert created.status_code in (200, 201), created.text
+    # A new clinician sees no patients until a patient shares a code with them.
+    patient = register(client)
+    assert client.get("/api/patients", headers=headers(account)).json() == []
+    link(client, patient, headers(account))
     rows = client.get("/api/patients", headers=headers(account)).json()
-    mine = [r for r in rows if r["id"] == created.json()["id"]]
-    assert mine and mine[0].get("assigned_to_me") is True
+    assert [r["id"] for r in rows] == [patient["patient"]["id"]]
+    assert rows[0]["assigned_to_me"] is True
 
 
 def test_env_clinician_still_works(client):

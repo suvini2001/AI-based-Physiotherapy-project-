@@ -56,6 +56,16 @@ class Patient(Base):
 
     notes = Column(Text)
 
+    # Where password-reset links are sent. Only the patient can set or change it.
+    email = Column(String(254), nullable=True, index=True)
+
+    # When the password last changed (for information).
+    password_changed_at = Column(DateTime, nullable=True)
+
+    # Goes up by one on every password change; sign-ins carry it, and a sign-in
+    # with an older number stops working. Empty (older databases) counts as 0.
+    token_version = Column(Integer, nullable=True)
+
     sessions = relationship(
         "Session",
         back_populates="patient",
@@ -432,4 +442,35 @@ class SessionFeedback(Base):
     physio_id = Column(String(20), nullable=False)
     message = Column(Text, nullable=False)
     next_target_reps = Column(Integer, nullable=True)
+    created_at = Column(DateTime, default=datetime.datetime.utcnow, nullable=False)
+
+
+# ==================================================
+# PATIENT ACCOUNT SECURITY (backend/patient_accounts.py)
+# ==================================================
+
+class PasswordResetToken(Base):
+    """One emailed reset link. Only a SHA-256 hash of the token is stored; it
+    works once and expires after 30 minutes."""
+    __tablename__ = "password_reset_tokens"
+
+    id = Column(Integer, primary_key=True, index=True)
+    patient_id = Column(Integer, ForeignKey("patients.id"), nullable=False, index=True)
+    token_hash = Column(String(64), unique=True, nullable=False, index=True)
+    expires_at = Column(DateTime, nullable=False)
+    used_at = Column(DateTime, nullable=True)
+    created_at = Column(DateTime, default=datetime.datetime.utcnow, nullable=False)
+
+
+class ShareCode(Base):
+    """A one-time code a patient gives their physiotherapist so the
+    physiotherapist can add them. Hashed, single use, expires after 24 hours."""
+    __tablename__ = "share_codes"
+
+    id = Column(Integer, primary_key=True, index=True)
+    patient_id = Column(Integer, ForeignKey("patients.id"), nullable=False, index=True)
+    code_hash = Column(String(64), unique=True, nullable=False, index=True)
+    expires_at = Column(DateTime, nullable=False)
+    used_at = Column(DateTime, nullable=True)
+    used_by = Column(String(20), nullable=True)
     created_at = Column(DateTime, default=datetime.datetime.utcnow, nullable=False)

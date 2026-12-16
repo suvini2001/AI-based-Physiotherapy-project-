@@ -29,6 +29,13 @@ services:
       CLINICIAN_PASSWORD_HASH: ${CLINICIAN_PASSWORD_HASH}
       PATIENT_JWT_SECRET: ${PATIENT_JWT_SECRET}
       CORS_ORIGINS: ${CORS_ORIGINS}
+      # Password-reset emails (backend/mailer.py). APP_URL is where the link points.
+      APP_URL: https://${DOMAIN}
+      SMTP_HOST: ${SMTP_HOST}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_USERNAME: ${SMTP_USERNAME}
+      SMTP_PASSWORD: ${SMTP_PASSWORD}
+      SMTP_FROM: ${SMTP_FROM}
       UPLOAD_DIR: /data/uploads
       REPLAY_DIR: /data/replays
       LIVE_LOG_PATH: /data/logs/live_frame_log.csv

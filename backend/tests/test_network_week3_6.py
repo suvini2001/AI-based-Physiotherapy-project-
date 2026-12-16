@@ -4,7 +4,7 @@ import gzip
 import json
 import time
 
-from test_web_api import client, register, headers, clinician, PASSWORD  # noqa: F401  (fixtures)
+from test_web_api import client, register, headers, clinician, link, PASSWORD  # noqa: F401  (fixtures)
 from test_ai_api import fake_runtime, prescribed, start  # noqa: F401  (fixtures)
 import live
 import replay
@@ -14,6 +14,13 @@ from datetime import date, datetime, timedelta, timezone
 
 def days_ago(n):
     return (date.today() - timedelta(days=n)).isoformat()
+
+
+def linked(client, name, h):
+    """A registered patient who shared their record with the clinician h."""
+    account = register(client, name)
+    link(client, account, h)
+    return account['patient']['id']
 
 
 def add_sessions(client, pid, specs):
@@ -50,7 +57,7 @@ def test_good_device_login_not_blocked_by_its_own_use(client):
 # ---------------------------------------------------------------- attention
 def test_summary_rules_and_audit(client):
     h = headers(clinician(client))
-    pid = client.post('/api/patients', headers=h, json={'name': 'Fictional Quiet'}).json()['id']
+    pid = linked(client, 'Fictional Quiet', h)
     data = client.get(f'/api/patients/{pid}/summary', headers=h).json()
     assert data['needs_attention'] and 'no_sessions_in_30_days' in data['attention_reasons']
     log = client.get(f'/api/audit-log?patient_id={pid}', headers=h).json()
@@ -59,7 +66,7 @@ def test_summary_rules_and_audit(client):
 
 def test_rom_decline_and_adherence(client):
     h = headers(clinician(client))
-    pid = client.post('/api/patients', headers=h, json={'name': 'Fictional Decline'}).json()['id']
+    pid = linked(client, 'Fictional Decline', h)
     client.post('/api/prescriptions', headers=h, json={'patient_id': pid, 'exercise': 'elbow_flexion', 'target_reps': 5})
     add_sessions(client, pid, [(days_ago(d), 6, 100.0) for d in range(6, 1, -1)] + [(days_ago(1), 6, 70.0)])
     data = client.get(f'/api/patients/{pid}/summary', headers=h).json()
@@ -68,8 +75,8 @@ def test_rom_decline_and_adherence(client):
 
 def test_patient_list_sorted_with_last_synced(client):
     h = headers(clinician(client))
-    ok = client.post('/api/patients', headers=h, json={'name': 'Fictional Fine'}).json()['id']
-    quiet = client.post('/api/patients', headers=h, json={'name': 'Fictional Quiet'}).json()['id']
+    ok = linked(client, 'Fictional Fine', h)
+    quiet = linked(client, 'Fictional Quiet', h)
     for pid in (ok, quiet):
         client.post('/api/prescriptions', headers=h, json={'patient_id': pid, 'exercise': 'elbow_flexion', 'target_reps': 5})
     add_sessions(client, ok, [(days_ago(1), 6, 100.0)])
@@ -135,7 +142,7 @@ def test_replay_from_chunk_upload(client, tmp_path):
     folder = replay.upload_dir() / str(pid) / uuid
     folder.mkdir(parents=True)
     (folder / 'assembled.bin').write_bytes(gzip.compress(json.dumps(doc).encode()))
-    h = headers(clinician(client))
+    h = link(client, account)
     assert client.get(f'/api/sessions/{sid}/replay', headers=h).json()['frames'][0][1] == 90.0
     assert client.get('/api/sessions/99999/replay', headers=h).status_code == 404
     assert client.get(f'/api/sessions/{sid}/replay', headers=headers(account)).status_code == 401

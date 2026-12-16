@@ -40,7 +40,9 @@ def _patient_secret() -> str:
 
 def _issue_access_token(patient_id: int) -> str:
     now = datetime.datetime.now(datetime.timezone.utc)
-    payload = {"sub": str(patient_id), "role": "patient",
+    # "via": "device" marks a token that came from a registered device's login.
+    # Only such tokens may upload measurements (see current_device_patient_id).
+    payload = {"sub": str(patient_id), "role": "patient", "via": "device",
                "exp": now + datetime.timedelta(minutes=ACCESS_TTL_MIN)}
     return jwt.encode(payload, _patient_secret(), algorithm=ALGORITHM)
 
@@ -62,6 +64,20 @@ def current_patient_id(authorization: Optional[str] = Header(None)) -> int:
     if not isinstance(sub, str) or not sub.isdigit():
         raise bad
     return int(sub)
+
+
+def current_device_patient_id(authorization: Optional[str] = Header(None)) -> int:
+    """Like current_patient_id, but only for a token from /api/device/login.
+    A browser sign-in cannot upload sessions: those must come from a registered
+    device (or from the server's own AI sessions)."""
+    patient_id = current_patient_id(authorization)
+    try:
+        payload = jwt.get_unverified_claims(authorization.split(" ", 1)[1])
+    except JWTError:
+        payload = {}
+    if payload.get("via") != "device":
+        raise HTTPException(403, "Only a registered device can upload sessions")
+    return patient_id
 
 
 # ----------------------------------------------------------------------------
@@ -124,7 +140,7 @@ class SyncRequest(BaseModel):
 
 @router.post("/api/sync")
 def sync(body: SyncRequest, background_tasks: BackgroundTasks,
-         patient_id: int = Depends(current_patient_id), db=Depends(get_db)):
+         patient_id: int = Depends(current_device_patient_id), db=Depends(get_db)):
     results = []
     dispatch = []                     # newly stored sessions, sent to the agents after commit
     for s in body.sessions:
@@ -205,7 +221,7 @@ def _upload_path(upload_id: str, patient_id: int) -> Path:
 
 @router.put("/api/upload/{upload_id}/chunk/{index}")
 async def put_chunk(upload_id: str, index: int, request: Request,
-                    patient_id: int = Depends(current_patient_id)):
+                    patient_id: int = Depends(current_device_patient_id)):
     # The chunk is the raw request body. (A parameter declared as `body: bytes = b""`
     # is read by FastAPI as a QUERY parameter, so every chunk was saved as 0 bytes.)
     if index < 0:
@@ -220,7 +236,7 @@ async def put_chunk(upload_id: str, index: int, request: Request,
 
 
 @router.get("/api/upload/{upload_id}/status")
-def upload_status(upload_id: str, patient_id: int = Depends(current_patient_id)):
+def upload_status(upload_id: str, patient_id: int = Depends(current_device_patient_id)):
     parts = sorted(int(p.stem) for p in _upload_path(upload_id, patient_id).glob("*.part"))
     return {"upload_id": upload_id, "received": parts, "count": len(parts)}
 
@@ -232,7 +248,7 @@ class CompleteUpload(BaseModel):
 
 @router.post("/api/upload/{upload_id}/complete")
 def complete_upload(upload_id: str, body: CompleteUpload,
-                    patient_id: int = Depends(current_patient_id)):
+                    patient_id: int = Depends(current_device_patient_id)):
     folder = _upload_path(upload_id, patient_id)
     have = sorted(int(p.stem) for p in folder.glob("*.part"))
     expected = list(range(body.total_chunks))

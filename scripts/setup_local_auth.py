@@ -1,7 +1,7 @@
 """Add the local sign-in settings the backend needs to backend/.env.
 
-Run from the backend folder with the venv active:
-    python setup_local_auth.py
+Run from the repo root with the venv active:
+    python scripts/setup_local_auth.py
 
 Adds PATIENT_JWT_SECRET, CLINICIAN_JWT_SECRET, CLINICIAN_ID, CLINICIAN_NAME and
 CLINICIAN_PASSWORD_HASH if they are missing. Keys already in .env are left alone.
@@ -13,7 +13,7 @@ from pathlib import Path
 
 from argon2 import PasswordHasher
 
-ENV = Path(__file__).resolve().parent / ".env"
+ENV = Path(__file__).resolve().parents[1] / "backend" / ".env"
 
 
 def existing_keys(text):

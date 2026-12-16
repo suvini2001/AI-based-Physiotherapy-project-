@@ -210,7 +210,7 @@
           "parameters": [
             {
               "name": "X-Agent-Key",
-              "value": "=4402fb77f7e796e96c578cab7156af0d07c491c63191830af965026cc1a3f65a"
+              "value": "=PASTE_YOUR_AGENT_KEY_HERE"
             }
           ]
         },

@@ -26,7 +26,13 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
-import { EXERCISE_LABELS, getPatientMessages, getPatientSessions, getPrescription } from "@/api";
+import {
+  EXERCISE_LABELS,
+  formatTarget,
+  getPatientMessages,
+  getPatientSessions,
+  getPrescription,
+} from "@/api";
 import { useAuth } from "@/components/auth";
 import { ActivityStrip, MiniBars, Sparkline, dailyCounts } from "@/components/mini-charts";
 import { PoseDiagram } from "@/components/pose-diagram";
@@ -184,7 +190,11 @@ export function PatientHomePage() {
                             label: "Repetitions",
                             value: String(prescription.targetReps),
                           },
-                          { icon: Target, label: "Target", value: `${prescription.targetRom}°` },
+                          {
+                            icon: Target,
+                            label: "Target",
+                            value: formatTarget(prescription.targetRom),
+                          },
                           {
                             icon: Camera,
                             label: "Camera",

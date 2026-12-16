@@ -61,9 +61,19 @@ def client(tmp_path, monkeypatch):
 
 
 def patient(client, name='Fictional Patient'):
-    r = client.post('/patient/register-secure', json={'name': name, 'password': PASSWORD})
+    """A registered patient's DEVICE headers: sync and upload accept only device tokens."""
+    from test_web_api import device_headers
+    r = client.post('/patient/register-secure', json={'name': name, 'password': PASSWORD, 'email': 'patient@example.org'})
     assert r.status_code == 201, r.text
-    return {'Authorization': 'Bearer ' + r.json()['access_token']}
+    return device_headers(client, r.json())
+
+
+def test_browser_sign_in_cannot_sync_or_upload(client):
+    r = client.post('/patient/register-secure', json={'name': 'Fictional', 'password': PASSWORD,
+                                                     'email': 'patient@example.org'})
+    browser = {'Authorization': 'Bearer ' + r.json()['access_token']}
+    assert client.post('/api/sync', json={'sessions': [session_payload()]}, headers=browser).status_code == 403
+    assert client.put('/api/upload/x/chunk/0', content=b'x', headers=browser).status_code == 403
 
 
 def session_payload(n_reps=3):

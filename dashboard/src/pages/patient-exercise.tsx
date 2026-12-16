@@ -20,6 +20,7 @@ import {
   EXERCISE_LABELS,
   getPrescription,
   getSettings,
+  formatTarget,
   sendAiFrame,
   startAiSession,
   type PatientSettings,
@@ -33,6 +34,7 @@ import { Link } from "@tanstack/react-router";
 import { Modal } from "@/components/modal";
 import { useMockData } from "@/hooks/use-mock-data";
 import { armLabel, drawTrackedSkeleton, TRACKED_ARM_COLOUR, trackedJoints } from "@/lib/skeleton";
+import { readSetupArm } from "@/lib/setup-choice";
 import { cn } from "@/lib/utils";
 
 export function PatientExercisePage() {
@@ -520,7 +522,7 @@ function LiveExercise({
                   className="size-3 rounded-full ring-2 ring-[#0b1626]/70"
                   style={{ backgroundColor: TRACKED_ARM_COLOUR }}
                 />
-                Tracking your {armLabel(side).toLowerCase()}
+                Tracking your {armLabel(side ?? "right").toLowerCase()}
               </span>
             ) : null}
             {phase === "READY" ? (
@@ -586,7 +588,7 @@ function LiveExercise({
             <section className="card-surface p-4 sm:p-5">
               <p className="text-sm font-semibold text-muted-foreground">Target angle</p>
               <p className="tabular mt-1.5 text-[2rem] font-bold leading-none tracking-tight text-role sm:text-[2.35rem]">
-                {prescription.targetRom}°
+                {formatTarget(prescription.targetRom)}
               </p>
             </section>
           </div>

@@ -10,15 +10,16 @@
 		reverse_proxy api:8000
 	}
 
-	# The PWA (built dashboard/).
+	# The dashboard (built dashboard/, a single-page app: every page route is
+	# served _shell.html and the app's router shows the right page).
 	handle {
 		root * /srv/web
 		# The service worker and the page that loads it must always be fresh,
 		# or a phone can stay on an old version for days.
-		@fresh path /sw.js /index.html /manifest.webmanifest /
+		@fresh path /sw.js /_shell.html /manifest.webmanifest /
 		header @fresh Cache-Control "no-cache"
 		header /assets/* Cache-Control "public, max-age=31536000, immutable"
-		try_files {path} /index.html
+		try_files {path} /_shell.html
 		file_server
 	}
 

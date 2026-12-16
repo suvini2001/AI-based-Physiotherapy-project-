@@ -66,13 +66,17 @@ def install_ai_routes(app, current_patient, current_physio, get_db, latest_presc
             if request.headers.get('content-type', '').split(';')[0] != 'image/jpeg':
                 raise HTTPException(415, 'Content-Type must be image/jpeg')
             raw = bytearray()
+
+            async def read_body():
+                async for chunk in request.stream():
+                    raw.extend(chunk)
+                    if len(raw) > MAX_FRAME_BYTES:
+                        raise HTTPException(413, 'Frame exceeds 256 KiB')
+
             try:
-                async with asyncio.timeout(5):
-                    async for chunk in request.stream():
-                        raw.extend(chunk)
-                        if len(raw) > MAX_FRAME_BYTES:
-                            raise HTTPException(413, 'Frame exceeds 256 KiB')
-            except TimeoutError:
+                # asyncio.wait_for, not asyncio.timeout: the latter needs Python 3.11+.
+                await asyncio.wait_for(read_body(), timeout=5)
+            except asyncio.TimeoutError:
                 raise HTTPException(408, 'Frame upload timed out')
             result = await run_in_threadpool(adapter.frame_locked, entry, bytes(raw))
             if not entry.prescription.get('self_selected'):
