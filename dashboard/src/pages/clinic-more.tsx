@@ -31,6 +31,7 @@ import { badgeFor, LEVEL_LABEL } from "@/live/quality.js";
 import { Button, inputStyles } from "@/components/ui/button";
 import { ProgressCharts, rangeSummary } from "@/components/progress-charts";
 import { downloadText } from "@/pages/patient-more";
+import { ARM_JOINTS, armLabel, isTrackedBone, trackedJoints, UPPER_BONES } from "@/lib/skeleton";
 import { cn } from "@/lib/utils";
 
 /* -------------------------------------------------------------------------
@@ -53,17 +54,6 @@ const BADGE_TONE: Record<string, StatusTone> = {
   wait: "info",
   idle: "neutral",
 };
-const LIVE_BONES: [number, number][] = [
-  [11, 12],
-  [11, 13],
-  [13, 15],
-  [12, 14],
-  [14, 16],
-  [11, 23],
-  [12, 24],
-  [23, 24],
-];
-
 export function ClinicMonitorPage() {
   const patients = useMockData(listPatients);
   const [selected, setSelected] = useState<string | null>(null);
@@ -247,43 +237,92 @@ function PoseView({ pose, jointIds }: { pose: [number, number, number][]; jointI
       </p>
     );
   const at = new Map(pose.map(([i, x, y]) => [i, { x: x * 640, y: y * 480 }]));
+  const { side, joints } = trackedJoints(jointIds);
+  const arm = UPPER_BONES.filter((bone) => isTrackedBone(bone, joints));
+  const rest = UPPER_BONES.filter((bone) => !isTrackedBone(bone, joints));
+  const line = (bone: [number, number], tracked: boolean) => {
+    const [a, b] = bone;
+    const p = at.get(a);
+    const q = at.get(b);
+    return p && q ? (
+      <line
+        key={`${a}-${b}`}
+        x1={p.x}
+        y1={p.y}
+        x2={q.x}
+        y2={q.y}
+        strokeLinecap="round"
+        strokeWidth={tracked ? 12 : 6}
+        stroke={tracked ? "var(--color-role, #1d4f99)" : "var(--muted-foreground, #596980)"}
+        strokeOpacity={tracked ? 1 : 0.45}
+      />
+    ) : null;
+  };
+  // Label the measured arm beside its elbow, on the outer side of the body.
+  // The view is not mirrored, so the patient's right arm is on the viewer's left.
+  const anchor = side ? (at.get(ARM_JOINTS[side][1]) ?? at.get(ARM_JOINTS[side][0])) : undefined;
+  const l = at.get(11);
+  const r = at.get(12);
+  const outward = anchor && l && r ? (anchor.x >= (l.x + r.x) / 2 ? 1 : -1) : 1;
   return (
-    <svg
-      viewBox="0 0 640 480"
-      className="mt-4 w-full rounded-lg bg-surface-soft"
-      role="img"
-      aria-label="Patient stick figure"
-    >
-      {LIVE_BONES.map(([a, b]) => {
-        const p = at.get(a);
-        const q = at.get(b);
-        return p && q ? (
-          <line
-            key={`${a}-${b}`}
-            x1={p.x}
-            y1={p.y}
-            x2={q.x}
-            y2={q.y}
-            strokeWidth={8}
-            strokeLinecap="round"
-            stroke={
-              jointIds.includes(a) && jointIds.includes(b)
-                ? "var(--navy, #17365D)"
-                : "var(--color-role, #2563eb)"
-            }
-          />
-        ) : null;
-      })}
-      {[...at].map(([i, p]) => (
-        <circle
-          key={i}
-          cx={p.x}
-          cy={p.y}
-          r={jointIds.includes(i) ? 10 : 6}
-          fill="var(--navy, #17365D)"
-        />
-      ))}
-    </svg>
+    <>
+      <svg
+        viewBox="0 0 640 480"
+        className="mt-4 w-full rounded-lg bg-surface-soft"
+        role="img"
+        aria-label={
+          side
+            ? `Patient stick figure, ${armLabel(side).toLowerCase()} highlighted`
+            : "Patient stick figure"
+        }
+      >
+        {rest.map((bone) => line(bone, false))}
+        {arm.map((bone) => line(bone, true))}
+        {[...at].map(([i, p]) =>
+          joints.has(i) ? (
+            <circle
+              key={i}
+              cx={p.x}
+              cy={p.y}
+              r={10}
+              fill="var(--color-role, #1d4f99)"
+              stroke="var(--card, #ffffff)"
+              strokeWidth={3}
+            />
+          ) : (
+            <circle
+              key={i}
+              cx={p.x}
+              cy={p.y}
+              r={5}
+              fill="var(--muted-foreground, #596980)"
+              fillOpacity={0.6}
+            />
+          ),
+        )}
+        {side && anchor ? (
+          <text
+            x={Math.min(Math.max(anchor.x + outward * 22, 8), 632)}
+            y={Math.min(anchor.y + 34, 470)}
+            textAnchor={outward > 0 ? "start" : "end"}
+            fontSize={26}
+            fontWeight={600}
+            fill="var(--color-role, #1d4f99)"
+            stroke="var(--surface-soft, #f7fafe)"
+            strokeWidth={6}
+            paintOrder="stroke"
+          >
+            {armLabel(side)}
+          </text>
+        ) : null}
+      </svg>
+      {side ? (
+        <p className="mt-2 flex items-center gap-2 text-sm text-muted-foreground">
+          <span aria-hidden="true" className="h-1.5 w-5 rounded-full bg-role" />
+          Measured: patient&rsquo;s {armLabel(side).toLowerCase()}
+        </p>
+      ) : null}
+    </>
   );
 }
 

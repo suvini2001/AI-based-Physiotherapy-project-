@@ -22,6 +22,8 @@ from database import Base
 
 class Patient(Base):
     __tablename__ = "patients"
+    # never reuse a deleted patient's id (their old sign-in token carries it)
+    __table_args__ = {"sqlite_autoincrement": True}
 
     id = Column(
         Integer,

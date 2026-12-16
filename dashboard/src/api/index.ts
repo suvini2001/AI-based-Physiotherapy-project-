@@ -25,6 +25,7 @@ import {
   type Role,
   type Session,
 } from "./types";
+import { SETUP_KEY } from "@/lib/setup-choice";
 
 export type {
   AgentInsights,
@@ -430,6 +431,7 @@ function clearAuth() {
   window.localStorage.removeItem(CLINIC_TOKEN_KEY);
   window.localStorage.removeItem("physio_user");
   window.sessionStorage.removeItem(PATIENT_TOKEN_KEY);
+  window.sessionStorage.removeItem(SETUP_KEY); // the next patient must agree for themselves
 }
 
 export async function signInPatient(identifier: string, password: string): Promise<AuthSession> {
@@ -602,6 +604,14 @@ export async function resetPatientLogin(
   );
   patientRowsCache = null;
   return { code: data.patient_id, temporaryPassword: data.temporary_password };
+}
+
+export async function deletePatient(patientId: string): Promise<void> {
+  await request<void>(`/api/patients/${encodeURIComponent(patientId)}`, {
+    method: "DELETE",
+    role: "clinic",
+  });
+  patientRowsCache = null;
 }
 
 // ---------------------------------------------------------------------------

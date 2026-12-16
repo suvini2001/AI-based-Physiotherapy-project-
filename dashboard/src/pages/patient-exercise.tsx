@@ -32,6 +32,7 @@ import { buttonVariants } from "@/components/ui/button";
 import { Link } from "@tanstack/react-router";
 import { Modal } from "@/components/modal";
 import { useMockData } from "@/hooks/use-mock-data";
+import { armLabel, drawTrackedSkeleton, TRACKED_ARM_COLOUR, trackedJoints } from "@/lib/skeleton";
 import { cn } from "@/lib/utils";
 
 export function PatientExercisePage() {
@@ -85,17 +86,6 @@ const SERVER_PHASE: Record<string, Phase> = {
 const TERMINAL = new Set<Phase>(["COMPLETE", "CALIBRATION_FAILED", "TRACKING_LOST"]);
 /** Network drops shorter than this are ridden out; frames pause and retry. */
 const OUTAGE_LIMIT_MS = 20000;
-/** Upper-body skeleton (MediaPipe landmark indices). */
-const BONES: [number, number][] = [
-  [11, 12],
-  [11, 13],
-  [13, 15],
-  [12, 14],
-  [14, 16],
-  [11, 23],
-  [12, 24],
-  [23, 24],
-];
 
 function LiveExercise({
   prescription,
@@ -108,8 +98,7 @@ function LiveExercise({
 }) {
   const navigate = useNavigate();
   const [phase, setPhase] = useState<Phase>("READY");
-  const [consent, setConsent] = useState(false);
-  const [side, setSide] = useState<"left" | "right">("right");
+  const [side] = useState(readSetupArm);
   const [reps, setReps] = useState(0);
   const [angle, setAngle] = useState<number | null>(null);
   const [feedback, setFeedback] = useState("");
@@ -130,6 +119,9 @@ function LiveExercise({
   const draftedRef = useRef(false);
   const heardRef = useRef({ phase: "", reps: 0 });
   const resumeRef = useRef<() => void>(() => {});
+  useEffect(() => {
+    if (!side) void navigate({ to: "/patient/setup", replace: true });
+  }, [navigate, side]);
   const target = prescription.targetReps;
 
   const speak = useCallback(
@@ -188,7 +180,7 @@ function LiveExercise({
   );
 
   const start = useCallback(async () => {
-    if (!consent) return;
+    if (!side) return;
     stopLoop();
     const run = runRef.current;
     draftedRef.current = false;
@@ -197,6 +189,7 @@ function LiveExercise({
     setReps(0);
     setAngle(null);
     setPose([]);
+    setJointIds([]);
     setFeedback("Opening your camera…");
     setPhase("STARTING");
     try {
@@ -314,7 +307,7 @@ function LiveExercise({
             : "Could not start the exercise.",
       );
     }
-  }, [announce, consent, releaseCamera, side, stopLoop]);
+  }, [announce, releaseCamera, side, stopLoop]);
 
   const togglePause = () => {
     const next = !pausedRef.current;
@@ -380,28 +373,11 @@ function LiveExercise({
       const y = ((ny * 480 - offY) / s) * cover + dispY;
       at.set(index, { x: width - x, y }); // the preview is mirrored
     }
-    const styles = getComputedStyle(document.documentElement);
-    const role = styles.getPropertyValue("--role").trim() || "#2563eb";
-    const accent = styles.getPropertyValue("--navy").trim() || "#17365D";
-    context.lineCap = "round";
-    context.lineWidth = 5;
-    for (const [a, b] of BONES) {
-      const p = at.get(a);
-      const q = at.get(b);
-      if (!p || !q) continue;
-      context.strokeStyle = jointIds.includes(a) && jointIds.includes(b) ? accent : role;
-      context.beginPath();
-      context.moveTo(p.x, p.y);
-      context.lineTo(q.x, q.y);
-      context.stroke();
-    }
-    for (const [index, point] of at) {
-      context.fillStyle = jointIds.includes(index) ? accent : role;
-      context.beginPath();
-      context.arc(point.x, point.y, jointIds.includes(index) ? 7 : 4, 0, Math.PI * 2);
-      context.fill();
-    }
-  }, [pose, jointIds]);
+    // The selected arm is drawn thick and bright over a pale body, so the
+    // patient can see which arm is being measured.
+    const tracked = trackedJoints(jointIds, side);
+    drawTrackedSkeleton(context, at, tracked.joints, tracked.side, { width, height });
+  }, [pose, jointIds, side]);
 
   const shownAngle = angle ?? 0;
   const message =
@@ -535,8 +511,18 @@ function LiveExercise({
               ref={canvasRef}
               className="absolute inset-0 size-full"
               role="img"
-              aria-label={`Skeleton overlay. Current angle ${shownAngle} degrees.`}
+              aria-label={`Skeleton overlay. Your ${side} arm is highlighted. Current angle ${shownAngle} degrees.`}
             />
+            {phase !== "READY" ? (
+              <span className="absolute bottom-3.5 left-3.5 inline-flex items-center gap-2 rounded-full border border-border bg-card/95 px-3.5 py-1.5 text-sm font-semibold text-heading shadow-xs">
+                <span
+                  aria-hidden="true"
+                  className="size-3 rounded-full ring-2 ring-[#0b1626]/70"
+                  style={{ backgroundColor: TRACKED_ARM_COLOUR }}
+                />
+                Tracking your {armLabel(side).toLowerCase()}
+              </span>
+            ) : null}
             {phase === "READY" ? (
               <div className="absolute inset-0 grid place-items-center p-4 text-center">
                 <CameraOff className="size-10 text-muted-foreground" aria-hidden="true" />
@@ -633,28 +619,12 @@ function LiveExercise({
       <div className="sticky bottom-0 z-20 -mx-4 mt-4 border-t border-border bg-card/95 px-4 py-3 backdrop-blur sm:mx-0 sm:rounded-2xl sm:border sm:p-4 sm:shadow-[var(--shadow-card)]">
         <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
           {phase === "READY" ? (
-            <div className="flex flex-col gap-2">
-              <label className="flex min-h-10 cursor-pointer items-start gap-3 text-[0.95rem] font-medium">
-                <input
-                  type="checkbox"
-                  checked={consent}
-                  onChange={(event) => setConsent(event.target.checked)}
-                  className="mt-1 size-5 accent-[var(--color-role)]"
-                />
-                I agree to send camera frames to the PhysioAI server to measure this exercise.
-              </label>
-              <label className="flex items-center gap-3 text-[0.95rem]">
-                Arm
-                <select
-                  value={side}
-                  onChange={(event) => setSide(event.target.value === "left" ? "left" : "right")}
-                  className="rounded-lg border border-input bg-card px-3 py-1.5"
-                >
-                  <option value="right">Right</option>
-                  <option value="left">Left</option>
-                </select>
-              </label>
-            </div>
+            <p className="text-[0.95rem] font-medium">
+              {side === "left" ? "Left" : "Right"} arm ·{" "}
+              <Link to="/patient/setup" className="font-semibold text-role hover:underline">
+                Change
+              </Link>
+            </p>
           ) : (
             <span />
           )}
@@ -677,7 +647,7 @@ function LiveExercise({
               </Button>
             ) : null}
             {phase === "READY" ? (
-              <Button size="lg" disabled={!consent} onClick={() => void start()}>
+              <Button size="lg" onClick={() => void start()}>
                 I’m ready
                 <ArrowRight />
               </Button>

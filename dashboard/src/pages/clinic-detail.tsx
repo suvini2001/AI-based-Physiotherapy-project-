@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
-import { Link } from "@tanstack/react-router";
+import { Link, useNavigate } from "@tanstack/react-router";
 import {
   ArrowRight,
   Bot,
@@ -8,6 +8,7 @@ import {
   KeyRound,
   Plus,
   Save,
+  Trash2,
   UserRoundPen,
 } from "lucide-react";
 import {
@@ -23,6 +24,7 @@ import {
 import { toast } from "sonner";
 import {
   addPatientNote,
+  deletePatient,
   EXERCISE_LABELS,
   FAULT_LABELS,
   getPatient,
@@ -100,6 +102,20 @@ export function ClinicPatientDetail({ patientId }: { patientId: string }) {
       toast.error(r instanceof Error ? r.message : "Could not reset the sign-in");
     } finally {
       setResetting(false);
+    }
+  };
+  const navigate = useNavigate();
+  const [deleteOpen, setDeleteOpen] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const removePatient = async () => {
+    setDeleting(true);
+    try {
+      await deletePatient(patientId);
+      toast.success("Patient profile deleted");
+      await navigate({ to: "/clinic/patients" });
+    } catch (r) {
+      toast.error(r instanceof Error ? r.message : "Could not delete the patient");
+      setDeleting(false);
     }
   };
   const tabRefs = useRef<Record<string, HTMLButtonElement | null>>({});
@@ -258,6 +274,30 @@ export function ClinicPatientDetail({ patientId }: { patientId: string }) {
                           </Button>
                         </div>
                       )}
+                    </Modal>
+                  ) : null}
+                  <Button variant="danger-outline" onClick={() => setDeleteOpen(true)}>
+                    <Trash2 />
+                    Delete patient
+                  </Button>
+                  {deleteOpen ? (
+                    <Modal
+                      title={`Delete ${patient.name}?`}
+                      description="This permanently removes the profile, sign-in, prescriptions and all recorded sessions. It cannot be undone."
+                      onClose={() => setDeleteOpen(false)}
+                    >
+                      <div className="flex flex-col gap-3">
+                        <Button
+                          variant="danger"
+                          loading={deleting}
+                          onClick={() => void removePatient()}
+                        >
+                          Delete permanently
+                        </Button>
+                        <Button variant="outline" onClick={() => setDeleteOpen(false)}>
+                          Cancel
+                        </Button>
+                      </div>
                     </Modal>
                   ) : null}
                 </div>

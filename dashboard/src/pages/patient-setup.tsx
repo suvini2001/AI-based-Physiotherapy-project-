@@ -29,6 +29,7 @@ import {
 } from "@/components/shared";
 import { buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import { saveSetupArm } from "@/lib/setup-choice";
 import { useMockData } from "@/hooks/use-mock-data";
 
 export function PatientSetupPage() {
@@ -227,8 +228,8 @@ function SetupFlow({
               aria-describedby={cameraError && !denied ? "consent-error" : undefined}
             />
             <span className="leading-7">
-              I understand that the live camera view is used only to measure my movement and is not
-              stored as a video.
+              I agree to send camera frames to the PhysioAI server to measure my movement. They are
+              not stored as a video.
             </span>
           </label>
 
@@ -401,6 +402,7 @@ function SetupFlow({
               disabled={!allReady}
               onClick={() => {
                 streamRef.current?.getTracks().forEach((track) => track.stop());
+                saveSetupArm(arm);
                 void navigate({ to: "/patient/exercise" });
               }}
             >

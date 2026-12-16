@@ -55,6 +55,7 @@ from assignments import (
     fix_physio_id_column,
 )
 import attention
+from patient_delete import delete_patient_records, delete_patient_files
 from ratelimit import password_login_limiter, clinician_signup_limiter
 from models import (
     Base,
@@ -914,6 +915,27 @@ def reset_patient_login(
         "patient_id": patient.patient_id,
         "temporary_password": temporary_password,
     }
+
+
+@app.delete("/api/patients/{patient_id}", status_code=204)
+def delete_patient(
+    patient_id: int,
+    db: Session = Depends(get_db),
+    physio=Depends(get_current_physio),
+):
+    """Permanently delete a patient profile. Same rule as reset-login: the patient's
+    own physiotherapist, or any clinician if nobody looks after them yet."""
+    patient = db.get(Patient, patient_id)
+    if patient is None:
+        raise HTTPException(status_code=404, detail="Patient not found")
+    anyone_assigned = db.query(PhysioPatient.id).filter(
+        PhysioPatient.patient_id == patient.id).first() is not None
+    if anyone_assigned and not is_assigned(db, physio["id"], patient.id):
+        raise HTTPException(status_code=403, detail="Only this patient's physiotherapist can delete this profile")
+    delete_patient_records(db, patient)
+    db.add(AuditLog(physio_id=physio["id"], action="delete_patient", detail=f"id={patient_id}"))
+    db.commit()
+    delete_patient_files(patient_id)
 
 
 @app.get("/api/patients/{patient_id}/sessions")
