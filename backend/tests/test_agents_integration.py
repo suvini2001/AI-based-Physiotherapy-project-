@@ -13,7 +13,7 @@ import jsonschema
 import pytest
 from jose import jwt
 
-from test_web_api import client, register, headers, clinician  # noqa: F401 (fixture)
+from test_web_api import client, register, headers, clinician, link, device_headers  # noqa: F401 (fixture)
 import agents_integration
 from models import Session as SessionModel, Rep, Fault
 
@@ -32,6 +32,7 @@ def agent_key(monkeypatch):
 def prescribed(client):
     """A patient with a prescription from DRTEST (which also assigns DRTEST to them)."""
     account = register(client)
+    link(client, account)
     r = client.post("/api/prescriptions", headers=headers(clinician(client)),
                     json={"patient_id": account["patient"]["id"], "exercise": "elbow_flexion",
                           "target_reps": 10, "target_rom": 120})
@@ -144,8 +145,9 @@ def test_sync_sends_each_new_session_to_the_agents_once(client, monkeypatch):
                "mean_rom": 100.0, "mean_quality": 70.0, "date": "2026-12-15T10:00:00+00:00",
                "reps": [{"rep_number": 1, "max_angle": 150.0, "min_angle": 50.0, "rom": 100.0,
                          "duration_s": 2.0, "quality_score": 70.0, "faults": []}]}
-    first = client.post("/api/sync", json={"sessions": [session]}, headers=headers(account))
-    again = client.post("/api/sync", json={"sessions": [session]}, headers=headers(account))
+    device = device_headers(client, account)
+    first = client.post("/api/sync", json={"sessions": [session]}, headers=device)
+    again = client.post("/api/sync", json={"sessions": [session]}, headers=device)
     assert first.json()["results"][0]["status"] == "stored"
     assert again.json()["results"][0]["status"] == "duplicate"
     assert sent == [first.json()["results"][0]["session_id"]]
@@ -156,8 +158,8 @@ def test_sync_refuses_another_patients_session_id(client, monkeypatch):
     a, b = register(client, "Fictional Patient A"), register(client, "Fictional Patient B")
     session = {"session_uuid": str(uuid.uuid4()), "exercise": "elbow_flexion", "total_reps": 0,
                "date": "2026-12-15T10:00:00+00:00", "reps": []}
-    assert client.post("/api/sync", json={"sessions": [session]}, headers=headers(a)).status_code == 200
-    r = client.post("/api/sync", json={"sessions": [session]}, headers=headers(b))
+    assert client.post("/api/sync", json={"sessions": [session]}, headers=device_headers(client, a)).status_code == 200
+    r = client.post("/api/sync", json={"sessions": [session]}, headers=device_headers(client, b))
     assert r.status_code == 409                                   # and A's session id is not revealed
     assert "session_id" not in r.text
 

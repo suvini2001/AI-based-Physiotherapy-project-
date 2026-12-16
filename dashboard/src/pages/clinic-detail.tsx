@@ -5,10 +5,9 @@ import {
   Bot,
   ClipboardList,
   FileText,
-  KeyRound,
   Plus,
   Save,
-  Trash2,
+  UserMinus,
   UserRoundPen,
 } from "lucide-react";
 import {
@@ -23,8 +22,8 @@ import {
 } from "recharts";
 import { toast } from "sonner";
 import {
+  formatTarget,
   addPatientNote,
-  deletePatient,
   EXERCISE_LABELS,
   FAULT_LABELS,
   getPatient,
@@ -32,8 +31,8 @@ import {
   getPatientSessions,
   getPrescriptionHistory,
   logAudit,
-  resetPatientLogin,
   savePrescription,
+  unlinkPatient,
   type Exercise,
   type Prescription,
 } from "@/api";
@@ -56,7 +55,6 @@ import {
 import { Button, buttonVariants, inputStyles, labelStyles } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { Modal } from "@/components/modal";
-import { LoginDetails } from "@/components/login-details";
 
 const tabs = [
   "Overview",
@@ -89,33 +87,18 @@ export function ClinicPatientDetail({ patientId }: { patientId: string }) {
   const [tab, setTab] = useState<Tab>("Overview");
   const [note, setNote] = useState("");
   const [saving, setSaving] = useState(false);
-  const [resetOpen, setResetOpen] = useState(false);
-  const [resetting, setResetting] = useState(false);
-  const [login, setLogin] = useState<{ code: string; password: string } | null>(null);
-  const resetLogin = async () => {
-    setResetting(true);
-    try {
-      const result = await resetPatientLogin(patientId);
-      setLogin({ code: result.code, password: result.temporaryPassword });
-      query.retry();
-    } catch (r) {
-      toast.error(r instanceof Error ? r.message : "Could not reset the sign-in");
-    } finally {
-      setResetting(false);
-    }
-  };
   const navigate = useNavigate();
-  const [deleteOpen, setDeleteOpen] = useState(false);
-  const [deleting, setDeleting] = useState(false);
-  const removePatient = async () => {
-    setDeleting(true);
+  const [removeOpen, setRemoveOpen] = useState(false);
+  const [removing, setRemoving] = useState(false);
+  const removeFromList = async () => {
+    setRemoving(true);
     try {
-      await deletePatient(patientId);
-      toast.success("Patient profile deleted");
+      await unlinkPatient(patientId);
+      toast.success("Patient removed from your list");
       await navigate({ to: "/clinic/patients" });
     } catch (r) {
-      toast.error(r instanceof Error ? r.message : "Could not delete the patient");
-      setDeleting(false);
+      toast.error(r instanceof Error ? r.message : "Could not remove the patient");
+      setRemoving(false);
     }
   };
   const tabRefs = useRef<Record<string, HTMLButtonElement | null>>({});
@@ -237,64 +220,25 @@ export function ClinicPatientDetail({ patientId }: { patientId: string }) {
                     <FileText />
                     Progress report
                   </Link>
-                  <Button
-                    variant="outline"
-                    onClick={() => {
-                      setLogin(null);
-                      setResetOpen(true);
-                    }}
-                  >
-                    <KeyRound />
-                    {patient.code ? "Reset sign-in" : "Create sign-in"}
+                  <Button variant="danger-outline" onClick={() => setRemoveOpen(true)}>
+                    <UserMinus />
+                    Remove from my list
                   </Button>
-                  {resetOpen ? (
+                  {removeOpen ? (
                     <Modal
-                      title={patient.code ? "Reset the patient’s sign-in" : "Create a sign-in"}
-                      description={
-                        patient.code
-                          ? "This makes a new temporary password. The old password stops working."
-                          : "This gives the patient a patient ID and a temporary password."
-                      }
-                      onClose={() => setResetOpen(false)}
-                    >
-                      {login ? (
-                        <div className="space-y-4">
-                          <LoginDetails code={login.code} password={login.password} />
-                          <Button className="w-full" onClick={() => setResetOpen(false)}>
-                            Done
-                          </Button>
-                        </div>
-                      ) : (
-                        <div className="flex flex-col gap-3">
-                          <Button loading={resetting} onClick={() => void resetLogin()}>
-                            {patient.code ? "Make a new temporary password" : "Create sign-in"}
-                          </Button>
-                          <Button variant="outline" onClick={() => setResetOpen(false)}>
-                            Cancel
-                          </Button>
-                        </div>
-                      )}
-                    </Modal>
-                  ) : null}
-                  <Button variant="danger-outline" onClick={() => setDeleteOpen(true)}>
-                    <Trash2 />
-                    Delete patient
-                  </Button>
-                  {deleteOpen ? (
-                    <Modal
-                      title={`Delete ${patient.name}?`}
-                      description="This permanently removes the profile, sign-in, prescriptions and all recorded sessions. It cannot be undone."
-                      onClose={() => setDeleteOpen(false)}
+                      title={`Remove ${patient.name} from your list?`}
+                      description="You will no longer see this patient's record. Their account and history stay; only the patient can delete them. To get access again, the patient gives you a new code."
+                      onClose={() => setRemoveOpen(false)}
                     >
                       <div className="flex flex-col gap-3">
                         <Button
                           variant="danger"
-                          loading={deleting}
-                          onClick={() => void removePatient()}
+                          loading={removing}
+                          onClick={() => void removeFromList()}
                         >
-                          Delete permanently
+                          Remove from my list
                         </Button>
-                        <Button variant="outline" onClick={() => setDeleteOpen(false)}>
+                        <Button variant="outline" onClick={() => setRemoveOpen(false)}>
                           Cancel
                         </Button>
                       </div>
@@ -329,10 +273,12 @@ export function ClinicPatientDetail({ patientId }: { patientId: string }) {
                           {EXERCISE_LABELS[prescription.exercise]}
                         </p>
                         <p className="tabular mt-1 text-[0.95rem]">
-                          {prescription.targetReps} repetitions · target {prescription.targetRom}°
+                          {prescription.targetReps} repetitions · target{" "}
+                          {formatTarget(prescription.targetRom)}
                         </p>
                         <p className="mt-2 text-sm leading-6 text-muted-foreground">
-                          “{prescription.notes}” · since {formatDate(prescription.createdAt)}
+                          {prescription.notes ? `“${prescription.notes}” · ` : ""}since{" "}
+                          {formatDate(prescription.createdAt)}
                         </p>
                         <Button
                           variant="link"
@@ -493,7 +439,7 @@ export function ClinicPatientDetail({ patientId }: { patientId: string }) {
                                 {i === 0 ? <StatusBadge tone="brand" label="Current" /> : null}
                               </div>
                               <p className="tabular mt-0.5 text-sm">
-                                {p.targetReps} repetitions · {p.targetRom}° target
+                                {p.targetReps} repetitions · {formatTarget(p.targetRom)} target
                               </p>
                               <p className="mt-1 text-sm text-muted-foreground">
                                 {formatDate(p.createdAt)} · {p.notes}

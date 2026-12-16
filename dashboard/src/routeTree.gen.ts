@@ -25,6 +25,7 @@ import { Route as PatientProgressRouteImport } from './routes/patient.progress'
 import { Route as PatientResultsRouteImport } from './routes/patient.results'
 import { Route as PatientSettingsRouteImport } from './routes/patient.settings'
 import { Route as PatientSetupRouteImport } from './routes/patient.setup'
+import { Route as PatientResetPasswordRouteImport } from './routes/patient_.reset-password'
 import { Route as PatientSignInRouteImport } from './routes/patient_.sign-in'
 import { Route as ClinicPatientsPatientIdRouteImport } from './routes/clinic.patients_.$patientId'
 import { Route as ClinicSessionsSessionIdRouteImport } from './routes/clinic.sessions.$sessionId'
@@ -109,6 +110,11 @@ const PatientSetupRoute = PatientSetupRouteImport.update({
   path: '/setup',
   getParentRoute: () => PatientRoute,
 } as any)
+const PatientResetPasswordRoute = PatientResetPasswordRouteImport.update({
+  id: '/patient_/reset-password',
+  path: '/patient/reset-password',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const PatientSignInRoute = PatientSignInRouteImport.update({
   id: '/patient_/sign-in',
   path: '/patient/sign-in',
@@ -140,6 +146,7 @@ export interface FileRoutesByFullPath {
   '/patient/results': typeof PatientResultsRoute
   '/patient/settings': typeof PatientSettingsRoute
   '/patient/setup': typeof PatientSetupRoute
+  '/patient/reset-password': typeof PatientResetPasswordRoute
   '/patient/sign-in': typeof PatientSignInRoute
   '/clinic/': typeof ClinicIndexRoute
   '/patient/': typeof PatientIndexRoute
@@ -159,6 +166,7 @@ export interface FileRoutesByTo {
   '/patient/results': typeof PatientResultsRoute
   '/patient/settings': typeof PatientSettingsRoute
   '/patient/setup': typeof PatientSetupRoute
+  '/patient/reset-password': typeof PatientResetPasswordRoute
   '/patient/sign-in': typeof PatientSignInRoute
   '/clinic': typeof ClinicIndexRoute
   '/patient': typeof PatientIndexRoute
@@ -181,6 +189,7 @@ export interface FileRoutesById {
   '/patient/results': typeof PatientResultsRoute
   '/patient/settings': typeof PatientSettingsRoute
   '/patient/setup': typeof PatientSetupRoute
+  '/patient_/reset-password': typeof PatientResetPasswordRoute
   '/patient_/sign-in': typeof PatientSignInRoute
   '/clinic/': typeof ClinicIndexRoute
   '/patient/': typeof PatientIndexRoute
@@ -204,6 +213,7 @@ export interface FileRouteTypes {
     | '/patient/results'
     | '/patient/settings'
     | '/patient/setup'
+    | '/patient/reset-password'
     | '/patient/sign-in'
     | '/clinic/'
     | '/patient/'
@@ -223,6 +233,7 @@ export interface FileRouteTypes {
     | '/patient/results'
     | '/patient/settings'
     | '/patient/setup'
+    | '/patient/reset-password'
     | '/patient/sign-in'
     | '/clinic'
     | '/patient'
@@ -244,6 +255,7 @@ export interface FileRouteTypes {
     | '/patient/results'
     | '/patient/settings'
     | '/patient/setup'
+    | '/patient_/reset-password'
     | '/patient_/sign-in'
     | '/clinic/'
     | '/patient/'
@@ -256,6 +268,7 @@ export interface RootRouteChildren {
   ClinicRoute: typeof ClinicRouteWithChildren
   PatientRoute: typeof PatientRouteWithChildren
   ClinicSignInRoute: typeof ClinicSignInRoute
+  PatientResetPasswordRoute: typeof PatientResetPasswordRoute
   PatientSignInRoute: typeof PatientSignInRoute
 }
 
@@ -373,6 +386,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof PatientSetupRouteImport
       parentRoute: typeof PatientRoute
     }
+    '/patient_/reset-password': {
+      id: '/patient_/reset-password'
+      path: '/patient/reset-password'
+      fullPath: '/patient/reset-password'
+      preLoaderRoute: typeof PatientResetPasswordRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/patient_/sign-in': {
       id: '/patient_/sign-in'
       path: '/patient/sign-in'
@@ -448,6 +468,7 @@ const rootRouteChildren: RootRouteChildren = {
   ClinicRoute: ClinicRouteWithChildren,
   PatientRoute: PatientRouteWithChildren,
   ClinicSignInRoute: ClinicSignInRoute,
+  PatientResetPasswordRoute: PatientResetPasswordRoute,
   PatientSignInRoute: PatientSignInRoute,
 }
 export const routeTree = rootRouteImport

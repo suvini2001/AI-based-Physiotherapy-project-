@@ -85,3 +85,6 @@ backend/replays/
 backend/uploads_chunks/
 results_network/n7_server_frame_log.csv
 caddy-root.crt
+
+# Local password-reset emails written when SMTP is not configured (backend/mailer.py)
+backend/dev_mail.log

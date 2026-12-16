@@ -1,6 +1,6 @@
 """Doctor exercise-history endpoint — isolated fictional data only."""
 import json
-from test_web_api import client, register, headers, clinician, PASSWORD  # noqa: F401  (fixtures)
+from test_web_api import client, register, headers, clinician, link, PASSWORD  # noqa: F401  (fixtures)
 from models import Session as SessionModel, Rep, Fault
 
 
@@ -34,10 +34,16 @@ def test_history_unknown_patient_404(client):
     assert client.get('/api/patients/9999/exercise-history', headers=headers(clinician(client))).status_code == 404
 
 
-def test_history_contents(client):
+def test_history_of_unshared_patient_403(client):
     pid = register(client)['patient']['id']
+    assert client.get(f'/api/patients/{pid}/exercise-history', headers=headers(clinician(client))).status_code == 403
+
+
+def test_history_contents(client):
+    account = register(client)
+    pid = account['patient']['id']
     seed(client, pid)
-    body = client.get(f'/api/patients/{pid}/exercise-history', headers=headers(clinician(client))).json()
+    body = client.get(f'/api/patients/{pid}/exercise-history', headers=link(client, account)).json()
     s = body['summary']
     assert s['total_sessions'] == 2 and s['total_reps'] == 4
     assert s['clean_rep_pct'] == 50
@@ -50,16 +56,18 @@ def test_history_contents(client):
 
 
 def test_history_empty_patient(client):
-    pid = register(client)['patient']['id']
-    body = client.get(f'/api/patients/{pid}/exercise-history', headers=headers(clinician(client))).json()
+    account = register(client)
+    pid = account['patient']['id']
+    body = client.get(f'/api/patients/{pid}/exercise-history', headers=link(client, account)).json()
     assert body['sessions'] == [] and body['summary']['total_sessions'] == 0
     assert body['summary']['clean_rep_pct'] is None
 
 
 def test_history_filters(client):
-    pid = register(client)['patient']['id']
+    account = register(client)
+    pid = account['patient']['id']
     seed(client, pid)
-    h = headers(clinician(client))
+    h = link(client, account)
     # seeded sessions are from May 2026; a 1-day window excludes them, exercise filter keeps/drops them
     assert client.get(f'/api/patients/{pid}/exercise-history?days=1', headers=h).json()['sessions'] == []
     other = client.get(f'/api/patients/{pid}/exercise-history?exercise=shoulder_abduction', headers=h).json()

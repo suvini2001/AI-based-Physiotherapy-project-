@@ -59,6 +59,7 @@ def test_real_geometry_calibration_counting_and_no_pose_gap(monkeypatch):
             return m, m.copy()
         def close(self): pass
     monkeypatch.setattr(pose.landmarks, 'LandmarkExtractor', FixtureExtractor)
+    monkeypatch.chdir(ROOT)   # config.yaml model paths are relative to the repo root, as in the server
     session = ResearchSession('shoulder_abduction', 'right', 2)
     try:
         timestamp = 0
@@ -72,7 +73,10 @@ def test_real_geometry_calibration_counting_and_no_pose_gap(monkeypatch):
         assert result['rep_count'] == 2
         summary = session.finish()
         assert summary['calibrated'] and summary['total_reps'] == 2
-        assert summary['source']['variant'] == 'A'
+        # the shoulder method comes from config.yaml (shoulder_angle.method: ML or A)
+        import yaml
+        configured = yaml.safe_load((ROOT / 'config.yaml').read_text())['shoulder_angle']['method']
+        assert summary['source']['variant'] == configured
         assert all(0 <= r['quality_score'] <= 100 for r in summary['reps'])
     finally:
         session.close()

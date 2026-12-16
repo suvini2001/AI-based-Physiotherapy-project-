@@ -24,14 +24,16 @@ export function AngleGauge({
     return `M${a.x} ${a.y} A${r} ${r} 0 0 1 ${b.x} ${b.y}`;
   };
   const needle = point(angle, 66);
-  const inZone = angle >= target - 10;
+  // A prescription may have no target angle (stored as 0): then there is no zone.
+  const hasTarget = target > 0;
+  const inZone = hasTarget && angle >= target - 10;
   return (
     <div>
       <svg
         viewBox="0 0 200 112"
         className="mx-auto w-full max-w-60"
         role="img"
-        aria-label={`Current angle ${angle} degrees. Target ${target} degrees.`}
+        aria-label={`Current angle ${angle} degrees. ${hasTarget ? `Target ${target} degrees.` : "No target angle set."}`}
       >
         <path
           d={arc(0, 180)}
@@ -48,12 +50,14 @@ export function AngleGauge({
           strokeWidth="14"
           strokeLinecap="round"
         />
-        <path
-          d={arc(clamp(target - 10), clamp(target))}
-          fill="none"
-          stroke="var(--color-role)"
-          strokeWidth="14"
-        />
+        {hasTarget ? (
+          <path
+            d={arc(clamp(target - 10), clamp(target))}
+            fill="none"
+            stroke="var(--color-role)"
+            strokeWidth="14"
+          />
+        ) : null}
         <line
           x1="100"
           y1="100"
@@ -89,8 +93,14 @@ export function AngleGauge({
       ) : null}
       <p className="mt-1 flex items-center justify-center gap-1.5 text-sm text-muted-foreground">
         <Target className="size-4" aria-hidden="true" />
-        Target zone {target - 10}°–{target}°{" "}
-        {inZone ? <span className="font-medium text-role">· reached</span> : null}
+        {hasTarget ? (
+          <>
+            Target zone {target - 10}°–{target}°{" "}
+            {inZone ? <span className="font-medium text-role">· reached</span> : null}
+          </>
+        ) : (
+          "No target angle set"
+        )}
       </p>
     </div>
   );

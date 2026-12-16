@@ -5,7 +5,6 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
-  addPatient,
   BASE,
   createDraftSession,
   discardDraftSession,
@@ -16,8 +15,11 @@ import {
   getSession,
   listPatients,
   passwordStrength,
+  linkPatient,
+  registerPatient,
   registerPhysio,
-  resetPatientLogin,
+  requestPasswordReset,
+  resetPassword,
   saveDraftSession,
   savePrescription,
   sendAiFrame,
@@ -363,36 +365,50 @@ describe("clinician sign-up", () => {
   });
 });
 
-describe("patient sign-in details", () => {
-  it("returns the sign-in ID and temporary password of a clinician-added patient", async () => {
-    const temp = fakeSecret();
+describe("patient account", () => {
+  it("links a patient with the code the patient made (and nothing else)", async () => {
     await asClinician();
-    routes["POST /api/patients"] = () => ({
-      id: 9,
+    routes["POST /api/patients/link"] = (init) => {
+      expect(JSON.parse(String(init.body))).toEqual({ code: "abcd-2345" });
+      return { id: 9, patient_id: "PT000009", name: "Fictional" };
+    };
+    expect(await linkPatient(" abcd-2345 ")).toEqual({
+      id: "9",
+      code: "PT000009",
       name: "Fictional",
-      patient_id: "PT000009",
-      temporary_password: temp,
     });
-    const patient = await addPatient({
-      name: "Fictional",
-      dob: "",
-      language: "English",
-      notes: "",
-    });
-    expect(patient.code).toBe("PT000009");
-    expect(patient.temporaryPassword).toBe(temp);
+    await expect(linkPatient("abc")).rejects.toThrow("8-character");
   });
 
-  it("resets a patient's sign-in", async () => {
-    const temp = fakeSecret();
-    await asClinician();
-    routes["POST /api/patients/9/reset-login"] = () => ({
-      patient_id: "PT000009",
-      temporary_password: temp,
-    });
-    expect(await resetPatientLogin("9")).toEqual({
-      code: "PT000009",
-      temporaryPassword: temp,
-    });
+  it("asks for a reset link without sending any sign-in", async () => {
+    await asClinician(); // even when someone is signed in on this browser
+    routes["POST /auth/patient/forgot-password"] = (init) => {
+      expect(JSON.parse(String(init.body))).toEqual({ identifier: "PT000009" });
+      expect(new Headers(init.headers).get("Authorization")).toBeNull();
+      return reply(202, { detail: "If that account has an email address, we sent a link." });
+    };
+    expect(await requestPasswordReset(" PT000009 ")).toContain("If that account");
+  });
+
+  it("checks the new password before using the reset link", async () => {
+    await expect(resetPassword("t".repeat(40), "short")).rejects.toThrow("12 characters");
+    expect(calls).toHaveLength(0);
+    const secret = fakeSecret();
+    routes["POST /auth/patient/reset-password"] = (init) => {
+      expect(JSON.parse(String(init.body))).toEqual({
+        token: "t".repeat(40),
+        new_password: secret,
+      });
+      return { status: "ok", patient_id: "PT000009" };
+    };
+    expect(await resetPassword("t".repeat(40), secret)).toBe("PT000009");
+  });
+
+  it("needs an email address to register", async () => {
+    const secret = fakeSecret();
+    await expect(registerPatient("Fictional Person", secret, "English", "nope")).rejects.toThrow(
+      "valid email",
+    );
+    expect(calls).toHaveLength(0);
   });
 });

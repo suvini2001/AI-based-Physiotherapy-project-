@@ -102,11 +102,13 @@ async function request<T>(
     method?: string;
     body?: Body;
     role?: Role;
+    /** Public endpoint: send no sign-in token at all. */
+    noAuth?: boolean;
     timeoutMs?: number;
     headers?: Record<string, string>;
   } = {},
 ): Promise<T> {
-  const role = options.role ?? currentRole();
+  const role = options.noAuth ? null : (options.role ?? currentRole());
   const headers: Record<string, string> = { ...(options.headers ?? {}) };
   const token = role ? tokenFor(role) : null;
   if (token) headers["Authorization"] = `Bearer ${token}`;
@@ -138,6 +140,8 @@ async function request<T>(
 
   if (response.status === 401 && token) {
     clearAuth();
+    // Tell the open page (RequireRole) to go to the sign-in screen.
+    if (browser) window.dispatchEvent(new CustomEvent("physioai-signed-out", { detail: role }));
     throw new ApiError("Your sign-in has expired. Please sign in again.", 401);
   }
   if (!response.ok) {
@@ -172,6 +176,7 @@ interface RawPatientMe {
   id: number;
   patient_id: string | null;
   name: string;
+  email?: string | null;
 }
 interface RawPrescription {
   id: number;
@@ -444,7 +449,12 @@ export async function signInPatient(identifier: string, password: string): Promi
     },
   );
   return saveAuth(
-    { role: "patient", userId: String(data.patient.id), name: data.patient.name },
+    {
+      role: "patient",
+      userId: String(data.patient.id),
+      name: data.patient.name,
+      ...(data.patient.patient_id ? { code: data.patient.patient_id } : {}),
+    },
     data.access_token,
   );
 }
@@ -492,25 +502,44 @@ export async function demoSignIn(_role: "patient" | "clinic"): Promise<AuthSessi
   throw new Error("Demo sign-in is not available. Sign in with your own ID and password.");
 }
 
+/** "120°", or "No target angle" when the prescription has none (stored as 0). */
+export function formatTarget(targetRom: number | null | undefined): string {
+  return targetRom && targetRom > 0 ? `${targetRom}°` : "No target angle";
+}
+
+export function validateEmail(email: string): string | null {
+  return /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email.trim())
+    ? null
+    : "Enter a valid email address. It is used to reset your password.";
+}
+
 export async function registerPatient(
   name: string,
   password: string,
   language: Language,
+  email: string,
 ): Promise<{ patient: Patient; auth: AuthSession }> {
   if (name.trim().length < 2) throw new Error("Enter your full name.");
+  const emailProblem = validateEmail(email);
+  if (emailProblem) throw new Error(emailProblem);
   const problem = validatePassword(password);
   if (problem) throw new Error(problem);
   const data = await request<{ access_token: string; patient: RawPatientMe }>(
     "/patient/register-secure",
     {
-      body: { name: name.trim(), password },
-      role: "patient",
+      body: { name: name.trim(), password, email: email.trim() },
+      noAuth: true,
     },
   );
   const id = String(data.patient.id);
   writeSettings(id, { ...readSettings(id), language });
   const auth = saveAuth(
-    { role: "patient", userId: id, name: data.patient.name },
+    {
+      role: "patient",
+      userId: id,
+      name: data.patient.name,
+      ...(data.patient.patient_id ? { code: data.patient.patient_id } : {}),
+    },
     data.access_token,
   );
   return { patient: toPatient(data.patient), auth };
@@ -562,52 +591,121 @@ export async function listPatients(): Promise<Patient[]> {
   return (await patientRows()).map((row) => toPatient(row, auth?.userId ?? ""));
 }
 
-export async function addPatient(input: {
-  name: string;
-  dob: string;
-  language: Language;
-  notes: string;
-}): Promise<Patient & { temporaryPassword?: string }> {
-  if (input.name.trim().length < 2) throw new Error("Enter the patient's full name.");
-  const created = await request<{
-    id: number;
-    name: string;
-    patient_id?: string;
-    temporary_password?: string;
-  }>("/api/patients", {
-    body: { name: input.name.trim(), dob: input.dob || null, notes: input.notes || null },
-    role: "clinic",
-  });
-  patientRowsCache = null;
-  writeSettings(String(created.id), { ...DEFAULT_SETTINGS, language: input.language });
-  const auth = await getAuth();
-  const patient: Patient & { temporaryPassword?: string } = {
-    id: String(created.id),
-    name: created.name,
-    dob: input.dob,
-    notes: input.notes,
-    assignedPhysioId: auth?.userId ?? "",
-    language: input.language,
-  };
-  if (created.patient_id) patient.code = created.patient_id;
-  if (created.temporary_password) patient.temporaryPassword = created.temporary_password;
-  return patient;
-}
-
-/** New temporary password for a patient (and a sign-in ID if they had none). */
-export async function resetPatientLogin(
-  patientId: string,
-): Promise<{ code: string; temporaryPassword: string }> {
-  const data = await request<{ patient_id: string; temporary_password: string }>(
-    `/api/patients/${encodeURIComponent(patientId)}/reset-login`,
-    { method: "POST", role: "clinic" },
+/** Add a patient to this clinician's list with the one-time code the patient
+ * made in their Settings. Clinicians cannot create patient accounts or passwords. */
+export async function linkPatient(
+  code: string,
+): Promise<{ id: string; code: string; name: string }> {
+  const clean = code.trim();
+  if (clean.replace(/[^a-z0-9]/gi, "").length < 8) throw new Error("Enter the 8-character code.");
+  const data = await request<{ id: number; patient_id: string; name: string }>(
+    "/api/patients/link",
+    { body: { code: clean }, role: "clinic" },
   );
   patientRowsCache = null;
-  return { code: data.patient_id, temporaryPassword: data.temporary_password };
+  return { id: String(data.id), code: data.patient_id, name: data.name };
 }
 
-export async function deletePatient(patientId: string): Promise<void> {
-  await request<void>(`/api/patients/${encodeURIComponent(patientId)}`, {
+// ---------------------------------------------------------------------------
+// The patient's own account: password reset, email, sharing
+// ---------------------------------------------------------------------------
+
+/** Sends a reset link to the account's email. The answer is the same whether
+ * or not the account exists, so the message is always the same too. */
+export async function requestPasswordReset(identifier: string): Promise<string> {
+  if (!identifier.trim()) throw new Error("Enter your patient ID or email address.");
+  const data = await request<{ detail: string }>("/auth/patient/forgot-password", {
+    body: { identifier: identifier.trim() },
+    noAuth: true,
+  });
+  return data.detail;
+}
+
+export async function resetPassword(token: string, newPassword: string): Promise<string> {
+  const problem = validatePassword(newPassword);
+  if (problem) throw new Error(problem);
+  if (!token)
+    throw new Error("This reset link is not complete. Open the link from the email again.");
+  const data = await request<{ patient_id: string }>("/auth/patient/reset-password", {
+    body: { token, new_password: newPassword },
+    noAuth: true,
+  });
+  return data.patient_id;
+}
+
+export interface MyAccount {
+  code: string;
+  name: string;
+  email: string;
+}
+
+export async function getMyAccount(): Promise<MyAccount> {
+  const me = await request<RawPatientMe>("/patient/me", { role: "patient" });
+  return { code: me.patient_id ?? "", name: me.name, email: me.email ?? "" };
+}
+
+export async function changeMyEmail(email: string, password: string): Promise<string> {
+  const problem = validateEmail(email);
+  if (problem) throw new Error(problem);
+  if (!password) throw new Error("Enter your password to confirm.");
+  const data = await request<{ email: string }>("/patient/me/email", {
+    method: "PUT",
+    body: { email: email.trim(), password },
+    role: "patient",
+  });
+  return data.email;
+}
+
+export async function changeMyPassword(current: string, next: string): Promise<void> {
+  const problem = validatePassword(next);
+  if (problem) throw new Error(problem);
+  const data = await request<{ access_token: string }>("/patient/me/password", {
+    method: "PUT",
+    body: { current_password: current, new_password: next },
+    role: "patient",
+  });
+  // The old sign-in ended with the change; keep the patient signed in with the new one.
+  if (browser) window.sessionStorage.setItem(PATIENT_TOKEN_KEY, data.access_token);
+}
+
+export async function createShareCode(): Promise<{ code: string; expiresAt: string }> {
+  const data = await request<{ code: string; expires_at: string }>("/patient/me/share-code", {
+    method: "POST",
+    role: "patient",
+  });
+  return { code: data.code, expiresAt: data.expires_at };
+}
+
+export interface LinkedPhysio {
+  id: string;
+  name: string;
+  specialty: string | null;
+  linkedAt: string | null;
+}
+
+export async function listMyPhysios(): Promise<LinkedPhysio[]> {
+  const rows = await request<
+    { id: string; name: string; specialty: string | null; linked_at: string | null }[]
+  >("/patient/me/physios", { role: "patient" });
+  return rows.map((r) => ({
+    id: r.id,
+    name: r.name,
+    specialty: r.specialty,
+    linkedAt: r.linked_at,
+  }));
+}
+
+export async function removeMyPhysio(physioId: string): Promise<void> {
+  await request<unknown>(`/patient/me/physios/${encodeURIComponent(physioId)}`, {
+    method: "DELETE",
+    role: "patient",
+  });
+}
+
+/** Take a patient off this clinician's list. Their account and records stay:
+ * only the patient can delete those. */
+export async function unlinkPatient(patientId: string): Promise<void> {
+  await request<void>(`/api/patients/${encodeURIComponent(patientId)}/link`, {
     method: "DELETE",
     role: "clinic",
   });
@@ -1112,10 +1210,11 @@ export async function exportPatientData(patientId: string): Promise<string> {
   );
 }
 
-export async function deleteMyData(_patientId: string): Promise<void> {
-  throw new Error(
-    "Your records are kept by your clinic. To have them deleted, ask your physiotherapist.",
-  );
+/** The patient deletes their own account and everything recorded about them. */
+export async function deleteMyData(_patientId: string, password = ""): Promise<void> {
+  if (!password) throw new Error("Enter your password to confirm.");
+  await request<void>("/patient/me/delete", { body: { password }, role: "patient" });
+  clearAuth();
 }
 
 // ---------------------------------------------------------------------------

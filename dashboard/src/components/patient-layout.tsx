@@ -110,7 +110,9 @@ function PatientShell() {
               <Avatar name={auth.name} className="size-10 text-xs" />
               <div className="min-w-0">
                 <p className="truncate text-sm font-semibold text-heading">{auth.name}</p>
-                <p className="truncate text-xs text-muted-foreground">Patient · {auth.userId}</p>
+                <p className="truncate text-xs text-muted-foreground">
+                  Patient · {auth.code ?? auth.userId}
+                </p>
               </div>
             </div>
             <Button
@@ -173,7 +175,7 @@ function PatientShell() {
                 <span className="hidden text-right leading-tight sm:block">
                   <span className="block text-sm font-semibold text-heading">{firstName}</span>
                   <span className="block text-xs text-muted-foreground">
-                    Patient · {auth.userId}
+                    Patient · {auth.code ?? auth.userId}
                   </span>
                 </span>
                 <Avatar name={auth.name} className="size-9 text-xs" />

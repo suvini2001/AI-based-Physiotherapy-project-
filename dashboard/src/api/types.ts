@@ -119,6 +119,8 @@ export interface AuthSession {
   role: Role;
   userId: string;
   name: string;
+  /** The patient's sign-in ID (PT…), shown instead of the database number. */
+  code?: string;
 }
 
 export interface PatientMessage {

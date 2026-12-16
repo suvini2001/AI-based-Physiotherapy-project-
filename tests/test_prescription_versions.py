@@ -32,8 +32,21 @@ def patient():
     app.dependency_overrides.clear()
 
 
+CURRENT = {"id": "DR001"}
+
+
 def as_physio(physio_id="DR001"):
+    CURRENT["id"] = physio_id
     app.dependency_overrides[main_module.get_current_physio] = lambda: {"id": physio_id}
+
+
+def give_access(pid, physio_id=None):
+    """Stands in for the patient sharing their code with this clinician."""
+    from assignments import ensure_assignment
+    db = SessionLocal()
+    ensure_assignment(db, physio_id or CURRENT["id"], pid)
+    db.commit()
+    db.close()
 
 
 def as_patient(pid):
@@ -45,6 +58,7 @@ def as_patient(pid):
 
 
 def prescribe(pid, reps):
+    give_access(pid)
     return client.post("/api/prescriptions", json={
         "patient_id": pid, "exercise": "elbow_flexion", "target_reps": reps, "target_rom": 100.0})
 

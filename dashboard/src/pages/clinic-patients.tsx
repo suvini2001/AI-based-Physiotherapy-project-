@@ -2,7 +2,7 @@ import { useState, type FormEvent } from "react";
 import { Link } from "@tanstack/react-router";
 import { ArrowRight, Bookmark, Plus, Search, X } from "lucide-react";
 import { toast } from "sonner";
-import { addPatient, EXERCISE_LABELS, type Language } from "@/api";
+import { EXERCISE_LABELS, linkPatient } from "@/api";
 import { loadPatientSummaries, type PatientSummary } from "@/lib/clinic-data";
 import { useMockData } from "@/hooks/use-mock-data";
 import {
@@ -16,7 +16,6 @@ import {
 } from "@/components/shared";
 import { Button, inputStyles, labelStyles } from "@/components/ui/button";
 import { Modal } from "@/components/modal";
-import { LoginDetails } from "@/components/login-details";
 import { cn } from "@/lib/utils";
 
 const statusLabels: Record<string, string> = {
@@ -62,7 +61,7 @@ export function ClinicPatientsPage() {
         action={
           <Button onClick={() => setAddOpen(true)}>
             <Plus />
-            Add patient
+            Add patient with code
           </Button>
         }
       />
@@ -345,13 +344,13 @@ export function ClinicPatientsPage() {
       {addOpen ? (
         <Modal
           title="Add a patient"
-          description="Use fictional details only. You can add a prescription after registration."
+          description="Patients create their own account, then give you a one-time code from their Settings (“Share with my physiotherapist”)."
           onClose={() => {
             setAddOpen(false);
             query.retry();
           }}
         >
-          <AddPatientForm
+          <LinkPatientForm
             onSaved={() => {
               setAddOpen(false);
               query.retry();
@@ -363,101 +362,48 @@ export function ClinicPatientsPage() {
   );
 }
 
-function AddPatientForm({ onSaved }: { onSaved: () => void }) {
-  const [name, setName] = useState("");
-  const [dob, setDob] = useState("");
-  const [language, setLanguage] = useState<Language>("English");
-  const [notes, setNotes] = useState("");
+function LinkPatientForm({ onSaved }: { onSaved: () => void }) {
+  const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const [created, setCreated] = useState<{ code: string; password: string } | null>(null);
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     setBusy(true);
     setError("");
     try {
-      const patient = await addPatient({ name, dob, language, notes });
-      if (patient.code && patient.temporaryPassword) {
-        setCreated({ code: patient.code, password: patient.temporaryPassword });
-      } else {
-        toast.success(`Patient added: ${patient.name}`);
-        onSaved();
-      }
+      const patient = await linkPatient(code);
+      toast.success(`${patient.name} (${patient.code}) is now on your list`);
+      onSaved();
     } catch (r) {
-      setError(r instanceof Error ? r.message : "Could not add patient");
+      setError(r instanceof Error ? r.message : "Could not add the patient");
     } finally {
       setBusy(false);
     }
   };
-  if (created)
-    return (
-      <div className="space-y-4">
-        <p className="font-semibold text-heading">{name.trim()} has been added.</p>
-        <LoginDetails code={created.code} password={created.password} />
-        <Button className="w-full" onClick={onSaved}>
-          Done
-        </Button>
-      </div>
-    );
   return (
     <form className="space-y-4" onSubmit={(e) => void submit(e)} noValidate>
       <div>
-        <label htmlFor="add-name" className={labelStyles}>
-          Full name
+        <label htmlFor="link-code" className={labelStyles}>
+          Patient’s code
         </label>
         <input
-          id="add-name"
-          className={inputStyles}
-          value={name}
-          onChange={(e) => setName(e.target.value)}
+          id="link-code"
+          className={cn(inputStyles, "tabular uppercase tracking-widest")}
+          value={code}
+          onChange={(e) => setCode(e.target.value)}
+          placeholder="ABCD-2345"
+          autoComplete="off"
           required
           aria-invalid={Boolean(error)}
-          aria-describedby={error ? "add-error" : undefined}
+          aria-describedby={error ? "link-error" : "link-help"}
         />
-      </div>
-      <div className="grid gap-4 sm:grid-cols-2">
-        <div>
-          <label htmlFor="add-dob" className={labelStyles}>
-            Date of birth
-          </label>
-          <input
-            id="add-dob"
-            type="date"
-            className={inputStyles}
-            value={dob}
-            onChange={(e) => setDob(e.target.value)}
-          />
-        </div>
-        <div>
-          <label htmlFor="add-language" className={labelStyles}>
-            Preferred language
-          </label>
-          <select
-            id="add-language"
-            className={inputStyles}
-            value={language}
-            onChange={(e) => setLanguage(e.target.value as Language)}
-          >
-            <option>English</option>
-            <option>Sinhala</option>
-            <option>Tamil</option>
-          </select>
-        </div>
-      </div>
-      <div>
-        <label htmlFor="add-notes" className={labelStyles}>
-          Clinical notes
-        </label>
-        <textarea
-          id="add-notes"
-          className={cn(inputStyles, "min-h-24")}
-          value={notes}
-          onChange={(e) => setNotes(e.target.value)}
-        />
+        <p id="link-help" className="mt-2 text-sm text-muted-foreground">
+          Each code works once and lasts 24 hours. You cannot see or reset the patient’s password.
+        </p>
       </div>
       {error ? (
         <p
-          id="add-error"
+          id="link-error"
           role="alert"
           className="rounded-lg bg-danger-soft p-3 text-sm font-medium text-danger"
         >

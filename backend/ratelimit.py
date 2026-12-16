@@ -104,8 +104,20 @@ clinician_signup_limiter = LoginLimiter(
     "clinician-signup", _env_int("RATE_SIGNUP_PER_MIN", 3), _env_int("RATE_SIGNUP_FAIL_PER_15MIN", 20))
 
 
+# Patient account security (backend/patient_accounts.py).
+forgot_password_limiter = LoginLimiter(
+    "forgot-password", _env_int("RATE_FORGOT_PER_MIN", 5), _env_int("RATE_FORGOT_FAIL_PER_15MIN", 20))
+reset_password_limiter = LoginLimiter(
+    "reset-password", _env_int("RATE_RESET_PER_MIN", 10), _env_int("RATE_RESET_FAIL_PER_15MIN", 10))
+link_patient_limiter = LoginLimiter(
+    "link-patient", _env_int("RATE_LINK_PER_MIN", 10), _env_int("RATE_LINK_FAIL_PER_15MIN", 10))
+
+
 def reset_all():
     """For tests."""
     device_login_limiter.reset()
     password_login_limiter.reset()
     clinician_signup_limiter.reset()
+    forgot_password_limiter.reset()
+    reset_password_limiter.reset()
+    link_patient_limiter.reset()

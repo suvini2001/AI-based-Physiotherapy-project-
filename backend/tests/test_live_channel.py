@@ -7,17 +7,17 @@ import time
 import pytest
 from starlette.websockets import WebSocketDisconnect
 
-from test_web_api import client, register, headers, clinician, PASSWORD  # noqa: F401  (fixtures)
+from test_web_api import client, register, headers, clinician, link, PASSWORD  # noqa: F401  (fixtures)
 import live
 from network.live_frame import encode_frame, decode_frame
 from network.quality import QualityController, Window, UP_AFTER
 
 
-def assign(client, pid):
-    """A clinician who prescribes is assigned automatically."""
-    h = headers(clinician(client))
+def assign(client, account):
+    """The patient shares a code with DRTEST, who then prescribes."""
+    h = link(client, account)
     r = client.post('/api/prescriptions', headers=h,
-                    json={'patient_id': pid, 'exercise': 'elbow_flexion', 'target_reps': 5})
+                    json={'patient_id': account['patient']['id'], 'exercise': 'elbow_flexion', 'target_reps': 5})
     assert r.status_code == 200
     return h
 
@@ -69,11 +69,15 @@ def test_ticket_requires_clinician(client):
 
 
 def test_unassigned_clinician_refused(client):
-    pid = register(client)['patient']['id']
+    account = register(client)
+    pid = account['patient']['id']
     h = headers(clinician(client))
     assert client.post('/api/ws-ticket', headers=h, json={'patient_id': pid}).status_code == 403
     assert client.get(f'/api/patients/{pid}/ai-live', headers=h).status_code == 403
-    assign(client, pid)
+    # prescribing does not give access any more; only the patient's share code does
+    assert client.post('/api/prescriptions', headers=h, json={
+        'patient_id': pid, 'exercise': 'elbow_flexion', 'target_reps': 5}).status_code == 403
+    assign(client, account)
     assert client.post('/api/ws-ticket', headers=h, json={'patient_id': pid}).status_code == 200
     assert client.get(f'/api/patients/{pid}/ai-live', headers=h).status_code == 200
 
@@ -83,9 +87,10 @@ def test_unknown_patient_404(client):
     assert client.post('/api/ws-ticket', headers=h, json={'patient_id': 9999}).status_code == 404
 
 
-def test_created_patient_is_assigned(client):
-    h = headers(clinician(client))
-    pid = client.post('/api/patients', headers=h, json={'name': 'Fictional Created'}).json()['id']
+def test_linked_patient_is_assigned(client):
+    account = register(client)
+    h = link(client, account)
+    pid = account['patient']['id']
     assert client.post('/api/ws-ticket', headers=h, json={'patient_id': pid}).status_code == 200
 
 
@@ -148,7 +153,7 @@ def test_hello_timeout(client, monkeypatch):
 def test_frames_events_and_subscriber_cannot_publish(client):
     a = register(client)
     pid = a['patient']['id']
-    h = assign(client, pid)
+    h = assign(client, a)
     with client.websocket_connect(f'/ws/live/{pid}?ticket={sub_ticket(client, pid, h)}') as doc:
         welcome = hello(doc, 'subscriber')
         assert welcome['publisher_online'] is False
@@ -195,7 +200,7 @@ def test_malformed_frame_rejected(client):
 def test_resume_replays_missed_events(client):
     a = register(client)
     pid = a['patient']['id']
-    h = assign(client, pid)
+    h = assign(client, a)
     for n in range(1, 4):
         live.hub.publish_event(pid, {'id': f'e{n}', 'name': 'rep_done', 'data': {'rep_count': n}})
     with client.websocket_connect(f'/ws/live/{pid}?ticket={sub_ticket(client, pid, h)}') as doc:
@@ -208,7 +213,7 @@ def test_resume_replays_missed_events(client):
 def test_server_side_publisher_from_ai_pipeline(client):
     a = register(client)
     pid = a['patient']['id']
-    h = assign(client, pid)
+    h = assign(client, a)
     with client.websocket_connect(f'/ws/live/{pid}?ticket={sub_ticket(client, pid, h)}') as doc:
         hello(doc, 'subscriber')
         base = dict(phase='COUNT', joint_angle=80.0, timestamp=1.0, target_reps=5,
@@ -229,7 +234,7 @@ def test_heartbeat_rtt_and_stats(client, monkeypatch):
     monkeypatch.setenv('LIVE_TICK_S', '0.1')
     a = register(client)
     pid = a['patient']['id']
-    h = assign(client, pid)
+    h = assign(client, a)
     with client.websocket_connect(f'/ws/live/{pid}?ticket={sub_ticket(client, pid, h)}') as doc:
         assert hello(doc, 'subscriber')['heartbeat_s'] == 0.2
         ping = receive_until(doc, is_type('ping'))

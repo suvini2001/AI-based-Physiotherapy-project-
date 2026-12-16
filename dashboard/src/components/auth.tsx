@@ -10,6 +10,16 @@ export function RequireRole({ role, children }: { role: Role; children: ReactNod
   const navigate = useNavigate();
   const query = useMockData(getAuth, []);
   useEffect(() => {
+    // The server ended this sign-in (expired, or the password was reset elsewhere).
+    const signedOut = () =>
+      void navigate({
+        to: role === "patient" ? "/patient/sign-in" : "/clinic/sign-in",
+        replace: true,
+      });
+    window.addEventListener("physioai-signed-out", signedOut);
+    return () => window.removeEventListener("physioai-signed-out", signedOut);
+  }, [navigate, role]);
+  useEffect(() => {
     if (!query.loading && (!query.data || query.data.role !== role)) {
       void navigate({
         to: role === "patient" ? "/patient/sign-in" : "/clinic/sign-in",

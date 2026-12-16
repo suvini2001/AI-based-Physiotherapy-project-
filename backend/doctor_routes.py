@@ -33,13 +33,17 @@ def _mean(values):
     return round(sum(values) / len(values), 1) if values else None
 
 
-def install_doctor_routes(app, current_physio, get_db, latest_prescription, audit):
+def install_doctor_routes(app, current_physio, get_db, latest_prescription, audit,
+                          require_patient_access=None):
     @app.get('/api/patients/{patient_id}/exercise-history')
     def exercise_history(patient_id: int,
                          exercise: Optional[str] = Query(None, max_length=60),
                          days: Optional[int] = Query(None, ge=1, le=3650),
                          db: Session = Depends(get_db), physio=Depends(current_physio)):
-        patient = db.get(Patient, patient_id)
+        if require_patient_access is not None:
+            patient = require_patient_access(db, physio, patient_id)
+        else:
+            patient = db.get(Patient, patient_id)
         if patient is None:
             raise HTTPException(404, 'Patient not found')
 
