@@ -5,8 +5,9 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
 COPY requirements.txt backend/requirements-web.txt ./
-RUN pip install --no-cache-dir -r requirements.txt -r requirements-web.txt
-# The AI worker imports the research modules from the repo root, so copy the
+RUN grep -v -i "^mediapipe" requirements.txt > requirements-docker.txt \
+ && pip install --no-cache-dir -r requirements-docker.txt -r requirements-web.txt
+ # The AI worker imports the research modules from the repo root, so copy the
 # whole repo (minus what .dockerignore leaves out).
 COPY . .
 WORKDIR /app/backend

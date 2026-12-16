@@ -1,0 +1,21 @@
+{
+  "timestamp": "20261216_024218",
+  "db": "physio",
+  "host": "db",
+  "file": "physio_20261216_024218.sql.enc",
+  "size_bytes": 23632,
+  "sha256": "ee028754b32feeb25a4792e99d7cc04c8311db893db9479c083e4152e68a8c95",
+  "row_counts": {
+    "agent_insights": 0,
+    "audit_log": 3,
+    "devices": 0,
+    "faults": 0,
+    "patients": 3,
+    "physio_patient": 1,
+    "physios": 0,
+    "prescriptions": 2,
+    "reps": 0,
+    "session_feedback": 0,
+    "sessions": 0
+  }
+}
