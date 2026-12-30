@@ -1,0 +1,395 @@
+{
+  "name": "PhysioTrack Single Agent — session-completed-single",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "session-completed-single",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        -400,
+        -16
+      ],
+      "id": "738f1e56-6a03-4884-b01e-c76b46992c5f",
+      "name": "Webhook",
+      "webhookId": "52ce4974-1c79-4e0f-9830-47875fa2a7ee"
+    },
+    {
+      "parameters": {
+        "jsCode": "/**\n * metrics.js — n8n Code node, run mode \"Run Once for All Items\".\n * A1 (analysis path). Computes every number the agents and the rule-flags node read.\n *\n * Input:  one session.completed event (see agents/contract/session_event.v1.schema.json)\n * Output: { ev, metrics } — get_case_file adds the rule flags and prescription on top of this.\n *\n * It reads the event whether it arrives wrapped as { body: {...} } (behind the webhook)\n * or bare (when you pin a fixture and run it from a Manual Trigger), so the same node\n * works in the live flow and in standalone tests.\n */\n\n// ── thresholds: placeholders until a physio agrees them; they live ONLY here ──\nconst CONFIG = {\n  fastRepMaxSeconds: 1.0,                 // a rep shorter than this counts as \"fast\"\n  baselineSessions:  3,                   // how many past sessions define the baseline\n  slopeMinSessions:  3,                   // need at least this many points for a trend slope\n  quality: { good: 0.75, fair: 0.50 },    // mean_quality >= good -> \"good\", >= fair -> \"fair\", else \"poor\"\n};\n\n// ── read the event, wrapped or bare ──\nconst input = $input.first().json;\nconst ev   = input && input.body ? input.body : input;\nconst s    = ev.session || {};\nconst rx   = ev.prescription || {};\nconst reps = Array.isArray(s.reps) ? s.reps : [];\nconst hist = Array.isArray(ev.history) ? ev.history : [];   // newest first (history[0] = most recent past session)\n\n// ── helpers ──\nconst round0 = (x) => (x === null ? null : Math.round(x));\nconst round1 = (x) => (x === null ? null : +x.toFixed(1));\nconst round2 = (x) => (x === null ? null : +x.toFixed(2));\nconst pct    = (num, den) => (den ? (100 * num) / den : null);   // null, never Infinity, when target is 0 or missing\nconst isNum  = (v) => typeof v === \"number\" && !Number.isNaN(v);\n\n// ── fault counts across this session's reps, keyed by stable fault code ──\nconst faultCounts = {};\nfor (const r of reps) {\n  for (const f of (r.faults || [])) {\n    if (f && f.code) faultCounts[f.code] = (faultCounts[f.code] || 0) + 1;\n  }\n}\n\n// ── fast-rep share ──\nconst fastReps     = reps.filter((r) => isNum(r.duration_s) && r.duration_s < CONFIG.fastRepMaxSeconds).length;\nconst fastRepShare = reps.length ? round2(fastReps / reps.length) : null;\n\n// ── ROM slope over history + this session (least squares, oldest first) ──\n// series goes oldest -> newest: past sessions (history reversed) then this session.\nconst series = [...hist].reverse()\n  .map((h) => h.mean_rom)\n  .concat([s.mean_rom])\n  .filter(isNum);\nlet slope = null;\nconst n = series.length;\nif (n >= CONFIG.slopeMinSessions) {\n  const xMean = (n - 1) / 2;\n  const yMean = series.reduce((a, b) => a + b, 0) / n;\n  let num = 0, den = 0;\n  series.forEach((y, x) => { num += (x - xMean) * (y - yMean); den += (x - xMean) ** 2; });\n  slope = den ? round2(num / den) : null;\n}\n\n// ── baseline: mean ROM of the N sessions just before this one (history is newest first) ──\nconst baseWin = hist.slice(0, CONFIG.baselineSessions).map((h) => h.mean_rom).filter(isNum);\nconst baselineRom = baseWin.length ? round1(baseWin.reduce((a, b) => a + b, 0) / baseWin.length) : null;\n\n// ── quality band from mean_quality ──\nlet qualityBand = null;\nif (isNum(s.mean_quality)) {\n  qualityBand = s.mean_quality >= CONFIG.quality.good ? \"good\"\n              : s.mean_quality >= CONFIG.quality.fair ? \"fair\"\n              : \"poor\";\n}\n\n// ── assemble ──\nconst metrics = {\n  reps_vs_target_pct:        round0(pct(s.total_reps, rx.target_reps)),\n  rom_vs_target_pct:         round0(pct(s.mean_rom, rx.target_rom)),\n  fault_counts:              faultCounts,\n  fast_rep_share:            fastRepShare,\n  rom_slope_deg_per_session: slope,          // null when fewer than slopeMinSessions points\n  baseline_rom:              baselineRom,     // null when there is no history\n  quality_band:              qualityBand,     // null when mean_quality is missing\n  incomplete_attempts:       isNum(s.incomplete_attempts) ? s.incomplete_attempts : 0,\n  sessions_in_history:       hist.length,\n};\n\nreturn [{ json: { ev, metrics } }];\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -176,
+        -16
+      ],
+      "id": "51aedcae-3602-41cc-a2ba-f6d274924b56",
+      "name": "A1 Metrics"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Person B rule flags (placeholder thresholds). Input {ev, metrics}; adds rule_flags.\nconst d = $input.first().json; const m = d.metrics || {}; const ev = d.ev || {};\nconst flags = [];\nconst targetRom = (ev.prescription && ev.prescription.target_rom) || 120;\nconst evRom = (m.rom_vs_target_pct != null) ? m.rom_vs_target_pct/100*targetRom : null;\nif (m.baseline_rom != null && evRom != null && evRom < m.baseline_rom*0.85)\n  flags.push({code:'ROM_DROP', severity:'high', source:'rule', evidence:'mean ROM >15% below baseline'});\nconst hist = new Set(); (ev.history||[]).forEach(h=>Object.keys(h.fault_counts||{}).forEach(f=>hist.add(f)));\nObject.keys(m.fault_counts||{}).forEach(code=>{ if(!hist.has(code)) flags.push({code:'NEW_COMPENSATION', severity:'medium', source:'rule', evidence:code+' not seen in history'}); });\nif (m.reps_vs_target_pct != null && m.reps_vs_target_pct < 50) flags.push({code:'LOW_COMPLETION', severity:'medium', source:'rule', evidence:'<50% of target reps'});\nif (m.fast_rep_share != null && m.fast_rep_share > 0.5) flags.push({code:'RUSHED_REPS', severity:'low', source:'rule', evidence:'majority of reps too fast'});\nif (m.incomplete_attempts != null && ev.session && ev.session.total_reps != null && m.incomplete_attempts >= ev.session.total_reps)\n  flags.push({code:'MANY_INCOMPLETE', severity:'medium', source:'rule', evidence:'as many incomplete as completed'});\nreturn [{ json: { ...d, rule_flags: flags } }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        48,
+        -16
+      ],
+      "id": "b8563274-2536-4cb8-9764-a020593ea9cf",
+      "name": "Rule Flags"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Assemble the case file the agents read.\nconst d = $input.first().json; const ev = d.ev || {};\nreturn [{ json: { case_file: {\n  prescription: ev.prescription, metrics: d.metrics, rule_flags: d.rule_flags,\n  session: ev.session, history: ev.history,\n} } }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        272,
+        -16
+      ],
+      "id": "aefdfdac-d405-4c93-84b4-33a23c6b76fa",
+      "name": "Build case_file"
+    },
+    {
+      "parameters": {
+        "jsCode": "const input=$input.first().json||{}; const cf=input.case_file||input; const m=(cf&&cf.metrics)||{};\nconst slope=m.rom_slope_deg_per_session; const sessions=(m.sessions_in_history!=null)?m.sessions_in_history:0;\nlet trend; if(slope===null||slope===undefined||sessions<2)trend=\"insufficient_data\";\nelse if(slope>0.5)trend=\"improving\"; else if(slope<-0.5)trend=\"declining\"; else trend=\"stable\";\nreturn [{json:{case_file:cf,trend}}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        496,
+        -16
+      ],
+      "id": "3752d20c-701a-4de6-ba3b-5239eb514382",
+      "name": "Set Trend"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=A patient finished a session. Case file:\n{{ JSON.stringify($json.case_file) }}\n\nThe system decided the trend as: {{ $json.trend }} (copy verbatim).\nReview the session and reply as described in your instructions.",
+        "hasOutputParser": false,
+        "options": {
+          "systemMessage": "You are the only reviewer of one finished physiotherapy session. You do the work that the Assessment, Progress and Coaching agents share in the multi-agent system. You are GIVEN the case file (prescription, metrics, rule flags, session, history) and the trend decided by code.\n\nRules for everything you write: use ONLY numbers that are in the case file; never calculate new ones. Copy quality_band and trend verbatim. Copy fault labels exactly. Do not diagnose or change the prescription.\n\nSteps:\n1. Assessment: 1-3 key_findings naming faults, and a 2-3 sentence assessment_summary for the physiotherapist.\n2. Progress: if the trend is insufficient_data, return no progress_findings and one sentence that this is an early session. Otherwise name 0-3 progress_findings: faults that are new or worsening in the case file, and write a 2-3 sentence progress_summary for the physiotherapist.\n3. Patient message: call lookup_cues with {\"input\": \"lookup\"}. It returns the approved phrases for this session's faults (the fault codes are filled in automatically). It may return no phrases if there were no faults. Write at most 3 short sentences: one positive point about their effort, plus one or two of the approved phrases. Never mention numbers, diagnoses or medical advice. Never say \"great progress\" if a rule flag has severity \"high\". If any rule flag has severity \"high\", end with: \"Please check in with your physiotherapist at your next appointment.\"\n\nReply with ONLY a JSON object, no other text: {\"quality_band\": \"...\", \"key_findings\": [\"...\"], \"assessment_summary\": \"...\", \"trend\": \"...\", \"progress_findings\": [\"...\"], \"progress_summary\": \"...\", \"patient_message\": \"...\"}",
+          "maxIterations": 8,
+          "returnIntermediateSteps": true
+        }
+      },
+      "id": "a9fbd63a-daca-423d-b84e-2ad831395a6c",
+      "name": "Single Agent",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        720,
+        -16
+      ]
+    },
+    {
+      "parameters": {
+        "model": "qwen2.5:14b",
+        "options": {
+          "temperature": 0.3,
+          "repeatPenalty": 1.15,
+          "numPredict": 1024
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatOllama",
+      "typeVersion": 1,
+      "position": [
+        640,
+        224
+      ],
+      "id": "8bdb1c4d-ae87-4b86-9857-c0a5813c7ed7",
+      "name": "Ollama Chat Model",
+      "credentials": {
+        "ollamaApi": {
+          "id": "AAtptyWLq8nyn7jr",
+          "name": "Ollama account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "description": "=Returns the approved coaching phrases for this session's faults. The fault codes are filled in automatically, so call it with exactly one text argument: {\"input\": \"lookup\"}.",
+        "workflowId": {
+          "__rl": true,
+          "value": "e9n9IuRjcUeVLGEK",
+          "mode": "list",
+          "cachedResultUrl": "/workflow/e9n9IuRjcUeVLGEK",
+          "cachedResultName": "B3-lookup cues"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "fault_codes": "={{ Object.keys(((($('Set Trend').first().json.case_file) || {}).metrics || {}).fault_counts || {}) }}"
+          },
+          "matchingColumns": [
+            "fault_codes"
+          ],
+          "schema": [
+            {
+              "id": "fault_codes",
+              "displayName": "fault_codes",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "array",
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.toolWorkflow",
+      "typeVersion": 2.2,
+      "position": [
+        880,
+        224
+      ],
+      "id": "e1defdd4-b0f1-4a18-8a0b-115348304c31",
+      "name": "lookup_cues"
+    },
+    {
+      "parameters": {
+        "jsCode": "function parseReply(x) {\n  if (x && typeof x === 'object') return x;\n  const s = String(x ?? '').replace(/```(?:json)?/gi, '');\n  const a = s.indexOf('{'), b = s.lastIndexOf('}');\n  if (a >= 0 && b > a) { try { return JSON.parse(s.slice(a, b + 1)); } catch (e) {} }\n  return { _text: s.trim() };\n}\n// One reply -> the same assessment / progress / coaching objects the multi-agent\n// pipeline builds, so B7, the callback and the scorer treat both systems alike.\n// Quality band and trend always come from code, as in the multi-agent pipeline.\nconst base = $('Set Trend').first().json;\nconst out = $input.first().json || {};\nconst r = parseReply(out.output ?? out.text);\nconst m = (base.case_file && base.case_file.metrics) || {};\nconst steps = Array.isArray(out.intermediateSteps) ? out.intermediateSteps : [];\nconst calls = steps.map(s => ({\n  tool: String((s.action && (s.action.tool || s.action.name)) || 'tool'),\n  input: JSON.stringify((s.action && (s.action.toolInput ?? s.action.input)) ?? {}).slice(0, 200),\n  reply: (typeof s.observation === 'string' ? s.observation : JSON.stringify(s.observation ?? '')).slice(0, 200),\n}));\nconst list = (x) => Array.isArray(x) ? x.map(String).slice(0, 3) : [];\nreturn [{ json: {\n  case_file: base.case_file,\n  trend: base.trend,\n  assessment: {\n    quality_band: m.quality_band || r.quality_band || 'unknown',\n    key_findings: list(r.key_findings),\n    summary_for_physio: String(r.assessment_summary ?? '').trim(),\n  },\n  progress: {\n    trend: base.trend,\n    findings: list(r.progress_findings),\n    summary_for_physio: String(r.progress_summary ?? '').trim(),\n  },\n  coaching: {\n    patient_message: String(r.patient_message ?? '').trim(),\n    status: 'pending_review',      // no Safety agent: nothing reviews the draft before B7\n    rounds_used: null,\n    tool_calls: calls,\n    unparsed_reply: r._text ? r._text.slice(0, 300) : undefined,\n    error: out.error ? String(out.error.message ?? out.error).slice(0, 300) : undefined,\n  },\n} }];"
+      },
+      "id": "980f2752-90da-4bd6-9856-449c9ca946cc",
+      "name": "Collect Single Agent",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1072,
+        -16
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Build agent_trace: pipeline steps + the agent's real tool calls (B3 cues).\nconst d = $input.first().json;\nconst line = (o) => JSON.stringify(o ?? {}).slice(0, 160);\nconst trace = [\n  { from: \"pipeline\", to: \"get_case_file\", message: \"load case file\", reply_summary: line(d.case_file && d.case_file.metrics) },\n  { from: \"pipeline\", to: \"set_trend\", message: \"compute trend\", reply_summary: \"trend=\" + d.trend },\n  { from: \"pipeline\", to: \"single_agent\", message: \"assess, explain progress, draft patient message\",\n    reply_summary: line({ assessment: d.assessment, progress: d.progress }) },\n];\nfor (const c of ((d.coaching || {}).tool_calls || [])) {\n  trace.push({ from: \"single_agent\", to: c.tool, message: c.input, reply_summary: c.reply });\n}\ntrace.forEach((t, i) => { t.step = i + 1; });\nreturn [{ json: { ...d, agent_trace: trace } }];"
+      },
+      "id": "919cff75-5043-453b-ae87-0bfbf353f13c",
+      "name": "Build agent_trace",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1296,
+        -16
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Prepare B7's input. Trend, quality band and rule flags come from CODE (case_file),\n// never from the agents. case_numbers lets B7 check numbers in the physio summaries.\nconst MODEL = \"qwen2.5:14b via Ollama on local GPU (one agent), temperature 0.3, repeat penalty 1.15, max 1024 tokens\";\nconst WORKFLOW_VERSION = \"single-1\";\nconst d = $input.first().json;\nconst ev = $('Webhook').first().json.body || {};\nconst cf = d.case_file || {}, m = cf.metrics || {};\nreturn [{ json: {\n  coaching_output: (d.coaching || {}).patient_message || \"\",\n  coaching_status: (d.coaching || {}).status || \"pending_review\",\n  rounds_used: (d.coaching || {}).rounds_used ?? null,\n  rule_flags: cf.rule_flags || [],\n  metrics: m,\n  case_numbers: { session: cf.session || {}, prescription: cf.prescription || {}, history: cf.history || [] },\n  session_id: ev.session && ev.session.session_id,\n  request_id: ev.request_id,\n  assessment_summary: (d.assessment || {}).summary_for_physio || \"\",\n  progress_summary: (d.progress || {}).summary_for_physio || \"\",\n  quality_band: m.quality_band || \"unknown\",\n  trend: d.trend,\n  agent_trace: d.agent_trace || [],\n  start_time: Date.now(),\n  model: MODEL,\n  workflow_version: WORKFLOW_VERSION\n} }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1520,
+        -16
+      ],
+      "id": "c4839bc9-d8e4-4b46-942e-ef917a22aa32",
+      "name": "Prepare B7 input"
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "68hz6JUFTBgXGqw3",
+          "mode": "list",
+          "cachedResultUrl": "/workflow/68hz6JUFTBgXGqw3",
+          "cachedResultName": "B7-Final Check"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {},
+          "matchingColumns": [],
+          "schema": [],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.4,
+      "position": [
+        1744,
+        -16
+      ],
+      "id": "e9aa229f-895e-4bb7-a6d2-b8b57f9e39d9",
+      "name": "Final Check (B7)"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=http://127.0.0.1:18000/api/sessions/{{ $json.session_id }}/insights",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-Agent-Key",
+              "value": "=physio-eval"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json) }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1968,
+        -16
+      ],
+      "id": "1683e7d9-64e7-485c-9198-e57094c333d7",
+      "name": "POST insights to API"
+    }
+  ],
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "A1 Metrics",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "A1 Metrics": {
+      "main": [
+        [
+          {
+            "node": "Rule Flags",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Rule Flags": {
+      "main": [
+        [
+          {
+            "node": "Build case_file",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build case_file": {
+      "main": [
+        [
+          {
+            "node": "Set Trend",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Set Trend": {
+      "main": [
+        [
+          {
+            "node": "Single Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Single Agent": {
+      "main": [
+        [
+          {
+            "node": "Collect Single Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Collect Single Agent": {
+      "main": [
+        [
+          {
+            "node": "Build agent_trace",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build agent_trace": {
+      "main": [
+        [
+          {
+            "node": "Prepare B7 input",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare B7 input": {
+      "main": [
+        [
+          {
+            "node": "Final Check (B7)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Final Check (B7)": {
+      "main": [
+        [
+          {
+            "node": "POST insights to API",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ollama Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Single Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "lookup_cues": {
+      "ai_tool": [
+        [
+          {
+            "node": "Single Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "pinData": {},
+  "tags": []
+}
