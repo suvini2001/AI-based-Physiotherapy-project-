@@ -4,11 +4,15 @@ import secrets
 
 import pytest
 
-import ai_adapter
-import main
-import sync
-from models import Device
-from test_web_api import PASSWORD, client, clinician, device_headers, headers, link, register  # noqa: F401
+# test_web_api first: importing it sets the test clinician and signing keys that
+# main reads when it is imported. Importing main before it breaks this file when
+# it runs on its own.
+from test_web_api import PASSWORD, client, clinician, device_headers, headers, link, register  # noqa: F401, I001
+
+import ai_adapter  # noqa: E402
+import main  # noqa: E402
+import sync  # noqa: E402
+from models import Device  # noqa: E402
 
 NEW = "Fresh" + secrets.token_hex(6) + "9"
 
