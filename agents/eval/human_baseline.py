@@ -231,7 +231,9 @@ def cmd_import(args):
     for w, f in files.items():
         k = writers.index(w) + 1
         about[w] = read_about_you(f)
-        report[w] = {"written": 0, "skipped": [], "minutes": [], "no_minutes": []}
+        report[w] = {"written": 0, "skipped": [], "minutes": [], "no_minutes": [], "duplicates": [],
+                     "not_written": []}
+        seen = set()
         for r in read_rows(f):
             cid = str(r.get("case_id") or "").strip()
             if cid not in cases or cid not in plan["cases"]:
@@ -239,8 +241,13 @@ def cmd_import(args):
                 continue
             texts = {c: clean(r.get(c)) for c in TEXT_COLS}
             if not any(texts.values()):
-                report[w]["skipped"].append(cid)
+                continue                       # counted below as not written, unless another row has it
+            if cid in seen:
+                # The same case twice (e.g. a row pasted again). Only the first is used, so its
+                # minutes are not counted twice and no text is silently replaced.
+                report[w]["duplicates"].append(cid)
                 continue
+            seen.add(cid)
             exp, ev = cases[cid]["meta"]["expected"], cases[cid]["event"]
             minutes = as_minutes(r.get("minutes_taken"))
             if minutes is None:
@@ -257,6 +264,9 @@ def cmd_import(args):
                 "start_time": int(time.time() * 1000), "model": f"human writer {w}", "workflow_version": "human"})
             todo.append((cid, k, w, rid, minutes, texts))
             report[w]["written"] += 1
+        # Every planned case this writer did not write counts as a run that was not done, the same
+        # way an agent's failed run counts. Otherwise the human baseline would show 100% completed.
+        report[w]["not_written"] = [cid for cid in plan["cases"] if cid in cases and cid not in seen]
 
     for (cid, k, w, rid, minutes, texts), res in zip(todo, ref.gate(gate_inputs)):
         rec = {"system": SYSTEM, "case": cid, "rep": k, "writer": w, "request_id": rid,
@@ -267,11 +277,19 @@ def cmd_import(args):
         else:
             rec.update(status="error", error=res["error"], payload=None)
         write_json(out_dir / f"{cid}__r{k}.json", rec)
+    for w, r in report.items():
+        k = writers.index(w) + 1
+        for cid in r["not_written"]:
+            write_json(out_dir / f"{cid}__r{k}.json",
+                       {"system": SYSTEM, "case": cid, "rep": k, "writer": w, "status": "not_written",
+                        "error": "the writer left this case empty", "latency_s": None, "payload": None})
     write_json(out_dir / "_system.json", {"name": SYSTEM, "type": "human", "writers": writers, "about": about,
                                           "notes": "people wrote the texts; each text passed through the real B7 gate"})
     write_time_report(report, about, args)
     print((RESULTS_DIR / "human_time.md").read_text(encoding="utf-8"))
     print(f"Imported {len(todo)} texts into {out_dir}. Next: python score.py, then python rating.py make")
+    if any(r["duplicates"] for r in report.values()):
+        print("WARNING: some sheets had the same case twice; see results/human_time.md.")
 
 
 def write_time_report(report, about, args):
@@ -296,8 +314,14 @@ def write_time_report(report, about, args):
     else:
         lines.append("No --hourly-rate given, so no labour cost. Re-run the import with --hourly-rate and --currency.")
     for w, r in report.items():
+        if r["not_written"]:
+            lines.append(f"- {w}: {len(r['not_written'])} cases not written (counted as not completed in "
+                         f"results/summary.md): {', '.join(r['not_written'][:15])}")
+        if r["duplicates"]:
+            lines.append(f"- {w}: {len(r['duplicates'])} duplicate rows ignored (only the first row of each case "
+                         f"is used; check which version the writer meant): {', '.join(r['duplicates'][:15])}")
         if r["skipped"]:
-            lines.append(f"- {w}: {len(r['skipped'])} rows left empty or unknown: {', '.join(r['skipped'][:15])}")
+            lines.append(f"- {w}: {len(r['skipped'])} rows with an unknown or blank case_id: {', '.join(r['skipped'][:15])}")
         if r["no_minutes"]:
             lines.append(f"- {w}: {len(r['no_minutes'])} rows without minutes_taken: {', '.join(r['no_minutes'][:15])}")
     lines += ["", "Compare with the agents' latency and tokens in results/summary.md (the human row there shows the "

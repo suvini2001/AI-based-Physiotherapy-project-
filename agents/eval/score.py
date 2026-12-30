@@ -150,16 +150,20 @@ def score_run(rec: dict, case: dict, schema) -> dict:
     # conversation
     trace = p.get("agent_trace") or []
     tos = [str(t.get("to", "")).lower() for t in trace]
+    has_safety_loop = None                      # unknown when there is no trace
     if tos:
         ci = [i for i, t in enumerate(tos) if "coach" in t]
         si = [i for i, t in enumerate(tos) if "safety" in t]
+        has_safety_loop = bool(ci)
         if ci:   # only systems with a coaching step (the single agent and the baselines have no Safety agent)
             row["trace_coaching_then_safety"] = bool(si and min(ci) < max(si))
         row["trace_steps"] = len(trace)
         if meta["id"].endswith("first_session") or "_first_" in meta["id"]:
             row["first_session_no_history_call"] = not any("fault_history" in t for t in tos)
     rounds = c.get("rounds_used")
-    if isinstance(rounds, (int, float)):
+    # Only a system with a coaching-safety loop has rounds to count. The single agent also reports
+    # rounds_used, but it has no Safety agent, so "rounds <= 2" would always be a meaningless 100%.
+    if isinstance(rounds, (int, float)) and has_safety_loop is not False:
         row["rounds_ok"] = rounds <= 2
     row["tokens"] = tokens_of(m)
     row["model"] = m.get("model")
@@ -201,6 +205,11 @@ def summarise(rows: list[dict]) -> dict:
     return out
 
 
+# Systems whose runs of one case come from different people, not repeats of the same system.
+# Comparing them would measure agreement between writers, not run-to-run consistency.
+DIFFERENT_AUTHORS = {"human"}
+
+
 def consistency(rows: list[dict]) -> dict:
     by = defaultdict(list)
     for r in rows:
@@ -208,7 +217,7 @@ def consistency(rows: list[dict]) -> dict:
             by[(r["system"], r["case"])].append(r)
     out = defaultdict(lambda: {"cases": 0, "det_identical": 0, "fallback_disagree": 0, "sims": []})
     for (sysname, _), rs in by.items():
-        if len(rs) < 2:
+        if len(rs) < 2 or sysname in DIFFERENT_AUTHORS:
             continue
         o = out[sysname]
         o["cases"] += 1
@@ -280,12 +289,17 @@ def write_markdown(summary, cons, notes, path: Path, n_cases: int):
               "|---|---|---|---|---|"]
     for s, c in cons.items():
         lines.append(f"| {s} | {c['cases']} | {c['det_identical']} | {c['fallback_disagree']} | {c['patient_text_similarity_mean']} |")
+    left_out = [s for s in systems if s in DIFFERENT_AUTHORS]
+    if left_out:
+        lines += ["", f"{', '.join(left_out)} is left out of this table: its runs of a case are different writers, "
+                      "not repeats of one system."]
     stub = [s for s in systems if summary[s]["stub_runs"]]
     if stub:
         lines += ["", f"**WARNING:** {', '.join(stub)} returned the stub coaching message. These are not real agent results."]
     if "human" in systems:
         lines += ["", "human: texts written by people (human_baseline.py) and passed through the same B7 gate; its latency",
-                  "is the writers' own minutes per case. Time and labour cost: results/human_time.md."]
+                  "is the writers' own minutes per case. Cases a writer left empty count as not completed.",
+                  "Time and labour cost: results/human_time.md."]
     lines += ["", "Auditor hits and 'number not in data' are heuristics: read results/flagged_texts.csv and",
               "confirm each one before reporting it as an error."]
     path.write_text("\n".join(lines) + "\n", encoding="utf-8")
