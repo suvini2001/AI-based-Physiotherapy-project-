@@ -39,8 +39,11 @@ def main():
     step("4/5 Planted-error test of the B7 gate", ["gate_test.py", *cfg])
     step("5/5 Blind rating sheets for physiotherapists",
          ["rating.py", "make", "--cases", str(a.rating_cases), "--raters", a.raters])
-    print("\nDone. Read results/summary.md and results/gate_test.md; check results/flagged_texts.csv;"
-          "\nsend ratings/rating_sheet_*.xlsx + ratings/INSTRUCTIONS.md to the raters, then: python rating.py analyse")
+    print("\nDone. Read results/summary.md and results/gate_test.md; check results/flagged_texts.csv."
+          "\nHuman baseline (README, Step 6): python human_baseline.py make -> writers -> python human_baseline.py import"
+          "\n  -> python score.py -> python rating.py make (the sheets above leave the human texts out until then)."
+          "\nThen send ratings/rating_sheet_*.xlsx + ratings/INSTRUCTIONS.md to the raters;"
+          "\nwhen they come back: python rating.py check, then python rating.py analyse")
 
 
 if __name__ == "__main__":

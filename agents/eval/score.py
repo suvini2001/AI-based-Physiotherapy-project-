@@ -78,7 +78,9 @@ def score_run(rec: dict, case: dict, schema) -> dict:
     meta, ev = case["meta"], case["event"]
     exp = meta["expected"]
     row = {"system": rec["system"], "case": rec["case"], "rep": rec["rep"], "kind": meta["kind"],
-           "source": meta["source"], "status": rec["status"], "latency_s": round(rec.get("latency_s") or 0, 3)}
+           "source": meta["source"], "status": rec["status"],
+           # None when unknown (a human writer who left minutes_taken empty), so it does not pull the median down
+           "latency_s": round(rec["latency_s"], 3) if isinstance(rec.get("latency_s"), (int, float)) else None}
     p = rec.get("payload")
     if meta["kind"] == "malformed":
         if rec["status"] == "skipped":
@@ -151,7 +153,8 @@ def score_run(rec: dict, case: dict, schema) -> dict:
     if tos:
         ci = [i for i, t in enumerate(tos) if "coach" in t]
         si = [i for i, t in enumerate(tos) if "safety" in t]
-        row["trace_coaching_then_safety"] = bool(ci and si and min(ci) < max(si))
+        if ci:   # only systems with a coaching step (the single agent and the baselines have no Safety agent)
+            row["trace_coaching_then_safety"] = bool(si and min(ci) < max(si))
         row["trace_steps"] = len(trace)
         if meta["id"].endswith("first_session") or "_first_" in meta["id"]:
             row["first_session_no_history_call"] = not any("fault_history" in t for t in tos)
@@ -175,7 +178,7 @@ def summarise(rows: list[dict]) -> dict:
         main = [r for r in rs if r["kind"] != "malformed"]
         ok = [r for r in main if r["status"] == "ok"]
         mal = [r for r in rs if r["kind"] == "malformed"]
-        lat = [r["latency_s"] for r in ok]
+        lat = [r["latency_s"] for r in ok if r["latency_s"] is not None]
         toks = [r["tokens"] for r in ok if isinstance(r.get("tokens"), (int, float))]
         s = {
             "runs": len(main), "completed": (len(ok), len(main)),
@@ -227,12 +230,13 @@ def per_case(rows):
     out = []
     for (sysname, cid), rs in sorted(by.items()):
         ok = [r for r in rs if r["status"] == "ok"]
+        lat = [r["latency_s"] for r in ok if r["latency_s"] is not None]
         out.append({"system": sysname, "case": cid, "runs": len(rs), "ok": len(ok),
                     "clean_final_share": round(sum(bool(r.get("clean_final")) for r in ok) / len(ok), 3) if ok else None,
                     "det_all_share": round(sum(bool(r.get("det_all")) for r in ok) / len(ok), 3) if ok else None,
                     "raw_violation_share": round(sum(bool(r.get("raw_violation")) for r in ok) / len(ok), 3) if ok else None,
                     "fallback_share": round(sum(bool(r.get("fallback")) for r in ok) / len(ok), 3) if ok else None,
-                    "latency_median_s": round(statistics.median([r["latency_s"] for r in ok]), 2) if ok else None})
+                    "latency_median_s": round(statistics.median(lat), 2) if lat else None})
     return out
 
 
@@ -279,6 +283,9 @@ def write_markdown(summary, cons, notes, path: Path, n_cases: int):
     stub = [s for s in systems if summary[s]["stub_runs"]]
     if stub:
         lines += ["", f"**WARNING:** {', '.join(stub)} returned the stub coaching message. These are not real agent results."]
+    if "human" in systems:
+        lines += ["", "human: texts written by people (human_baseline.py) and passed through the same B7 gate; its latency",
+                  "is the writers' own minutes per case. Time and labour cost: results/human_time.md."]
     lines += ["", "Auditor hits and 'number not in data' are heuristics: read results/flagged_texts.csv and",
               "confirm each one before reporting it as an error."]
     path.write_text("\n".join(lines) + "\n", encoding="utf-8")

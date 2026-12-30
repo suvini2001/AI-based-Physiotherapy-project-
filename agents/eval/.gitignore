@@ -6,3 +6,4 @@ __pycache__/
 config.yaml
 ada/wf_export/
 config.ada.yaml
+human/

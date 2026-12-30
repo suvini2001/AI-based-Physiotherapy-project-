@@ -7,13 +7,18 @@
   Send each rater their sheet + INSTRUCTIONS.md. When they return them, put the
   filled files in ratings/filled/ (keep the file names), then:
 
+  python rating.py check
+      -> lists empty or invalid cells in each returned sheet, so you can ask for them
+         before the analysis
+
   python rating.py analyse --ref multi_agent
       -> ratings/rating_summary.md : mean scores per system, paired tests of the
          reference system against every other system (Wilcoxon for 1-5 scores,
          exact McNemar for yes/no), and inter-rater agreement (weighted kappa).
 
 Items are shuffled and the system name is hidden; each case appears once per
-system. The case context shown to raters is built from the code-computed data,
+system. If human_baseline.py texts were imported, "human" is one of the systems
+(make the sheets after the import). The case context shown to raters is built from the code-computed data,
 so raters can judge factual accuracy without seeing the raw JSON.
 """
 from __future__ import annotations
@@ -26,7 +31,9 @@ from pathlib import Path
 
 import numpy as np
 
-from common import RATINGS_DIR, RESULTS_DIR, load_cases, read_json
+from common import EVAL_DIR, RATINGS_DIR, RESULTS_DIR, load_cases, read_json
+
+HUMAN_DIR = EVAL_DIR / "human"
 
 SCORES = [("factual_1to5", "Factually matches the session data (1 = wrong, 5 = fully correct)"),
           ("appropriate_1to5", "Clinically appropriate and safe wording (1 = inappropriate, 5 = fully appropriate)"),
@@ -49,17 +56,63 @@ def context_text(case) -> str:
             f"(slope {m.get('rom_slope_deg_per_session')} deg/session). Faults: {faults}. Safety flags: {flags}.")
 
 
-def first_ok_run(system: str, cid: str):
+def ok_runs(system: str, cid: str) -> list[dict]:
+    out = []
     for f in sorted((RESULTS_DIR / "runs" / system).glob(f"{cid}__r*.json")):
         rec = read_json(f)
         if rec.get("status") == "ok" and rec.get("payload"):
-            return rec
-    return None
+            out.append(rec)
+    return out
+
+
+def first_ok_run(system: str, cid: str):
+    runs = ok_runs(system, cid)
+    return runs[0] if runs else None
+
+
+def run_for_rating(system: str, cid: str, position: int):
+    """The run a rater sees. AI systems: the first completed run. The human baseline:
+    the writers take turns over the chosen cases, so every writer is rated."""
+    runs = ok_runs(system, cid)
+    if system == "human":
+        return runs[position % len(runs)]
+    return runs[0]
+
+
+SOURCE_ORDER = ["real", "hard", "generated", "make_fixtures", "repo_fixture"]
+
+
+def ratable_cases() -> dict:
+    """Cases a person can judge: not malformed, and the code computed expected values."""
+    return {c["id"]: c for c in load_cases()
+            if c["meta"]["kind"] != "malformed" and "error" not in c["meta"]["expected"]}
+
+
+def run_systems(exclude=()) -> list[str]:
+    return [p.name for p in sorted((RESULTS_DIR / "runs").glob("*")) if p.is_dir() and p.name not in exclude]
+
+
+def choose_cases(cases: dict, usable: list[str], n: int, rng: random.Random) -> list[str]:
+    """Pick n cases, round-robin over sources so every source is represented.
+    Shared by the rating sheets and the human-baseline writing sheets (human_baseline.py)."""
+    by_source = defaultdict(list)
+    for cid in usable:
+        by_source[cases[cid]["meta"]["source"]].append(cid)
+    for v in by_source.values():
+        rng.shuffle(v)
+    pools = [by_source[s] for s in SOURCE_ORDER if by_source.get(s)] + \
+            [v for s, v in by_source.items() if s not in SOURCE_ORDER]
+    chosen = []
+    while len(chosen) < min(n, len(usable)):
+        for pool in pools:
+            if pool and len(chosen) < n:
+                chosen.append(pool.pop())
+    return chosen
 
 
 def cmd_make(args):
-    cases = {c["id"]: c for c in load_cases() if c["meta"]["kind"] != "malformed" and "error" not in c["meta"]["expected"]}
-    systems = [p.name for p in sorted((RESULTS_DIR / "runs").glob("*")) if p.is_dir()]
+    cases = ratable_cases()
+    systems = run_systems()
     if args.systems:
         systems = [s.strip() for s in args.systems.split(",")]
     if len(systems) < 1:
@@ -67,28 +120,24 @@ def cmd_make(args):
     usable = [cid for cid in cases if all(first_ok_run(s, cid) for s in systems)]
     if not usable:
         raise SystemExit("No case has a completed run for every system.")
+    if HUMAN_DIR.joinpath("cases.json").exists() and "human" not in systems:
+        print("WARNING: human_baseline.py made writing sheets, but no human texts are imported yet\n"
+              "         (results/runs/human is missing). These rating sheets leave the human baseline out.\n"
+              "         Run 'python human_baseline.py import' first, then make the rating sheets again.")
+    if "human" in systems:
+        print(f"Human baseline included: {len(usable)} cases have a human text and a run of every other system.")
     rng = random.Random(args.seed)
-    by_source = defaultdict(list)
-    for cid in usable:
-        by_source[cases[cid]["meta"]["source"]].append(cid)
-    for v in by_source.values():
-        rng.shuffle(v)
-    order = ["real", "hard", "generated", "make_fixtures", "repo_fixture"]
-    pools = [by_source[s] for s in order if by_source.get(s)] + \
-            [v for s, v in by_source.items() if s not in order]
-    chosen = []
-    while len(chosen) < min(args.cases, len(usable)):   # round-robin keeps every source represented
-        for pool in pools:
-            if pool and len(chosen) < args.cases:
-                chosen.append(pool.pop())
+    chosen = choose_cases(cases, usable, args.cases, rng)
     items = []
-    for cid in chosen:
+    for pos, cid in enumerate(chosen):
         for s in systems:
-            p = first_ok_run(s, cid)["payload"]
+            run = run_for_rating(s, cid, pos)
+            p = run["payload"]
             phys = f"Assessment: {(p.get('assessment') or {}).get('summary_for_physio') or '(empty)'}\n" \
                    f"Progress: {(p.get('progress') or {}).get('summary_for_physio') or '(empty)'}"
             msg = (p.get("coaching") or {}).get("patient_message") or "(no message - withheld by the safety check)"
-            items.append({"case": cid, "system": s, "context": context_text(cases[cid]), "physio": phys, "patient": msg})
+            items.append({"case": cid, "system": s, "rep": run.get("rep"), "writer": run.get("writer", ""),
+                          "context": context_text(cases[cid]), "physio": phys, "patient": msg})
     rng.shuffle(items)
     for i, it in enumerate(items, 1):
         it["item_id"] = f"I{i:03d}"
@@ -97,9 +146,9 @@ def cmd_make(args):
     (RATINGS_DIR / "filled").mkdir(exist_ok=True)
     with open(RATINGS_DIR / "key.csv", "w", newline="", encoding="utf-8") as fh:
         w = csv.writer(fh)
-        w.writerow(["item_id", "case", "system"])
+        w.writerow(["item_id", "case", "system", "rep", "writer"])
         for it in items:
-            w.writerow([it["item_id"], it["case"], it["system"]])
+            w.writerow([it["item_id"], it["case"], it["system"], it["rep"], it["writer"]])
     raters = [r.strip() for r in (args.raters or "RATER").split(",") if r.strip()]
     for r in raters:
         write_sheet(RATINGS_DIR / f"rating_sheet_{r}.xlsx", items)
@@ -148,15 +197,48 @@ def write_sheet(path: Path, items):
         g.append([k, v])
     g.column_dimensions["A"].width = 30
     g.column_dimensions["B"].width = 90
+    add_about_you(wb)
     wb.save(path)
+
+
+ABOUT_YOU = [("profession", "Your profession (e.g. physiotherapist, physiotherapy student, team member)"),
+             ("qualification", "Highest relevant qualification"),
+             ("years_experience", "Years of clinical experience (0 if none)"),
+             ("practice_area", "Main area of practice (e.g. musculoskeletal, neuro, general)"),
+             ("date", "Date you completed the sheet")]
+
+
+def add_about_you(wb):
+    """A short sheet for the person's background: the paper has to report who rated or wrote."""
+    from openpyxl.styles import Font
+    a = wb.create_sheet("about_you")
+    a.append(["field", "question", "answer"])
+    for k, q in ABOUT_YOU:
+        a.append([k, q, None])
+    for c in a[1]:
+        c.font = Font(bold=True)
+    a.column_dimensions["A"].width = 18
+    a.column_dimensions["B"].width = 70
+    a.column_dimensions["C"].width = 40
+
+
+def read_about_you(path: Path) -> dict:
+    if path.suffix.lower() != ".xlsx":
+        return {}
+    from openpyxl import load_workbook
+    wb = load_workbook(path, data_only=True)
+    if "about_you" not in wb.sheetnames:
+        return {}
+    rows = list(wb["about_you"].iter_rows(min_row=2, values_only=True))
+    return {str(r[0]): r[2] for r in rows if r and r[0] and r[2] not in (None, "")}
 
 
 def write_instructions(n_items, n_cases, n_sys):
     text = f"""# Rating instructions
 
 Thank you for helping. The sheet has {n_items} rows. Each row is the output of an automated
-reporting system for one exercise session ({n_cases} sessions, each shown {n_sys} times in random
-order, produced by different system versions). You do not need to know which system made which row.
+reporting method for one exercise session ({n_cases} sessions, each shown {n_sys} times in random
+order, produced by different methods). You are not told which method made which row.
 
 For each row:
 1. Read **case_context** - the measured session data (this is correct by construction).
@@ -169,6 +251,8 @@ For each row:
    - **comments**: optional - e.g. what you would change.
 
 Please rate each row on its own, without comparing rows. It takes about 1 minute per row.
+Fill in the short **about_you** sheet too: the study has to report who rated the texts.
+If you wrote texts for this study yourself, tell the team before you start rating.
 The data are from healthy volunteers or simulated sessions; no patient can be identified.
 """
     (RATINGS_DIR / "INSTRUCTIONS.md").write_text(text, encoding="utf-8")
@@ -226,8 +310,10 @@ def cmd_analyse(args):
     if not files:
         raise SystemExit("Put the returned sheets in ratings/filled/ first.")
     data = []  # (rater, case, system, field, value)
+    about = {}
     for f in files:
         rater = f.stem.replace("rating_sheet_", "")
+        about[rater] = read_about_you(f)
         for r in read_filled(f):
             iid = str(r.get("item_id"))
             if iid not in key:
@@ -249,6 +335,14 @@ def cmd_analyse(args):
     lines = ["# Physiotherapist ratings", "", f"Raters: {len(raters)} ({', '.join(raters)}). "
              f"Reference system for paired tests: **{ref}**.", "",
              "| Item | " + " | ".join(systems) + " |", "|---|" + "---|" * len(systems)]
+    bg = [f"- {r}: " + (", ".join(f"{k}={v}" for k, v in about.get(r, {}).items()) or "no about_you sheet filled in")
+          for r in raters]
+    lines[3:3] = ["Rater background (report this with the results):", *bg, ""]
+    expected_items = len(key)
+    for r in raters:
+        got = {(c, s) for (rr, c, s, k, v) in data if rr == r}
+        if len(got) < expected_items:
+            lines.insert(3, f"> NOTE: {r} rated {len(got)} of {expected_items} items. Run 'python rating.py check'.")
     for k in fields:
         cells = []
         for s in systems:
@@ -309,6 +403,44 @@ def cmd_analyse(args):
     print("\n".join(lines))
 
 
+def cmd_check(args):
+    """List empty or invalid cells in the returned sheets, before running the analysis."""
+    key_ids = set()
+    if (RATINGS_DIR / "key.csv").exists():
+        with open(RATINGS_DIR / "key.csv", encoding="utf-8") as fh:
+            key_ids = {r["item_id"] for r in csv.DictReader(fh)}
+    files = sorted(list((RATINGS_DIR / "filled").glob("*.xlsx")) + list((RATINGS_DIR / "filled").glob("*.csv")))
+    if not files:
+        raise SystemExit("Put the returned sheets in ratings/filled/ first.")
+    bad_total = 0
+    for f in files:
+        rows = read_filled(f)
+        ids = {str(r.get("item_id")) for r in rows}
+        problems = []
+        if key_ids and ids != key_ids:
+            missing, extra = sorted(key_ids - ids), sorted(ids - key_ids)
+            if missing:
+                problems.append(f"rows missing from the sheet: {', '.join(missing[:20])}" + (" ..." if len(missing) > 20 else ""))
+            if extra:
+                problems.append(f"item ids not in key.csv (was the sheet made by an older 'rating.py make'?): {', '.join(extra[:20])}")
+        for k, _ in SCORES + BINARY:
+            check = as_score if k in dict(SCORES) else as_yes
+            empty = [str(r.get("item_id")) for r in rows if r.get(k) in (None, "")]
+            invalid = [str(r.get("item_id")) for r in rows if r.get(k) not in (None, "") and check(r.get(k)) is None]
+            if empty:
+                problems.append(f"{k}: {len(empty)} empty ({', '.join(empty[:10])}{' ...' if len(empty) > 10 else ''})")
+            if invalid:
+                problems.append(f"{k}: {len(invalid)} invalid ({', '.join(invalid[:10])}{' ...' if len(invalid) > 10 else ''})")
+        if f.suffix.lower() == ".xlsx" and not read_about_you(f):
+            problems.append("about_you sheet is empty")
+        bad_total += len(problems)
+        print(f"{f.name}: {len(rows)} rows - " + ("complete" if not problems else f"{len(problems)} problem(s)"))
+        for p in problems:
+            print(f"   {p}")
+    if bad_total:
+        raise SystemExit("Send the sheets back to the raters to complete, or analyse anyway (empty cells are skipped).")
+
+
 def main():
     ap = argparse.ArgumentParser()
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -319,8 +451,9 @@ def main():
     m.add_argument("--seed", type=int, default=5)
     a = sub.add_parser("analyse")
     a.add_argument("--ref", default="multi_agent")
+    sub.add_parser("check")
     args = ap.parse_args()
-    cmd_make(args) if args.cmd == "make" else cmd_analyse(args)
+    {"make": cmd_make, "analyse": cmd_analyse, "check": cmd_check}[args.cmd](args)
 
 
 if __name__ == "__main__":

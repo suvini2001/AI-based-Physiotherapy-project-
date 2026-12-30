@@ -15,7 +15,7 @@ systems:                  # every system gets the same cases and repeats
   multi_agent:
     type: webhook
     url: http://localhost:5678/webhook/session-completed
-  single_agent:           # build this workflow first (see README, "Single-agent baseline")
+  single_agent:           # import ../workflows/single_agent_pipeline.json and activate it (README, Step 2)
     type: webhook
     url: http://localhost:5678/webhook/session-completed-single
   template:               # no LLM: fixed sentences + the real B7 gate (runs locally)
@@ -35,4 +35,4 @@ reference:                # the deterministic Code nodes the scorer treats as gr
 
 notes:                    # written next to each system's results; fill in for the paper
   multi_agent: "model=?, temperature=?, workflow export commit=?"
-  single_agent: "model=?, temperature=?"
+  single_agent: "same model and settings as multi_agent, one agent, workflow single-1"
