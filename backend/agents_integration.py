@@ -36,8 +36,7 @@ from sqlalchemy import (
 from sqlalchemy.exc import IntegrityError
 
 from database import get_db, engine, Base, SessionLocal
-from models import Session as SessionModel, Rep, Fault, Prescription
-from sync import current_patient_id          # reuse the patient-token dependency
+from models import AuditLog, Session as SessionModel, Rep, Fault, Prescription
 from assignments import is_assigned
 
 log = logging.getLogger("agents")
@@ -307,6 +306,7 @@ def _require_assigned(db, clinician: str, session_id: int):
     s = db.query(SessionModel).filter(SessionModel.id == session_id).first()
     if s is None or not is_assigned(db, clinician, s.patient_id):
         raise HTTPException(status_code=404, detail="no insights yet")
+    return s
 
 
 # ---------------------------------------------------------------------------
@@ -390,7 +390,7 @@ def get_insights(
     clinician: str = Depends(_clinician_id),
     db=Depends(get_db),
 ):
-    _require_assigned(db, clinician, session_id)
+    s = _require_assigned(db, clinician, session_id)
     row = (
         db.query(AgentInsight)
         .filter(AgentInsight.session_id == session_id)
@@ -399,6 +399,9 @@ def get_insights(
     )
     if not row:
         raise HTTPException(status_code=404, detail="no insights yet")
+    db.add(AuditLog(physio_id=clinician, action="view_insights",
+                    patient_id=s.patient_id, detail=f"session_id={session_id}"))
+    db.commit()
     try:
         data = json.loads(row.payload)
     except (ValueError, TypeError):
@@ -450,18 +453,27 @@ def review_coaching(
 
     row.reviewed_by = clinician
     row.reviewed_at = datetime.datetime.utcnow()
+    s = db.get(SessionModel, row.session_id)
+    db.add(AuditLog(physio_id=clinician, action="review_insights",
+                    patient_id=s.patient_id if s else None,
+                    detail=f"insight_id={row.id} status={row.coaching_status}"))
     db.commit()
     return {"ok": True, "coaching_status": row.coaching_status, "id": row.id}
 
 
 # ---------------------------------------------------------------------------
 # Patient app: only ever returns physio-APPROVED coaching.
+# Registered from main.py with its get_current_patient, the same sign-in check
+# as the other patient pages: no device tokens, and no browser sign-in from
+# before a password change.
 # ---------------------------------------------------------------------------
-@router.get("/patient/me/coaching")
-def patient_coaching(
-    patient_id: int = Depends(current_patient_id),
-    db=Depends(get_db),
-):
+def install_patient_coaching_route(app, get_current_patient):
+    @app.get("/patient/me/coaching")
+    def patient_coaching(patient=Depends(get_current_patient), db=Depends(get_db)):
+        return _approved_coaching(db, patient.id)
+
+
+def _approved_coaching(db, patient_id: int):
     rows = (
         db.query(AgentInsight)
         .join(SessionModel, SessionModel.id == AgentInsight.session_id)

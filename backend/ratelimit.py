@@ -69,8 +69,11 @@ class LoginLimiter:
     @staticmethod
     def client_key(request: Request) -> str:
         # Behind Caddy the real address is in X-Forwarded-For (first entry).
+        # Only trust that header when TRUST_PROXY=1 (deploy/docker-compose.yml
+        # sets it). Without a proxy in front, any client can write the header,
+        # and a new fake address on every request would skip every limit.
         fwd = request.headers.get("x-forwarded-for", "")
-        if fwd and os.getenv("TRUST_PROXY", "1") == "1":
+        if fwd and os.getenv("TRUST_PROXY", "0") == "1":
             return fwd.split(",")[0].strip()
         return request.client.host if request.client else "unknown"
 
@@ -103,6 +106,9 @@ password_login_limiter = LoginLimiter(
 clinician_signup_limiter = LoginLimiter(
     "clinician-signup", _env_int("RATE_SIGNUP_PER_MIN", 3), _env_int("RATE_SIGNUP_FAIL_PER_15MIN", 20))
 
+# Open patient sign-up (POST /patient/register-secure).
+patient_signup_limiter = LoginLimiter(
+    "patient-signup", _env_int("RATE_PATIENT_SIGNUP_PER_MIN", 10), _env_int("RATE_PATIENT_SIGNUP_FAIL_PER_15MIN", 20))
 
 # Patient account security (backend/patient_accounts.py).
 forgot_password_limiter = LoginLimiter(
@@ -118,6 +124,7 @@ def reset_all():
     device_login_limiter.reset()
     password_login_limiter.reset()
     clinician_signup_limiter.reset()
+    patient_signup_limiter.reset()
     forgot_password_limiter.reset()
     reset_password_limiter.reset()
     link_patient_limiter.reset()

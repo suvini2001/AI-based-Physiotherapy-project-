@@ -12,7 +12,7 @@ def main():
     if path.exists():
         raise SystemExit('.env.local already exists; edit it locally rather than overwriting it.')
     database_url = os.getenv('DATABASE_URL') or getpass.getpass('PostgreSQL DATABASE_URL (hidden): ')
-    if not database_url.startswith(('postgresql://', 'postgresql+psycopg2://')):
+    if not database_url.startswith(('postgresql://', 'postgresql+psycopg2://', 'postgresql+psycopg://')):
         raise SystemExit('Use the existing PostgreSQL development database URL.')
     password = getpass.getpass('Choose a local clinician demo password (12+ characters): ')
     if len(password) < 12 or len(password) > 128:

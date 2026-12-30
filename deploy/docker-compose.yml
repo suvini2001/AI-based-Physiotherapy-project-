@@ -36,6 +36,10 @@ services:
       SMTP_USERNAME: ${SMTP_USERNAME}
       SMTP_PASSWORD: ${SMTP_PASSWORD}
       SMTP_FROM: ${SMTP_FROM}
+      # n8n agent reporting layer (backend/agents_integration.py). Off unless set.
+      AGENTS_ENABLED: ${AGENTS_ENABLED:-false}
+      N8N_WEBHOOK_URL: ${N8N_WEBHOOK_URL:-}
+      AGENT_KEY: ${AGENT_KEY:-}
       UPLOAD_DIR: /data/uploads
       REPLAY_DIR: /data/replays
       LIVE_LOG_PATH: /data/logs/live_frame_log.csv

@@ -23,7 +23,7 @@ from sqlalchemy.orm import Session
 
 from assignments import ensure_assignment
 from mailer import app_url, send_email
-from models import PasswordResetToken, Patient, PhysioPatient, ShareCode
+from models import Device, PasswordResetToken, Patient, PhysioPatient, ShareCode
 from ratelimit import forgot_password_limiter, link_patient_limiter, reset_password_limiter
 
 log = logging.getLogger("patient_accounts")
@@ -165,6 +165,12 @@ def install_patient_account_routes(app, *, get_db, current_patient, current_phys
         db.query(PasswordResetToken).filter(
             PasswordResetToken.patient_id == patient.id,
             PasswordResetToken.used_at.is_(None)).update({"used_at": now})
+        # A reset is how a patient takes back a lost or stolen account, so the
+        # device keys stop working too. Each device is set up again afterwards
+        # (scripts/create_device.py).
+        db.query(Device).filter(
+            Device.patient_id == patient.id,
+            Device.revoked_at.is_(None)).update({"revoked_at": now})
         db.commit()
         return {"status": "ok", "patient_id": patient.patient_id}
 
