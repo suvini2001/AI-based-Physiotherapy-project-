@@ -5,10 +5,11 @@ The live channel only lets a clinician watch patients assigned to them
 (Concept 6: "who may subscribe"). An assignment is a row in physio_patient.
 
 Where assignments come from
-  * a clinician who creates a patient or saves a prescription for them is
-    assigned automatically (ensure_assignment)
-  * at server start, every clinician who ever prescribed for a patient is
-    assigned (backfill_from_prescriptions), so existing data keeps working
+  * only from the patient's one-time share code (POST /api/patients/link in
+    patient_accounts.py, which calls ensure_assignment)
+  * a patient removes one with DELETE /patient/me/physios/{id}. Nothing adds it
+    back: there is deliberately no start-up backfill from old prescriptions,
+    which used to re-assign removed clinicians on every server restart.
 
 physio_patient.physio_id is the clinician's string id ("DR001"). The first
 migration created it as an integer foreign key to physios.id, which could never
@@ -18,7 +19,7 @@ migration b1e7c0a4d2f9 does the same) — safe to run any number of times.
 from sqlalchemy import inspect, text
 from sqlalchemy.engine import Engine
 
-from models import PhysioPatient, Prescription
+from models import PhysioPatient
 
 
 def is_assigned(db, physio_id: str, patient_id: int) -> bool:
@@ -40,15 +41,6 @@ def ensure_assignment(db, physio_id: str, patient_id: int) -> bool:
 def assigned_patient_ids(db, physio_id: str) -> set[int]:
     return {pid for (pid,) in db.query(PhysioPatient.patient_id).filter(
         PhysioPatient.physio_id == str(physio_id)).all()}
-
-
-def backfill_from_prescriptions(db) -> int:
-    """Every clinician who prescribed for a patient is assigned to them."""
-    pairs = db.query(Prescription.prescribed_by, Prescription.patient_id).filter(
-        Prescription.prescribed_by.isnot(None)).distinct().all()
-    added = sum(1 for physio_id, patient_id in pairs if ensure_assignment(db, physio_id, patient_id))
-    db.commit()
-    return added
 
 
 def _fix(conn):

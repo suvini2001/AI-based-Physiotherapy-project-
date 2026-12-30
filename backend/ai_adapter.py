@@ -20,6 +20,7 @@ import uuid
 
 ROOT = Path(__file__).resolve().parents[1]
 MAX_FRAME_BYTES = 256 * 1024
+FAILED_PROBE_CACHE_S = 10
 RUNTIME_CACHE = ROOT / '.local-ai-cache'
 RUNTIME_CACHE.mkdir(mode=0o700, exist_ok=True)
 log = logging.getLogger(__name__)
@@ -147,6 +148,7 @@ class AIAdapter:
         self.probe_cache = None
         self.probe_time = 0
         self.probe_lock = threading.Lock()
+        self.starting = set()          # patient ids whose worker is starting (outside self.lock)
 
     def status(self):
         python = resolve_ai_python()
@@ -154,8 +156,13 @@ class AIAdapter:
             log.error('Configured AI interpreter does not exist: %s', python)
             return dict(available=False, mode='simulation_only', reason='AI interpreter not found. Check AI_PYTHON and run the diagnostic.', clinical_uploads_enabled=False)
         with self.probe_lock:
-            if self.probe_cache and self.probe_cache.get('available') and time.monotonic() - self.probe_time < 30:
-                return self.probe_cache
+            # A failure is cached too, but briefly (so a fixed setup is picked up
+            # soon): otherwise, while the AI runtime is missing, every status
+            # request started, and waited on, a new worker process.
+            if self.probe_cache:
+                ttl = 30 if self.probe_cache.get('available') else FAILED_PROBE_CACHE_S
+                if time.monotonic() - self.probe_time < ttl:
+                    return self.probe_cache
             worker = None
             try:
                 worker = Worker(python)
@@ -176,13 +183,18 @@ class AIAdapter:
         status = self.status()
         if not status['available']:
             raise AIError(503, status['reason'])
+        # Reserve a place under the lock, but start the worker (up to 90 s) outside
+        # it. The async /frame route takes self.lock on the event loop, so holding
+        # it here froze every other patient's frames and the live WebSockets.
         with self.lock:
             self.reap()
             active = [s for s in self.sessions.values() if not s.worker.closed]
-            if any(s.patient_id == patient_id for s in active):
+            if patient_id in self.starting or any(s.patient_id == patient_id for s in active):
                 raise AIError(409, 'An AI session is already active. Stop it or wait 60 seconds for idle cleanup.')
-            if len(active) >= 2 or len(self.sessions) >= 64:
+            if len(active) + len(self.starting) >= 2 or len(self.sessions) >= 64:
                 raise AIError(429, 'AI capacity reached. Try again shortly.')
+            self.starting.add(patient_id)
+        try:
             try:
                 worker = Worker(resolve_ai_python())
             except Exception as error:
@@ -195,13 +207,17 @@ class AIAdapter:
                 raise
             entry = ActiveSession(patient_id, {**prescription, 'side': side}, worker)
             entry.latest = dict(phase='READY', rep_count=0, source='research_pipeline', is_simulation=False)
-            self.sessions[entry.id] = entry
-            if self.thread is None or not self.thread.is_alive():
-                self.stop.clear()
-                self.thread = threading.Thread(target=self._reaper, daemon=True)
-                self.thread.start()
-            return dict(session_id=entry.id, prescription=entry.prescription, source=ready['source'],
-                        max_frame_bytes=MAX_FRAME_BYTES, width=640, height=480, max_fps=20)
+            with self.lock:
+                self.sessions[entry.id] = entry
+                if self.thread is None or not self.thread.is_alive():
+                    self.stop.clear()
+                    self.thread = threading.Thread(target=self._reaper, daemon=True)
+                    self.thread.start()
+        finally:
+            with self.lock:
+                self.starting.discard(patient_id)
+        return dict(session_id=entry.id, prescription=entry.prescription, source=ready['source'],
+                    max_frame_bytes=MAX_FRAME_BYTES, width=640, height=480, max_fps=20)
 
     def is_expired(self, entry):
         now = time.monotonic()

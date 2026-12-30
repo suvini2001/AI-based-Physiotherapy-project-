@@ -322,6 +322,16 @@ class Device(Base):
         nullable=False,
     )
 
+    # SHA-256 of the device key. The key itself is never stored: device_token
+    # then holds only a random placeholder ("h:..."). Older rows that still hold
+    # the key in device_token are moved over at their next login (sync.py).
+    token_hash = Column(
+        String(64),
+        unique=True,
+        index=True,
+        nullable=True,
+    )
+
     # human-readable label e.g. "Chamodi's phone"
     label = Column(String(100))
 

@@ -55,6 +55,8 @@ def as_patient(pid):
     db.expunge(row)
     db.close()
     app.dependency_overrides[main_module.get_current_patient] = lambda: SimpleNamespace(id=pid)
+    # /patient/me/prescription also accepts a device sign-in
+    app.dependency_overrides[main_module.get_patient_or_device] = lambda: SimpleNamespace(id=pid)
 
 
 def prescribe(pid, reps):

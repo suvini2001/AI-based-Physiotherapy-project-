@@ -31,6 +31,19 @@ UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
 MAX_CHUNK_BYTES = 1024 * 1024     # 1 MiB per chunk; larger bodies are refused
 
 
+def _env_int(name, default):
+    try:
+        return int(os.getenv(name, default))
+    except ValueError:
+        return default
+
+
+# Disk a device can use. A 15-minute skeleton recording is a few MiB, so these
+# leave plenty of room while one device can no longer fill the server's disk.
+MAX_CHUNKS = _env_int("UPLOAD_MAX_CHUNKS", 256)                  # 256 MiB per upload
+MAX_OPEN_UPLOADS = _env_int("UPLOAD_MAX_PER_PATIENT", 50)         # upload folders per patient
+
+
 def _patient_secret() -> str:
     secret = os.getenv("PATIENT_JWT_SECRET")
     if not secret or len(secret) < 32:
@@ -87,15 +100,45 @@ def current_device_patient_id(authorization: Optional[str] = Header(None)) -> in
 # off by setting devices.revoked_at (its token then stops working here).
 # ----------------------------------------------------------------------------
 class DeviceLogin(BaseModel):
-    device_token: str
+    device_token: str = Field(..., min_length=1, max_length=200)
+
+
+def hash_device_token(token: str) -> str:
+    return hashlib.sha256(token.encode("utf-8")).hexdigest()
+
+
+def new_device(patient_id: int, label: str):
+    """A Device row and its key. Only the key's hash is stored; show the key once."""
+    import secrets
+    token = secrets.token_hex(24)
+    return Device(patient_id=patient_id, token_hash=hash_device_token(token),
+                  device_token="h:" + secrets.token_hex(16), label=label), token
+
+
+def find_device(db, token: str):
+    """The device for a key, by its hash. A row made before hashing still holds
+    the key itself in device_token: it is found once that way and moved to a hash.
+    (A hashed row is never matched on device_token, so a leaked hash or the
+    "h:..." placeholder cannot be used as a key.)"""
+    digest = hash_device_token(token)
+    dev = db.query(Device).filter(Device.token_hash == digest).first()
+    if dev is None:
+        dev = db.query(Device).filter(Device.token_hash.is_(None),
+                                      Device.device_token == token).first()
+        if dev is not None:
+            import secrets
+            dev.token_hash = digest
+            dev.device_token = "h:" + secrets.token_hex(16)
+    return dev
 
 
 @router.post("/api/device/login")
 def device_login(body: DeviceLogin, request: Request, db=Depends(get_db)):
     # Rate limit: a stolen token list cannot be tried at full speed.
     client = device_login_limiter.check(request)
-    dev = db.query(Device).filter(Device.device_token == body.device_token).first()
+    dev = find_device(db, body.device_token)
     if dev is None or dev.revoked_at is not None:
+        db.rollback()
         device_login_limiter.failed(client)
         raise HTTPException(401, "Unknown or revoked device")
     dev.last_seen_at = datetime.datetime.utcnow()
@@ -207,16 +250,29 @@ def sync(body: SyncRequest, background_tasks: BackgroundTasks,
 # /complete the server concatenates in order and checks the sha256, so a
 # corrupted or partial upload is rejected instead of silently stored.
 # ----------------------------------------------------------------------------
-def _upload_path(upload_id: str, patient_id: int) -> Path:
+def _upload_path(upload_id: str, patient_id: int, create: bool = False) -> Path:
     """Folder for one upload, INSIDE the owning patient's folder.
     The patient id comes from the access token, so one patient can never read,
-    overwrite or complete another patient's upload, even with the same upload_id."""
+    overwrite or complete another patient's upload, even with the same upload_id.
+    Only a chunk upload (create=True) makes the folder, and only while the patient
+    has fewer than MAX_OPEN_UPLOADS of them."""
     safe = "".join(c for c in upload_id if c.isalnum() or c in "-_")[:64]
     if not safe:
         raise HTTPException(400, "Bad upload_id")
-    p = UPLOAD_DIR / str(int(patient_id)) / safe
-    p.mkdir(parents=True, exist_ok=True)
+    owner = UPLOAD_DIR / str(int(patient_id))
+    p = owner / safe
+    if create and not p.is_dir():
+        existing = sum(1 for d in owner.iterdir() if d.is_dir()) if owner.is_dir() else 0
+        if existing >= MAX_OPEN_UPLOADS:
+            raise HTTPException(507, "Too many uploads stored for this patient")
+        p.mkdir(parents=True, exist_ok=True)
     return p
+
+
+def _chunk_indexes(folder: Path) -> list[int]:
+    if not folder.is_dir():
+        return []
+    return sorted(int(p.stem) for p in folder.glob("*.part") if p.stem.isdigit())
 
 
 @router.put("/api/upload/{upload_id}/chunk/{index}")
@@ -224,34 +280,34 @@ async def put_chunk(upload_id: str, index: int, request: Request,
                     patient_id: int = Depends(current_device_patient_id)):
     # The chunk is the raw request body. (A parameter declared as `body: bytes = b""`
     # is read by FastAPI as a QUERY parameter, so every chunk was saved as 0 bytes.)
-    if index < 0:
-        raise HTTPException(400, "Bad chunk index")
+    if not 0 <= index < MAX_CHUNKS:
+        raise HTTPException(400, f"Chunk index must be 0 to {MAX_CHUNKS - 1}")
     body = bytearray()
     async for part in request.stream():
         body.extend(part)
         if len(body) > MAX_CHUNK_BYTES:
             raise HTTPException(413, f"Chunk exceeds {MAX_CHUNK_BYTES} bytes")
-    (_upload_path(upload_id, patient_id) / f"{index:06d}.part").write_bytes(bytes(body))
+    (_upload_path(upload_id, patient_id, create=True) / f"{index:06d}.part").write_bytes(bytes(body))
     return {"upload_id": upload_id, "received_index": index, "bytes": len(body)}
 
 
 @router.get("/api/upload/{upload_id}/status")
 def upload_status(upload_id: str, patient_id: int = Depends(current_device_patient_id)):
-    parts = sorted(int(p.stem) for p in _upload_path(upload_id, patient_id).glob("*.part"))
+    parts = _chunk_indexes(_upload_path(upload_id, patient_id))
     return {"upload_id": upload_id, "received": parts, "count": len(parts)}
 
 
 class CompleteUpload(BaseModel):
-    total_chunks: int
-    sha256: str
+    total_chunks: int = Field(..., ge=1, le=MAX_CHUNKS)
+    sha256: str = Field(..., pattern=r"^[0-9a-fA-F]{64}$")
 
 
 @router.post("/api/upload/{upload_id}/complete")
 def complete_upload(upload_id: str, body: CompleteUpload,
                     patient_id: int = Depends(current_device_patient_id)):
     folder = _upload_path(upload_id, patient_id)
-    have = sorted(int(p.stem) for p in folder.glob("*.part"))
-    expected = list(range(body.total_chunks))
+    have = set(_chunk_indexes(folder))
+    expected = range(body.total_chunks)
     missing = [i for i in expected if i not in have]
     if missing:
         raise HTTPException(409, {"error": "missing_chunks", "missing": missing})

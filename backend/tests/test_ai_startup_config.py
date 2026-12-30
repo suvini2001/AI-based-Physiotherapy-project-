@@ -40,6 +40,10 @@ def test_failed_probe_can_retry(monkeypatch):
     monkeypatch.setattr(ai_adapter, 'Worker', FakeWorker)
     adapter = ai_adapter.AIAdapter()
     assert adapter.status()['available'] is False
+    # A failure is cached briefly: a burst of status calls starts no new workers.
+    assert adapter.status()['available'] is False
+    assert len(attempts) == 1
+    adapter.probe_time -= ai_adapter.FAILED_PROBE_CACHE_S + 1      # the short cache runs out
     assert adapter.status()['available'] is True
     assert adapter.status()['available'] is True
     assert len(attempts) == 2

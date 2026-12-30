@@ -51,11 +51,10 @@ from assignments import (
     is_assigned,
     ensure_assignment,
     assigned_patient_ids,
-    backfill_from_prescriptions,
     fix_physio_id_column,
 )
 import attention
-from ratelimit import password_login_limiter, clinician_signup_limiter
+from ratelimit import password_login_limiter, clinician_signup_limiter, patient_signup_limiter
 from patient_accounts import normalise_email, install_patient_account_routes
 from models import (
     Base,
@@ -82,11 +81,9 @@ ensure_prescription_version_columns(engine)   # adds the version columns to olde
 fix_physio_id_column(engine)                  # physio_patient.physio_id -> string clinician id
 from schema_upgrade import add_missing_columns as _add_missing_columns  # noqa: E402
 _add_missing_columns(engine, Base.metadata)   # new columns on older databases (see schema_upgrade.py)
-try:
-    with SessionLocal() as _db:
-        backfill_from_prescriptions(_db)      # prescribing clinicians are assigned to their patients
-except Exception as _err:                     # never block start-up on this
-    print(f"[startup] assignment backfill skipped: {_err}")
+# No assignment backfill at start-up: access comes only from the patient's share
+# code. Re-assigning every clinician who once prescribed would give back access a
+# patient had removed (DELETE /patient/me/physios/{id}) each time the server restarts.
 
 
 # ============================================================
@@ -460,11 +457,10 @@ def create_patient_access_token(
     )
 
 
-def get_current_patient(
-    credentials: HTTPAuthorizationCredentials | None = Depends(
-        patient_bearer
-    ),
-    db: Session = Depends(get_db),
+def _patient_from_token(
+    credentials: HTTPAuthorizationCredentials | None,
+    db: Session,
+    allow_device: bool,
 ) -> Patient:
     unauthorized = HTTPException(
         status_code=401,
@@ -506,15 +502,38 @@ def get_current_patient(
         if patient is None or not patient.password_hash:
             raise unauthorized
 
+        if payload.get("via") == "device":
+            # A device token (from /api/device/login) only works on the routes a
+            # device needs. It cannot change the account, make share codes or
+            # read the record, so a stolen device key cannot hand the record to
+            # anyone. Devices are cut off by revoking them (a password reset does).
+            if not allow_device:
+                raise HTTPException(403, "A device sign-in cannot use this page. Sign in with your password.")
         # A password reset or change ends every browser sign-in made before it.
-        # (Device tokens are cut off separately, by revoking the device.)
-        if payload.get("via") != "device" and int(payload.get("tv") or 0) != (patient.token_version or 0):
+        elif int(payload.get("tv") or 0) != (patient.token_version or 0):
             raise unauthorized
 
         return patient
 
     except JWTError:
         raise unauthorized
+
+
+def get_current_patient(
+    credentials: HTTPAuthorizationCredentials | None = Depends(patient_bearer),
+    db: Session = Depends(get_db),
+) -> Patient:
+    """A patient signed in with their password (browser token)."""
+    return _patient_from_token(credentials, db, allow_device=False)
+
+
+def get_patient_or_device(
+    credentials: HTTPAuthorizationCredentials | None = Depends(patient_bearer),
+    db: Session = Depends(get_db),
+) -> Patient:
+    """Also accepts a registered device's token. Only for what a device needs:
+    its prescription and its live-channel ticket."""
+    return _patient_from_token(credentials, db, allow_device=True)
 
 
 def latest_prescription(
@@ -596,10 +615,12 @@ def patient_response(
     status_code=201,
 )
 def patient_register_secure(
+    request: Request,
     data: SecurePatientRegistration,
     db: Session = Depends(get_db),
 ):
     require_patient_secret()
+    patient_signup_limiter.check(request)
 
     name = data.name.strip()
 
@@ -880,6 +901,7 @@ def get_sessions(
     physio=Depends(get_current_physio),
 ):
     require_patient_access(db, physio, patient_id)
+    audit(db, physio_id=physio["id"], action="view_sessions", patient_id=patient_id)
     sessions = db.query(SessionModel).filter(
         SessionModel.patient_id == patient_id
     ).order_by(
@@ -913,7 +935,9 @@ def get_reps(
     db: Session = Depends(get_db),
     physio=Depends(get_current_physio),
 ):
-    require_session_access(db, physio, session_id)
+    session = require_session_access(db, physio, session_id)
+    audit(db, physio_id=physio["id"], action="view_session",
+          patient_id=session.patient_id, detail=f"session_id={session_id}")
     reps = db.query(Rep).filter(
         Rep.session_id == session_id
     ).all()
@@ -1002,7 +1026,7 @@ def prescription_history(
 def my_prescription(
     have_version: Optional[int] = Query(default=None, ge=0, le=100000),
     db: Session = Depends(get_db),
-    patient: Patient = Depends(get_current_patient),
+    patient: Patient = Depends(get_patient_or_device),
 ):
     """
     The patient's current prescription. The device says which version it has
@@ -1209,7 +1233,7 @@ def get_reps_audited(
 @app.get("/api/audit-log")
 def get_audit_log(
     patient_id: int = None,
-    limit: int = 100,
+    limit: int = Query(default=100, ge=1, le=1000),
     db: Session = Depends(get_db),
     physio=Depends(get_current_physio),
 ):
@@ -1348,6 +1372,7 @@ def patient_fault_counts(
 ):
     """How often each posture/form fault appeared across all sessions."""
     require_patient_access(db, physio, patient_id)
+    audit(db, physio_id=physio["id"], action="view_fault_counts", patient_id=patient_id)
     rows = db.query(Fault.fault_text).join(Rep, Fault.rep_id == Rep.id).join(
         SessionModel, Rep.session_id == SessionModel.id
     ).filter(SessionModel.patient_id == patient_id).all()
@@ -1362,7 +1387,7 @@ from ai_routes import install_ai_routes
 install_ai_routes(app, get_current_patient, get_current_physio, get_db, latest_prescription, is_assigned)
 
 from live import install_live_routes
-install_live_routes(app, get_current_patient, get_current_physio, get_db, audit, is_assigned, Patient)
+install_live_routes(app, get_patient_or_device, get_current_physio, get_db, audit, is_assigned, Patient)
 
 import replay
 

@@ -7,11 +7,12 @@ Usage (from the repo root; uses the same database as the server):
 
 It prints a DEVICE_TOKEN. Put it in the environment of the program that
 uploads sessions (the same place you set API_BASE). Keep it secret: anyone
-with this key can upload sessions for that patient.
+with this key can upload sessions for that patient. It is shown only once: the
+database keeps only its SHA-256 hash, so a lost key cannot be looked up, only
+replaced by a new device.
 To cut a stolen device off, set revoked_at on its row in the devices table.
 """
 import os
-import secrets
 import sys
 from pathlib import Path
 
@@ -25,7 +26,8 @@ load_dotenv(dotenv_path=ROOT / ".env.local")
 load_dotenv(dotenv_path=ROOT / "backend" / ".env")
 
 from database import SessionLocal          # noqa: E402
-from models import Device, Patient         # noqa: E402
+from models import Patient                 # noqa: E402
+from sync import new_device                # noqa: E402
 
 
 def main():
@@ -41,8 +43,8 @@ def main():
         if db.query(Patient).filter(Patient.id == patient_id).first() is None:
             print(f"No patient with id {patient_id}")
             sys.exit(1)
-        token = secrets.token_hex(24)          # 48 characters
-        db.add(Device(patient_id=patient_id, device_token=token, label=label))
+        device, token = new_device(patient_id, label)   # only the key's hash is stored
+        db.add(device)
         db.commit()
     finally:
         db.close()
