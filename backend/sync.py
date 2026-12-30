@@ -41,7 +41,10 @@ def _env_int(name, default):
 # Disk a device can use. A 15-minute skeleton recording is a few MiB, so these
 # leave plenty of room while one device can no longer fill the server's disk.
 MAX_CHUNKS = _env_int("UPLOAD_MAX_CHUNKS", 256)                  # 256 MiB per upload
-MAX_OPEN_UPLOADS = _env_int("UPLOAD_MAX_PER_PATIENT", 50)         # upload folders per patient
+MAX_OPEN_UPLOADS = _env_int("UPLOAD_MAX_PER_PATIENT", 50)         # unfinished uploads per patient
+MAX_PATIENT_BYTES = _env_int("UPLOAD_MAX_MB_PER_PATIENT", 2048) * 1024 * 1024   # all uploads, finished too
+STALE_UPLOAD_SECONDS = _env_int("UPLOAD_STALE_HOURS", 72) * 3600  # unfinished uploads expire after this
+ASSEMBLED = "assembled.bin"      # a finished upload: its chunk files are deleted once this is written
 
 
 def _patient_secret() -> str:
@@ -262,11 +265,38 @@ def _upload_path(upload_id: str, patient_id: int, create: bool = False) -> Path:
     owner = UPLOAD_DIR / str(int(patient_id))
     p = owner / safe
     if create and not p.is_dir():
-        existing = sum(1 for d in owner.iterdir() if d.is_dir()) if owner.is_dir() else 0
-        if existing >= MAX_OPEN_UPLOADS:
-            raise HTTPException(507, "Too many uploads stored for this patient")
+        if len(_open_uploads(owner)) >= MAX_OPEN_UPLOADS:
+            raise HTTPException(507, "Too many unfinished uploads for this patient. "
+                                     f"Finish one, or wait {STALE_UPLOAD_SECONDS // 3600} hours for old ones to expire.")
         p.mkdir(parents=True, exist_ok=True)
     return p
+
+
+def _open_uploads(owner: Path) -> list[Path]:
+    """Unfinished upload folders. Finished ones (with assembled.bin) do not count.
+    Unfinished ones untouched for STALE_UPLOAD_SECONDS are deleted here, so
+    abandoned uploads cannot use up the limit for good."""
+    import shutil
+    import time
+    if not owner.is_dir():
+        return []
+    now = time.time()
+    open_ = []
+    for d in owner.iterdir():
+        if not d.is_dir() or (d / ASSEMBLED).exists():
+            continue
+        newest = max([d.stat().st_mtime] + [f.stat().st_mtime for f in d.iterdir()])
+        if now - newest > STALE_UPLOAD_SECONDS:
+            shutil.rmtree(d, ignore_errors=True)
+        else:
+            open_.append(d)
+    return open_
+
+
+def _used_bytes(owner: Path) -> int:
+    if not owner.is_dir():
+        return 0
+    return sum(f.stat().st_size for f in owner.rglob("*") if f.is_file())
 
 
 def _chunk_indexes(folder: Path) -> list[int]:
@@ -287,14 +317,21 @@ async def put_chunk(upload_id: str, index: int, request: Request,
         body.extend(part)
         if len(body) > MAX_CHUNK_BYTES:
             raise HTTPException(413, f"Chunk exceeds {MAX_CHUNK_BYTES} bytes")
-    (_upload_path(upload_id, patient_id, create=True) / f"{index:06d}.part").write_bytes(bytes(body))
+    folder = _upload_path(upload_id, patient_id, create=True)
+    if (folder / ASSEMBLED).exists():
+        raise HTTPException(409, "This upload is already complete")
+    if _used_bytes(folder.parent) + len(body) > MAX_PATIENT_BYTES:
+        raise HTTPException(507, "Upload storage for this patient is full")
+    (folder / f"{index:06d}.part").write_bytes(bytes(body))
     return {"upload_id": upload_id, "received_index": index, "bytes": len(body)}
 
 
 @router.get("/api/upload/{upload_id}/status")
 def upload_status(upload_id: str, patient_id: int = Depends(current_device_patient_id)):
-    parts = _chunk_indexes(_upload_path(upload_id, patient_id))
-    return {"upload_id": upload_id, "received": parts, "count": len(parts)}
+    folder = _upload_path(upload_id, patient_id)
+    parts = _chunk_indexes(folder)
+    return {"upload_id": upload_id, "received": parts, "count": len(parts),
+            "complete": (folder / ASSEMBLED).exists()}
 
 
 class CompleteUpload(BaseModel):
@@ -306,6 +343,16 @@ class CompleteUpload(BaseModel):
 def complete_upload(upload_id: str, body: CompleteUpload,
                     patient_id: int = Depends(current_device_patient_id)):
     folder = _upload_path(upload_id, patient_id)
+    out = folder / ASSEMBLED
+    want = body.sha256.lower()
+    if out.exists():
+        # Already finished (a retried "complete"): same file, same answer.
+        got = hashlib.sha256(out.read_bytes()).hexdigest()
+        if got != want:
+            raise HTTPException(409, {"error": "already_complete_with_other_data", "sha256": got})
+        return {"upload_id": upload_id, "bytes": out.stat().st_size, "sha256": got,
+                "status": "complete"}
+
     have = set(_chunk_indexes(folder))
     expected = range(body.total_chunks)
     missing = [i for i in expected if i not in have]
@@ -313,15 +360,18 @@ def complete_upload(upload_id: str, body: CompleteUpload,
         raise HTTPException(409, {"error": "missing_chunks", "missing": missing})
 
     h = hashlib.sha256()
-    out = folder / "assembled.bin"
-    with out.open("wb") as w:
+    tmp = folder / (ASSEMBLED + ".tmp")
+    with tmp.open("wb") as w:
         for i in expected:
             data = (folder / f"{i:06d}.part").read_bytes()
             h.update(data)
             w.write(data)
-    if h.hexdigest() != body.sha256.lower():
-        out.unlink(missing_ok=True)
+    if h.hexdigest() != want:
+        tmp.unlink(missing_ok=True)
         raise HTTPException(400, {"error": "sha256_mismatch",
-                                  "got": h.hexdigest(), "expected": body.sha256.lower()})
+                                  "got": h.hexdigest(), "expected": want})
+    tmp.replace(out)                      # appears only when whole and checked
+    for part in folder.glob("*.part"):    # the chunks are no longer needed
+        part.unlink(missing_ok=True)
     return {"upload_id": upload_id, "bytes": out.stat().st_size, "sha256": h.hexdigest(),
             "status": "complete"}

@@ -205,3 +205,74 @@ def test_patient_signup_is_rate_limited(client):
     codes = [client.post("/patient/register-secure", json={
         "name": "Fictional", "password": PASSWORD, "email": "p@example.org"}).status_code for _ in range(15)]
     assert codes[0] == 201 and 429 in codes
+
+
+# ---------------------------------------------------------------- review round 2
+def _upload(client, device, upload_id, data=b"abc"):
+    assert client.put(f"/api/upload/{upload_id}/chunk/0", headers=device, content=data).status_code == 200
+    return client.post(f"/api/upload/{upload_id}/complete", headers=device,
+                       json={"total_chunks": 1, "sha256": hashlib.sha256(data).hexdigest()})
+
+
+def test_finished_uploads_do_not_use_up_the_limit(client, monkeypatch, tmp_path):
+    monkeypatch.setattr(sync, "UPLOAD_DIR", tmp_path / "uploads")
+    monkeypatch.setattr(sync, "MAX_OPEN_UPLOADS", 50)
+    account = register(client)
+    device = device_headers(client, account)
+    for i in range(55):                                   # the reviewer's case: number 51 failed
+        assert _upload(client, device, f"s{i}").status_code == 200, i
+    folder = tmp_path / "uploads" / str(account["patient"]["id"]) / "s0"
+    assert sorted(p.name for p in folder.iterdir()) == ["assembled.bin"]   # chunks deleted
+
+
+def test_finished_upload_retry_and_late_chunk(client, monkeypatch, tmp_path):
+    monkeypatch.setattr(sync, "UPLOAD_DIR", tmp_path / "uploads")
+    account = register(client)
+    device = device_headers(client, account)
+    assert _upload(client, device, "u").status_code == 200
+    again = client.post("/api/upload/u/complete", headers=device,
+                        json={"total_chunks": 1, "sha256": hashlib.sha256(b"abc").hexdigest()})
+    assert again.status_code == 200 and again.json()["status"] == "complete"   # retry is safe
+    other = client.post("/api/upload/u/complete", headers=device,
+                        json={"total_chunks": 1, "sha256": "0" * 64})
+    assert other.status_code == 409
+    assert client.put("/api/upload/u/chunk/1", headers=device, content=b"x").status_code == 409
+    assert client.get("/api/upload/u/status", headers=device).json()["complete"] is True
+
+
+def test_abandoned_uploads_expire(client, monkeypatch, tmp_path):
+    import os
+    import time
+    monkeypatch.setattr(sync, "UPLOAD_DIR", tmp_path / "uploads")
+    monkeypatch.setattr(sync, "MAX_OPEN_UPLOADS", 2)
+    account = register(client)
+    device = device_headers(client, account)
+    for name in ("a", "b"):
+        assert client.put(f"/api/upload/{name}/chunk/0", headers=device, content=b"x").status_code == 200
+    assert client.put("/api/upload/c/chunk/0", headers=device, content=b"x").status_code == 507
+    old = time.time() - sync.STALE_UPLOAD_SECONDS - 60
+    owner = tmp_path / "uploads" / str(account["patient"]["id"])
+    for path in [owner / "a", *(owner / "a").iterdir()]:
+        os.utime(path, (old, old))
+    assert client.put("/api/upload/c/chunk/0", headers=device, content=b"x").status_code == 200
+    assert not (owner / "a").exists()
+
+
+def test_patient_upload_storage_is_capped(client, monkeypatch, tmp_path):
+    monkeypatch.setattr(sync, "UPLOAD_DIR", tmp_path / "uploads")
+    monkeypatch.setattr(sync, "MAX_PATIENT_BYTES", 10)
+    account = register(client)
+    device = device_headers(client, account)
+    assert _upload(client, device, "a", b"12345678").status_code == 200
+    assert client.put("/api/upload/b/chunk/0", headers=device, content=b"12345").status_code == 507
+
+
+def test_coaching_uses_the_browser_sign_in_check(client):
+    account = register(client)
+    assert client.get("/patient/me/coaching", headers=headers(account)).json() == {"message": None}
+    device = device_headers(client, account)
+    assert client.get("/patient/me/coaching", headers=device).status_code == 403
+    old = headers(account)
+    assert client.put("/patient/me/password", headers=old, json={
+        "current_password": PASSWORD, "new_password": NEW}).status_code == 200
+    assert client.get("/patient/me/coaching", headers=old).status_code == 401

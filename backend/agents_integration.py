@@ -37,7 +37,6 @@ from sqlalchemy.exc import IntegrityError
 
 from database import get_db, engine, Base, SessionLocal
 from models import AuditLog, Session as SessionModel, Rep, Fault, Prescription
-from sync import current_patient_id          # reuse the patient-token dependency
 from assignments import is_assigned
 
 log = logging.getLogger("agents")
@@ -464,12 +463,17 @@ def review_coaching(
 
 # ---------------------------------------------------------------------------
 # Patient app: only ever returns physio-APPROVED coaching.
+# Registered from main.py with its get_current_patient, the same sign-in check
+# as the other patient pages: no device tokens, and no browser sign-in from
+# before a password change.
 # ---------------------------------------------------------------------------
-@router.get("/patient/me/coaching")
-def patient_coaching(
-    patient_id: int = Depends(current_patient_id),
-    db=Depends(get_db),
-):
+def install_patient_coaching_route(app, get_current_patient):
+    @app.get("/patient/me/coaching")
+    def patient_coaching(patient=Depends(get_current_patient), db=Depends(get_db)):
+        return _approved_coaching(db, patient.id)
+
+
+def _approved_coaching(db, patient_id: int):
     rows = (
         db.query(AgentInsight)
         .join(SessionModel, SessionModel.id == AgentInsight.session_id)

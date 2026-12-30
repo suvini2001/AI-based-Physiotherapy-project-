@@ -37,7 +37,7 @@ from fastapi.security import (
 )
 
 from fastapi import BackgroundTasks
-from agents_integration import router as agents_router, ensure_agent_tables
+from agents_integration import router as agents_router, ensure_agent_tables, install_patient_coaching_route
 
 from jose import JWTError, jwt
 from sqlalchemy import func
@@ -1387,6 +1387,7 @@ from ai_routes import install_ai_routes
 install_ai_routes(app, get_current_patient, get_current_physio, get_db, latest_prescription, is_assigned)
 
 from live import install_live_routes
+install_patient_coaching_route(app, get_current_patient)
 install_live_routes(app, get_patient_or_device, get_current_physio, get_db, audit, is_assigned, Patient)
 
 import replay
