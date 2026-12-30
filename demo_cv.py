@@ -42,6 +42,8 @@ WINDOW_TITLE = "Physio session (press Q to finish)"
 class AnglePipeline:
     """One frame in, one cleaned angle out. Separate from the window so it can be tested without a camera."""
 
+    GATE_MIN_FRAMES = 5    # the bone-length gate needs a few frames before its median means anything
+
     def __init__(self, joint, variant, size, fps, thr, max_gap, calibration=None, side="right",
                  iml_model=None, exercise="elbow"):
         self.joint, self.variant, self.size, self.side = joint, variant, size, side
@@ -100,10 +102,10 @@ class AnglePipeline:
         # bone-length / yaw gate (variant E)
         if raw is not None and self.variant in ("C", "E"):
             from angles_3d import bone_length_gate
-            world_frame = np.stack(self.win_world)[-1]
-            gate_ok = bone_length_gate(world_frame[None], self.side)
-            gate_val = gate_ok[0] if hasattr(gate_ok, "__len__") else gate_ok
-            if not gate_val:
+            # compare this frame with the recent frames: the median of a single frame is
+            # the frame itself, so a one-frame call could never reject a wrong length
+            recent_world = fill_gaps(np.stack(self.win_world), self.max_gap)
+            if len(recent_world) >= self.GATE_MIN_FRAMES and not bone_length_gate(recent_world, self.side)[-1]:
                 raw = None
 
         if ml is not None:                      # I_ML has its own causal filter; no curve on top
