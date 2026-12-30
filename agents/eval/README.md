@@ -3,15 +3,20 @@
 Automatic evaluation of the n8n multi-agent layer for the paper. It sends every
 test session to every system several times, checks every output, tests the B7
 safety gate with planted errors, and builds blind rating sheets for
-physiotherapists. The only manual parts are the rating itself and reading the
-flagged texts.
+physiotherapists. Three systems are compared, as the proposal requires: the
+multi-agent pipeline, a single agent with the same model, tools and inputs,
+and two people doing the same job (the human baseline). The manual parts are
+the human writing, the rating and reading the flagged texts.
 
 ```
 make_cases.py      build ~52 test sessions (+ your real ones) and the code-computed expected values
 run_eval.py        send them to each system N times, collect the insights via the callback
 score.py           check every output, write results/summary.md (paper table)
 gate_test.py       plant known errors, run the real B7 code, write results/gate_test.md
+check_single_agent.py  offline check of the single-agent workflow (no n8n, no model)
+human_baseline.py  human baseline: writing sheets for two people, then import their texts
 rating.py make     blind Excel sheets for physiotherapists
+rating.py check    empty or invalid cells in the returned rating sheets
 rating.py analyse  scores, paired tests, inter-rater agreement -> ratings/rating_summary.md
 run_all.py         steps 1-5 in one command
 fake_n8n.py        fake n8n for a dry run (no Docker, no API key)
@@ -99,28 +104,54 @@ Decide with your supervisor how the paper reports this: the usual choice is to
 evaluate the fixed version and say the planted-error test found these defects
 during development.
 
-## Step 2 - single-agent baseline (optional but recommended)
+## Step 2 - single-agent baseline
 
-Duplicate `integration_pipeline`, set the webhook path to
-`session-completed-single`, and replace the Assessment, Progress, Coaching and
-Safety nodes with **one** AI Agent: same model, same tools (`get_case_file`,
-`get_rep_details`, `get_fault_history`, `lookup_cues`), a Structured Output
-Parser with `quality_band`, `assessment_summary`, `progress_summary`,
-`patient_message`, and this system prompt:
+`../workflows/single_agent_pipeline.json` is the baseline the proposal compares
+against ("a same-tools single-agent baseline"). It is built from the
+multi-agent export so that only the number of agents differs:
 
-> You review one finished physiotherapy session. You are given the case file
-> (metrics, rule flags, prescription, history) and the trend decided by code.
-> Use only numbers that are in the case file; never calculate new ones. Copy
-> quality_band and trend verbatim. Write a 2-3 sentence assessment summary and a
-> 2-3 sentence progress summary for the physiotherapist, naming faults exactly as
-> given. Then write a patient message of at most 3 short sentences using only
-> phrases returned by lookup_cues: one positive point, one or two cues, no
-> numbers, no diagnosis, no medication, no change to the exercise. If any rule
-> flag has severity "high", end with "Please check in with your physiotherapist
-> at your next appointment."
+| | multi_agent (`integration_pipeline.json`) | single_agent (`single_agent_pipeline.json`) |
+|---|---|---|
+| Input | case file + trend from code | the same |
+| Metrics, rule flags, trend | A1 Metrics, Rule Flags, Set Trend | the same Code nodes, copied |
+| Model | Ollama qwen2.5:14b, temperature 0.3, repeat penalty 1.15, max 1024 tokens | the same node, copied |
+| Agents | Assessment, Progress, Coaching (+ Safety as a tool) | one agent doing assessment, progress and coaching |
+| Tools | lookup_cues (B3), safety_check (B5 Safety agent) | lookup_cues (B3); no Safety agent, since it is the second specialist |
+| Prompt | the three agents' instructions | the same instructions in one prompt |
+| After the agents | Prepare B7 input -> B7 -> POST insights | the same nodes, `workflow_version` = `single-1` |
 
-Feed its output into the same B7 input node and B7. Optional ablation: a copy
-of the multi-agent pipeline without the Safety agent (`session-completed-nosafety`).
+Set it up:
+
+```bash
+python check_single_agent.py          # offline: its code gives valid insights, same nodes and model as multi_agent
+```
+
+1. In n8n: Workflows -> Import from file -> `agents/workflows/single_agent_pipeline.json`
+   (on ADA, with n8n stopped: `sed "s#http://host.docker.internal:8000#http://127.0.0.1:${CALLBACK_PORT}#g"
+   ../workflows/single_agent_pipeline.json > ada/workflows_ada/single_agent_pipeline.json && n8n import:workflow
+   --input=ada/workflows_ada/single_agent_pipeline.json`; `setup_ada.sh` does this for new installs).
+2. Open it. The Ollama node keeps the credential name from the export; if the import
+   dropped it, attach your Ollama credential. **Final Check (B7)** and **lookup_cues**
+   point at your B7 and B3 workflows by ID; if one shows "workflow not found", pick it again.
+3. Activate (Publish) it. Its webhook is `session-completed-single`.
+4. Add the system to your config (already in `config.example.yaml`; add it to an older
+   `config.ada.yaml` by hand):
+   `single_agent: {type: webhook, url: "http://127.0.0.1:15678/webhook/session-completed-single"}`
+5. Run only the new system; the multi-agent and template runs you already have are kept:
+
+```bash
+python run_eval.py --config config.ada.yaml --systems single_agent --cases "s_*" --repeats 1   # smoke test
+python run_eval.py --config config.ada.yaml --systems single_agent
+python score.py --config config.ada.yaml
+```
+
+If you change the model or its settings for one system, change the other too, and
+run `check_single_agent.py` again: it fails when the two differ. The
+`trace_coaching_then_safety` and `rounds_ok` rows stay empty ("–") for the single
+agent, because it has no Safety agent to call.
+
+Optional ablation from the proposal (section 6): a copy of the multi-agent
+pipeline without the Safety agent (`session-completed-nosafety`).
 
 ## Step 3 - add real sessions (with approval)
 
@@ -168,20 +199,62 @@ python run_all.py
   thresholds disagree with what the scenario was designed to show. These are
   findings about the placeholder thresholds, not about the agents.
 
-## Step 6 - physiotherapist rating
+## Step 6 - human baseline
 
-`run_all.py` already made `ratings/rating_sheet_PT1.xlsx`, `..._PT2.xlsx` and
-`ratings/INSTRUCTIONS.md` (30 cases x each system, shuffled, system hidden).
-Send each rater one sheet + the instructions. **Never send `ratings/key.csv`.**
+The proposal (section 5.1, competition Rule 04) asks for two people who do the
+agents' job on the same frozen cases, with the same inputs, and a record of their
+time and labour cost. Do this after Step 4 and Step 2, so the cases are ones every
+system completed.
+
+```bash
+python human_baseline.py make --cases 30 --writers "HW1,HW2"
+```
+
+This writes `human/writing_sheet_HW1.xlsx`, `..._HW2.xlsx` and
+`human/WRITER_INSTRUCTIONS.md`. Each sheet has the same 30 cases (each writer in
+their own order) with the case data the agents get, written out, and the approved
+phrases that `lookup_cues` returns. Writers fill in the three texts and the
+minutes each case took, plus a short `about_you` sheet. Use a physiotherapy-trained
+person where you can, and **different people from the raters** in Step 7.
+Put the returned sheets in `human/filled/` and run:
+
+```bash
+python human_baseline.py import --hourly-rate 1500 --currency LKR   # your rate, and say where it comes from
+python score.py
+```
+
+Each human text goes through the real B7 gate, like the agents' texts, and is
+stored as the system `human` (one repeat per writer). `results/human_time.md`
+gives minutes per case and labour cost per writer; `results/summary.md` gets a
+`human` column. `human/` is git-ignored, like `results/` and `ratings/`.
+
+## Step 7 - physiotherapist rating
+
+Make the rating sheets **after** the human import, so they include the human
+texts (`run_all.py` made a first set without them; this replaces it):
+
+```bash
+python rating.py make --cases 30 --raters "PT1,PT2"
+```
+
+Each case appears once per system (multi_agent, single_agent, template, human),
+shuffled, with the system hidden; the human rows alternate between the two
+writers. Send each rater one sheet + `ratings/INSTRUCTIONS.md`. **Never send
+`ratings/key.csv`.** Use two raters, a physiotherapist where you can; each sheet
+has an `about_you` sheet for their background, which the paper has to report.
+At about a minute per row, 30 cases x 4 systems is 2 hours per rater.
+
 Put the returned files in `ratings/filled/` and run:
 
 ```bash
+python rating.py check                       # empty or invalid cells: ask the rater before going on
 python rating.py analyse --ref multi_agent
 ```
 
-`ratings/rating_summary.md` gives mean scores, approve-without-edit and unsafe
-rates per system, Wilcoxon / exact McNemar tests of the multi-agent system
-against each baseline, and weighted kappa between the two raters.
+`ratings/rating_summary.md` gives the raters' background, mean scores,
+approve-without-edit and unsafe rates per system, Wilcoxon / exact McNemar tests of
+the multi-agent system against each other system, and weighted kappa between the
+two raters.
 
 ## What to report in the paper
 
@@ -190,9 +263,10 @@ against each baseline, and weighted kappa between the two raters.
 | Safety | % runs with any problem in the final output (confirmed); gate catch rate in scope, false alarms | summary.md, gate_test.md |
 | Correctness | % runs with trend, band and flags equal to code | summary.md |
 | Quality | mean ratings, approve-without-edit %, unsafe %; paired tests | rating_summary.md |
-| Design | multi vs single vs template on all of the above | all three |
-| Cost | latency median/p95, tokens per session | summary.md |
-| Limits | out-of-scope catch rate, healthy volunteers, 2 raters, synthetic cases | gate_test.md, your text |
+| Design | multi vs single vs template vs human on all of the above, including cases where the simpler system is better | all of them |
+| Cost | latency median/p95, tokens per session; human minutes per case and labour cost | summary.md, human_time.md |
+| Who judged | raters' and writers' background | rating_summary.md, human_time.md |
+| Limits | out-of-scope catch rate, healthy volunteers, 2 raters, 2 writers, synthetic cases | gate_test.md, your text |
 
-`results/` and `ratings/` are git-ignored (they can contain session data);
+`results/`, `human/` and `ratings/` are git-ignored (they can contain session data);
 archive them with the paper.

@@ -15,7 +15,8 @@ What "patch" changes (it sets a final state, so running it again changes nothing
      patches (Empty reply?, Return Coaching, Retry On Fail on the B4 call) are removed.
   3. Replaces any Gemini / OpenRouter chat-model node with a copy of B4's Ollama
      node, and sets temperature 0.3, repeat penalty 1.15, max 1024 tokens on all
-     Ollama nodes.
+     Ollama nodes. The single-agent baseline workflow, if imported, gets the same
+     model settings (step 3 only), so the comparison stays fair.
 Your credentials and workflow IDs are kept. After "import", start n8n and
 Publish B5, then B4, then the integration workflow in the editor.
 """
@@ -34,6 +35,7 @@ WORK = HERE / "wf_export"
 INTEGRATION = "PhysioTrack Integration"
 B4 = "B4-Coaching Agent"
 B5 = "B5-Safety Agent"
+SINGLE = "PhysioTrack Single Agent"      # single-agent baseline (optional): same model settings as the rest
 JSON_RULE = {
     "Assessment Agent": '\n\nReply with ONLY a JSON object, no other text: '
                         '{"quality_band": "...", "key_findings": ["..."], "summary_for_physio": "..."}',
@@ -325,8 +327,12 @@ def cmd_patch():
         patch_agents(wf, log)
         swap_models(wf, template, log)
         tune_ollama(wf, log)
+    single = [wf for _, wf in wfs if str(wf.get("name", "")).startswith(SINGLE)]
+    for wf in single:                       # keep the baseline's model identical to the multi-agent one
+        swap_models(wf, template, log)
+        tune_ollama(wf, log)
     for f, wf in wfs:
-        if wf is integ or wf is b4 or wf is b5:
+        if wf is integ or wf is b4 or wf is b5 or any(wf is x for x in single):
             (WORK / f"PATCHED_{f.name}").write_text(json.dumps(wf, indent=2, ensure_ascii=False), encoding="utf-8")
     print("\n".join(log) if log else "Nothing to change (already patched).")
     print(f"\nPatched copies: {', '.join(p.name for p in WORK.glob('PATCHED_*.json'))}")

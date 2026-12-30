@@ -31,10 +31,10 @@ echo "== 3. n8n ${N8N_VERSION}"
 [ -x "$(npm prefix -g)/bin/n8n" ] || npm install -g "n8n@${N8N_VERSION}"
 n8n --version
 
-echo "== 4. Import the 5 workflows the webhook pipeline needs (callback URL -> 127.0.0.1:${CALLBACK_PORT})"
+echo "== 4. Import the 6 workflows the webhook pipelines need (callback URL -> 127.0.0.1:${CALLBACK_PORT})"
 mkdir -p ada/workflows_ada
 for f in "B3-lookup cues.json" "B5-Safety Agent.json" "B7-Final Check.json" \
-         "B4-Coaching Agent_with_Safety Agent.json" "integration_pipeline.json"; do
+         "B4-Coaching Agent_with_Safety Agent.json" "integration_pipeline.json" "single_agent_pipeline.json"; do
   sed "s#http://host.docker.internal:8000#http://127.0.0.1:${CALLBACK_PORT}#g" "../workflows/$f" > "ada/workflows_ada/$f"
   n8n import:workflow --input="ada/workflows_ada/$f"
 done
@@ -46,10 +46,11 @@ callback: {host: 127.0.0.1, port: ${CALLBACK_PORT}, agent_key: ""}
 run: {repeats: 5, timeout_s: 180, pause_s: 4.0, workers: 1}
 systems:
   multi_agent: {type: webhook, url: "http://127.0.0.1:${N8N_PORT}/webhook/session-completed"}
-  # single_agent: {type: webhook, url: "http://127.0.0.1:${N8N_PORT}/webhook/session-completed-single"}
+  single_agent: {type: webhook, url: "http://127.0.0.1:${N8N_PORT}/webhook/session-completed-single"}
   template: {type: template}
 notes:
   multi_agent: "model=?, temperature=?, commit=$(git rev-parse --short HEAD 2>/dev/null || echo ?)"
+  single_agent: "same model and settings as multi_agent, one agent, commit=$(git rev-parse --short HEAD 2>/dev/null || echo ?)"
 YAML
 
 cat <<MSG
@@ -60,6 +61,7 @@ Setup done. Next (once):
   3. Browse to http://localhost:${N8N_PORT}, create the owner account, add your Gemini and
      OpenRouter credentials, attach them to every chat-model node (B4, B5, integration_pipeline),
      set MODEL in 'Prepare B7 input', save, and ACTIVATE 'PhysioTrack Integration - session-completed'.
+     Do the same for 'PhysioTrack Single Agent - session-completed-single' (one chat-model node).
   4. Smoke test (second terminal):  source .venv/bin/activate && python make_cases.py --config config.ada.yaml \\
         && python run_eval.py --config config.ada.yaml --cases "s_*" --repeats 1 && python score.py --config config.ada.yaml
 Then start the long run with tmux or sbatch (see ada/README_ADA.md).
