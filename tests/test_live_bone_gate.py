@@ -1,7 +1,9 @@
 """The live bone-length gate must compare a frame with the recent frames, not with itself."""
 import numpy as np
+import pytest
 
-from demo_cv import AnglePipeline
+pytest.importorskip("mediapipe")      # demo_cv imports MediaPipe; without it, skip instead of stopping the whole run
+from demo_cv import AnglePipeline  # noqa: E402
 
 
 def _frame(forearm=0.25):
