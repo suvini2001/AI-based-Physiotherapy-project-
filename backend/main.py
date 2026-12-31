@@ -40,7 +40,7 @@ from fastapi import BackgroundTasks
 from agents_integration import router as agents_router, ensure_agent_tables, install_patient_coaching_route
 
 from jose import JWTError, jwt
-from sqlalchemy import func
+from sqlalchemy import func, text as sql_text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 from pydantic import BaseModel, Field
@@ -80,7 +80,13 @@ Base.metadata.create_all(bind=engine)
 ensure_prescription_version_columns(engine)   # adds the version columns to older databases
 fix_physio_id_column(engine)                  # physio_patient.physio_id -> string clinician id
 from schema_upgrade import add_missing_columns as _add_missing_columns  # noqa: E402
-_add_missing_columns(engine, Base.metadata)   # new columns on older databases (see schema_upgrade.py)
+_added_columns = _add_missing_columns(engine, Base.metadata)   # new columns on older databases (see schema_upgrade.py)
+if "session_feedback.internal" in _added_columns:
+    # Before this column existed, "Escalate" saved its note as normal feedback, which the
+    # patient could see. Mark those old notes as clinician-only, once.
+    with engine.begin() as _conn:
+        _conn.execute(sql_text("UPDATE session_feedback SET internal = :yes "
+                           "WHERE message LIKE 'Escalated for follow-up%'"), {"yes": True})
 # No assignment backfill at start-up: access comes only from the patient's share
 # code. Re-assigning every clinician who once prescribed would give back access a
 # patient had removed (DELETE /patient/me/physios/{id}) each time the server restarts.
@@ -1271,6 +1277,8 @@ def get_audit_log(
 class FeedbackInput(BaseModel):
     message: str = Field(min_length=1, max_length=1000)
     next_target_reps: int | None = Field(default=None, ge=1, le=50)
+    # internal = a note for clinicians only (an escalation); the patient never sees it
+    internal: bool = False
 
 
 def feedback_response(f: SessionFeedback):
@@ -1280,8 +1288,18 @@ def feedback_response(f: SessionFeedback):
         "physio_id": f.physio_id,
         "message": f.message,
         "next_target_reps": f.next_target_reps,
-        "created_at": f.created_at.isoformat() if f.created_at else None,
+        "internal": bool(f.internal),
+        "created_at": _utc_iso(f.created_at),
     }
+
+
+def _utc_iso(value):
+    """Stored times are UTC without a zone; say so, so browsers show local time correctly."""
+    if value is None:
+        return None
+    if value.tzinfo is None:
+        value = value.replace(tzinfo=timezone.utc)
+    return value.isoformat()
 
 
 @app.get("/api/sessions/{session_id}/feedback")
@@ -1308,6 +1326,8 @@ def add_session_feedback(
     message = data.message.strip()
     if not message:
         raise HTTPException(422, "Feedback cannot be empty")
+    if data.internal and data.next_target_reps is not None:
+        raise HTTPException(422, "An internal note cannot change the prescription")
 
     row = SessionFeedback(
         session_id=session.id,
@@ -1315,6 +1335,7 @@ def add_session_feedback(
         physio_id=physio["id"],
         message=message,
         next_target_reps=data.next_target_reps,
+        internal=data.internal,
     )
     db.add(row)
 
@@ -1332,7 +1353,7 @@ def add_session_feedback(
             prescribed_by=physio["id"],
         )
 
-    db.add(AuditLog(physio_id=physio["id"], action="add_feedback",
+    db.add(AuditLog(physio_id=physio["id"], action="escalate_session" if data.internal else "add_feedback",
                     patient_id=session.patient_id, detail=f"session_id={session.id}"))
     db.commit()
     db.refresh(row)
@@ -1344,9 +1365,10 @@ def patient_my_feedback(
     patient: Patient = Depends(get_current_patient),
     db: Session = Depends(get_db),
 ):
-    """Latest physiotherapist feedback for the logged-in patient."""
+    """Latest physiotherapist feedback for the logged-in patient (internal notes excluded)."""
     f = db.query(SessionFeedback).filter(
-        SessionFeedback.patient_id == patient.id
+        SessionFeedback.patient_id == patient.id,
+        SessionFeedback.internal.is_(False),
     ).order_by(SessionFeedback.id.desc()).first()
     if f is None:
         return {"feedback": None}
@@ -1362,6 +1384,29 @@ def patient_my_feedback(
             } if s else None,
         }
     }
+
+
+
+@app.get("/patient/me/feedback/history")
+def patient_feedback_history(
+    patient: Patient = Depends(get_current_patient),
+    db: Session = Depends(get_db),
+):
+    """All physiotherapist messages to the logged-in patient, newest first (internal notes excluded)."""
+    rows = db.query(SessionFeedback).filter(
+        SessionFeedback.patient_id == patient.id,
+        SessionFeedback.internal.is_(False),
+    ).order_by(SessionFeedback.id.desc()).limit(100).all()
+    ids = {f.session_id for f in rows}
+    sessions = ({s.id: s for s in db.query(SessionModel).filter(SessionModel.id.in_(ids)).all()}
+                if ids else {})
+    out = []
+    for f in rows:
+        s = sessions.get(f.session_id)
+        out.append({**feedback_response(f),
+                    "session": {"date": s.date, "exercise": s.exercise, "total_reps": s.total_reps,
+                                "mean_rom": s.mean_rom} if s else None})
+    return {"feedback": out}
 
 
 @app.get("/api/patients/{patient_id}/fault-counts")

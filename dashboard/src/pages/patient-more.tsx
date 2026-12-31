@@ -275,6 +275,9 @@ export function PatientMessagesPage() {
                     )}
                   </div>
                   <p className="mt-4 text-[1.0625rem] leading-8">{m.message}</p>
+                  {m.nextTargetReps ? (
+                    <p className="mt-2 font-medium">Next time: {m.nextTargetReps} reps</p>
+                  ) : null}
                   {!m.read ? (
                     <div className="mt-4 flex justify-end">
                       <Button variant="secondary" onClick={() => void acknowledge(m.id)}>

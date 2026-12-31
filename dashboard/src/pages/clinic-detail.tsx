@@ -592,9 +592,18 @@ export function ClinicPatientDetail({ patientId }: { patientId: string }) {
                             <p className="text-sm font-semibold">
                               {m.physioName} · {formatDate(m.createdAt)}
                             </p>
-                            <StatusBadge tone="good" label="Approved · visible to patient" />
+                            {m.internal ? (
+                              <StatusBadge tone="warning" label="Internal · not sent to patient" />
+                            ) : (
+                              <StatusBadge tone="good" label="Visible to patient" />
+                            )}
                           </div>
                           <p className="mt-3 leading-7">{m.message}</p>
+                          {m.nextTargetReps ? (
+                            <p className="mt-2 text-sm text-muted-foreground">
+                              Next time: {m.nextTargetReps} reps
+                            </p>
+                          ) : null}
                         </section>
                       ))}
                     </div>
