@@ -64,6 +64,11 @@ def decode_frame(encoded):
     return frame
 
 
+POSE_WARN_S = 0.5    # while counting, warn about a lost pose only after this long
+POSE_WARNINGS = ('Pose not visible. Keep the selected arm and upper body in view.',
+                 'Face the camera with shoulders and hips visible.')
+
+
 class ResearchSession:
     def __init__(self, exercise, side, target_reps):
         import numpy as np
@@ -121,6 +126,7 @@ class ResearchSession:
         self.last_clean = None
         self.attempt_seq = 0
         self.attempt_msg = None
+        self.rep_feedback = ''           # advice about the last rep ("bend further"), kept across tracking blips
         self.source = {
             'pipeline': 'research_pipeline', 'variant': variant, 'side': side,
             'research_sha256': hashlib.sha256((ROOT / 'demo_cv.py').read_bytes()).hexdigest(),
@@ -139,10 +145,12 @@ class ResearchSession:
             self.feedback = f"Repetition counted at {rep['completion_pct']}% of your range. " + (faults or 'Try to go a little further.')
         else:
             self.feedback = faults or 'Repetition counted.'
+        self.rep_feedback = self.feedback
 
     def on_incomplete(self, attempt):
         from assessment.rules import ROM_FAULT
         self.feedback = ROM_FAULT.get(attempt.get('reason'), 'Incomplete movement; not counted.')
+        self.rep_feedback = self.feedback
         self.attempt_seq += 1
         self.attempt_msg = self.feedback
 
@@ -163,15 +171,24 @@ class ResearchSession:
         clean, angle = self.pipe.step(norm, world, fps=max(3.0, min(30.0, 1 / delta)))
         self.last_clean = clean
         self.frames += 1
+        # While counting, a pose lost for a frame or two (a fast wrist, a flicker) must not wipe the
+        # advice about the last rep: it was replaced within ~0.1 s and never came back, so the patient
+        # never saw "bend further". Warn only after POSE_WARN_S without the arm; restore the advice after.
+        blip = (self.phase == 'COUNT' and self.last_visible_time is not None
+                and timestamp - self.last_visible_time <= POSE_WARN_S)
         if not present or angle is None or not math.isfinite(angle):
             angle = None
-            self.feedback = 'Pose not visible. Keep the selected arm and upper body in view.'
+            if not blip:
+                self.feedback = 'Pose not visible. Keep the selected arm and upper body in view.'
         elif self.exercise == 'shoulder_abduction' and front_view_status(clean, SIZE) != 'ok':
             angle = None
-            self.feedback = 'Face the camera with shoulders and hips visible.'
+            if not blip:
+                self.feedback = 'Face the camera with shoulders and hips visible.'
         else:
             self.valid_frames += 1
             self.last_visible_time = timestamp
+            if self.phase == 'COUNT' and self.feedback in POSE_WARNINGS:
+                self.feedback = self.rep_feedback
         if timestamp < 3:
             self.phase = 'READY'
             if angle is not None:
