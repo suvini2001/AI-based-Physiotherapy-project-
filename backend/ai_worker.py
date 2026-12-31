@@ -149,7 +149,16 @@ class ResearchSession:
 
     def on_incomplete(self, attempt):
         from assessment.rules import ROM_FAULT
-        self.feedback = ROM_FAULT.get(attempt.get('reason'), 'Incomplete movement; not counted.')
+        reason = attempt.get('reason')
+        if reason == 'too_fast':
+            self.feedback = 'Moving too fast — slow down and control the movement (not counted)'
+        else:
+            self.feedback = ROM_FAULT.get(reason, 'Incomplete movement; not counted.')
+        if reason in ('extend', 'lower') and self.last_rep is not None:
+            # the previous rep never got back to rest: record it where the clinician sees it
+            fault = ROM_FAULT[reason]
+            if fault not in self.last_rep.setdefault('faults', []):
+                self.last_rep['faults'].append(fault)
         self.rep_feedback = self.feedback
         self.attempt_seq += 1
         self.attempt_msg = self.feedback

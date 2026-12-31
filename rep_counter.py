@@ -32,6 +32,7 @@ REST_PERCENTILE = 20     # low percentile: ignores the start of a slow movement 
 MAX_REP_S = 30.0         # a "rep" longer than this is abandoned, not counted
 SMOOTH_N = 3             # median of the last N angles: one bad frame cannot start or end a rep
 FULL_REP = 0.85          # completion at or above this counts as a full-range rep
+FAST_MIN_SHARE = 0.5     # a too-quick movement this big (share of the range) is reported, not ignored
 
 
 class CycleRepCounter:
@@ -42,7 +43,10 @@ class CycleRepCounter:
         # Elbow flexion makes the angle smaller; shoulder abduction makes it larger.
         self._sign = -1.0 if exercise == 'elbow' else 1.0
         self.rep_callback = rep_callback
-        self.attempt_callback = attempt_callback   # kept for interface; partial reps are counted
+        # Partial reps are counted (rep_callback). attempt_callback reports what is not counted or
+        # needs advice: reason 'too_fast' (a real movement too quick to count) and 'extend'/'lower'
+        # (the next rep started before the arm got back to its resting position).
+        self.attempt_callback = attempt_callback
         self.state = 'IDLE'
         self.rep_count = 0
         self.reps = []
@@ -107,13 +111,18 @@ class CycleRepCounter:
                 self.state = 'MOVING'
                 self._rep = self._idle[start_i:]
                 self._rep_base, self._rep_start = base, self._idle[start_i][0]
+                self._check_returned(base, timestamp_s)
                 self._peak = max(s[1] for s in self._rep)
+                self._valley_i = None
                 self._idle = []
             return self.state, False
 
         # MOVING
         self._rep.append(sample)
-        self._peak = max(self._peak, e)
+        if e >= self._peak:
+            self._peak, self._valley_i = e, None
+        elif self._valley_i is None or e < self._rep[self._valley_i][1]:
+            self._valley_i = len(self._rep) - 1          # lowest point since the peak
         if timestamp_s - self._rep_start > MAX_REP_S:
             self._reset(sample)
             return self.state, False
@@ -122,18 +131,51 @@ class CycleRepCounter:
             counted = self._finish(timestamp_s)
             self._reset(sample)
             return self.state, counted
+        # Turned back part-way, then went again without getting back to rest: the patient started
+        # the next rep early. Count this one, say why it was cut short, start the next from the turn.
+        if self._valley_i is not None:
+            valley = self._rep[self._valley_i]
+            if self._peak - valley[1] >= leave and e - valley[1] >= leave:
+                next_rep = self._rep[self._valley_i:]
+                self._rep = self._rep[:self._valley_i + 1]
+                counted = self._finish(valley[0])
+                if counted:
+                    self._check_returned(valley[1], timestamp_s)
+                self.state, self._rep, self._valley_i = 'MOVING', next_rep, None
+                self._rep_base, self._rep_start = valley[1], valley[0]
+                self._peak = max(s[1] for s in next_rep)
+                return self.state, counted
         return self.state, False
 
     def _reset(self, sample):
         self.state = 'IDLE'
         self._rep = []
+        self._valley_i = None
         self._rep_start = None
         self._peak = 0.0
         self._idle = [sample]
 
+    def _attempt(self, reason, timestamp_s, **extra):
+        if self.attempt_callback:
+            self.attempt_callback({'reason': reason, 'timestamp': round(timestamp_s, 2), **extra})
+
+    def _check_returned(self, base, timestamp_s):
+        """A new rep starting from a position short of the calibrated rest means the last rep
+        never got back (did not straighten the elbow / lower the arm): advise, and note it on that rep."""
+        if not self.reps or base <= self.range_tolerance():
+            return
+        reason = 'extend' if self.EXERCISE == 'elbow_flexion' else 'lower'
+        last = self.reps[-1]
+        if reason not in last.get('return_faults', []):
+            last.setdefault('return_faults', []).append(reason)
+        self._attempt(reason, timestamp_s, short_of_rest_deg=round(base, 1))
+
     def _finish(self, timestamp_s):
         duration = timestamp_s - self._rep_start
         if duration < MIN_REP_S:
+            # Too quick to count. A real movement gets a reason; small jerks stay silent.
+            if self._peak >= FAST_MIN_SHARE * self.full_range():
+                self._attempt('too_fast', timestamp_s, duration_s=round(duration, 2))
             return False
         angles = [s[2] for s in self._rep]
         rng = self.full_range()

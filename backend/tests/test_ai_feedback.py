@@ -104,3 +104,24 @@ def test_tracking_lost_still_ends_the_session(session):
     for _ in range(int(2 * FPS)):                           # 2 s without the arm
         out = frame(session, visible=False)
     assert out['phase'] == 'TRACKING_LOST'
+
+
+def test_too_fast_message_reaches_the_patient(session):
+    do_rep(session, 1.0)
+    n = int(0.7 * FPS)
+    for a in 160 - 110 * (1 - np.cos(np.linspace(0, 2 * np.pi, n))) / 2:
+        out = frame(session, float(a))
+    for _ in range(int(FPS)):
+        out = frame(session, 160.0)
+    assert out['rep_count'] == 1 and 'too fast' in out['feedback']
+
+
+def test_not_straightening_is_shown_and_saved_on_the_rep(session):
+    do_rep(session, 1.0)
+    for a in list(np.linspace(160, 50, 12)) + list(np.linspace(50, 125, 12)) + [125.0] * 4:
+        frame(session, float(a))                            # bends, then stops with the elbow still bent
+    shown = []
+    for a in np.linspace(125, 60, 8):                       # and starts the next bend from there
+        shown.append(frame(session, float(a))['feedback'])
+    assert any('straighten your arm fully' in m for m in shown)
+    assert 'Incomplete extension — straighten your arm fully between reps' in session.last_rep['faults']
