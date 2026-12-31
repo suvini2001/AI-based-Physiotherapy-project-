@@ -2,6 +2,7 @@
 import datetime
 
 from sqlalchemy import (
+    Boolean,
     Column,
     Integer,
     String,
@@ -9,6 +10,7 @@ from sqlalchemy import (
     Text,
     ForeignKey,
     DateTime,
+    text,
 )
 
 from sqlalchemy.orm import relationship
@@ -442,8 +444,9 @@ class AuditLog(Base):
 
 class SessionFeedback(Base):
     """A physiotherapist's note on one session, shown to the patient
-    the next time they log in. next_target_reps (optional) also creates
-    a new prescription so the patient's next session uses that target."""
+    the next time they log in, unless it is internal (clinicians only).
+    next_target_reps (optional) also creates a new prescription so the
+    patient's next session uses that target."""
     __tablename__ = "session_feedback"
 
     id = Column(Integer, primary_key=True, index=True)
@@ -452,6 +455,8 @@ class SessionFeedback(Base):
     physio_id = Column(String(20), nullable=False)
     message = Column(Text, nullable=False)
     next_target_reps = Column(Integer, nullable=True)
+    # True = a note for clinicians only (e.g. an escalation). Never shown to the patient.
+    internal = Column(Boolean, nullable=False, default=False, server_default=text("false"))
     created_at = Column(DateTime, default=datetime.datetime.utcnow, nullable=False)
 
 

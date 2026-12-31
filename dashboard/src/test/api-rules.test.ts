@@ -248,24 +248,65 @@ describe("clinic data", () => {
       edited_message: "Well done today.",
     });
   });
+
+  it("sends an escalation as an internal note, never as a message to the patient", async () => {
+    await asClinician();
+    routes["GET /api/sessions/42"] = () => ({
+      id: 42,
+      patient_id: 3,
+      exercise: "elbow_flexion",
+      total_reps: 1,
+      mean_rom: 100,
+      mean_quality: 80,
+      date: "2026-12-10",
+    });
+    routes["GET /api/sessions/42/reps"] = () => [];
+    routes["GET /api/sessions/42/insights"] = () => ({
+      id: 9,
+      session_id: 42,
+      coaching_status: "pending_review",
+    });
+    routes["POST /api/sessions/42/feedback"] = () => reply(201, { id: 1 });
+    await updateCoaching("42", "escalated", "", "Pain reported").catch(() => undefined);
+    const note = calls.find((c) => c.path === "/api/sessions/42/feedback");
+    expect(JSON.parse(String(note?.init.body))).toEqual({
+      message: "Escalated for follow-up: Pain reported",
+      internal: true,
+    });
+  });
 });
 
 describe("patient side", () => {
   it("shows only approved coaching and the physiotherapist's feedback", async () => {
     await asPatient();
     routes["GET /patient/me/coaching"] = () => ({ message: "Well done today.", session_id: 42 });
-    routes["GET /patient/me/feedback"] = () => ({
-      feedback: {
-        id: 5,
-        session_id: 41,
-        physio_id: "DR001",
-        message: "Try 12 reps.",
-        next_target_reps: 12,
-        created_at: "2026-12-09",
-      },
+    routes["GET /patient/me/feedback/history"] = () => ({
+      feedback: [
+        {
+          id: 6,
+          session_id: 41,
+          physio_id: "DR001",
+          message: "Try 12 reps.",
+          next_target_reps: 12,
+          created_at: "2026-12-09T10:00:00+00:00",
+        },
+        {
+          id: 4,
+          session_id: 40,
+          physio_id: "DR001",
+          message: "Good first session.",
+          next_target_reps: null,
+          created_at: "2026-12-08T10:00:00+00:00",
+        },
+      ],
     });
     const messages = await getPatientMessages("7");
-    expect(messages.map((m) => m.message)).toEqual(["Try 12 reps.", "Well done today."]);
+    expect(messages.map((m) => m.message)).toEqual([
+      "Try 12 reps.",
+      "Good first session.",
+      "Well done today.",
+    ]);
+    expect(messages[0]?.nextTargetReps).toBe(12);
   });
 
   it("shows results after the exercise and saves only when the patient presses Save", async () => {

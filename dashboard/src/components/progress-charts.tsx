@@ -13,6 +13,7 @@ import {
   YAxis,
 } from "recharts";
 import type { Session } from "@/api";
+import { localDayKey } from "@/components/mini-charts";
 
 const axisTick = { fill: "var(--color-muted-foreground)", fontSize: 12 };
 const tooltipStyle = {
@@ -178,17 +179,19 @@ export function ProgressCharts({
 }
 
 export function ExerciseCalendar({ sessions }: { sessions: Session[] }) {
+  // Days are the patient's own local days (a 2 a.m. session belongs to that morning, not to
+  // the day before in UTC).
   const dates = new Map<string, number>();
-  sessions.forEach((s) =>
-    dates.set(s.date.slice(0, 10), (dates.get(s.date.slice(0, 10)) ?? 0) + 1),
-  );
-  const today = new Date();
-  const days = Array.from({ length: 28 }, (_, i) => {
-    const d = new Date(today);
-    d.setDate(d.getDate() - 27 + i);
-    return d;
+  sessions.forEach((s) => {
+    const key = localDayKey(s.date);
+    dates.set(key, (dates.get(key) ?? 0) + 1);
   });
-  const active = days.filter((d) => dates.has(d.toISOString().slice(0, 10))).length;
+  const today = new Date();
+  const days = Array.from(
+    { length: 28 },
+    (_, i) => new Date(today.getFullYear(), today.getMonth(), today.getDate() - 27 + i),
+  );
+  const active = days.filter((d) => dates.has(localDayKey(d))).length;
   return (
     <section className="card-surface p-5 sm:p-6" aria-labelledby="calendar-title">
       <h2
@@ -204,7 +207,7 @@ export function ExerciseCalendar({ sessions }: { sessions: Session[] }) {
       </p>
       <div className="mt-5 grid grid-cols-7 gap-1.5 sm:gap-2" role="list">
         {days.map((d) => {
-          const key = d.toISOString().slice(0, 10);
+          const key = localDayKey(d);
           const count = dates.get(key) ?? 0;
           const label = `${d.toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" })}: ${count ? `${count} session${count > 1 ? "s" : ""}` : "no session"}`;
           return (

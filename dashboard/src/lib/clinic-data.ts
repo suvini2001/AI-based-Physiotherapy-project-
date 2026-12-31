@@ -32,11 +32,14 @@ export async function loadPatientSummaries(): Promise<PatientSummary[]> {
         history.length < 3
           ? "insufficient_history"
           : (latest?.insights.progress.trend ?? "insufficient_history");
-      const attention = latest?.insights.review.needsPhysioAttention
-        ? "ROM down 3 sessions in a row"
-        : daysAgo !== null && daysAgo >= 7
-          ? "No session in 7 days"
-          : null;
+      const flagged = Boolean(latest?.insights.review.needsPhysioAttention);
+      const attention = patient.escalated
+        ? "Escalated for follow-up"
+        : flagged
+          ? "ROM down 3 sessions in a row"
+          : daysAgo !== null && daysAgo >= 7
+            ? "No session in 7 days"
+            : null;
       return {
         patient,
         sessions: history,
@@ -44,7 +47,7 @@ export async function loadPatientSummaries(): Promise<PatientSummary[]> {
         latest,
         trend,
         attention,
-        urgency: latest?.insights.review.needsPhysioAttention ? 3 : attention ? 2 : 0,
+        urgency: patient.escalated ? 4 : flagged ? 3 : attention ? 2 : 0,
         adherence:
           prescription && history.length
             ? Math.min(

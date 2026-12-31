@@ -7,8 +7,11 @@ import { cn } from "@/lib/utils";
  * enough data it says so instead of drawing a placeholder line.
  */
 
-/** Local calendar-day key (YYYY-MM-DD) — never UTC, so "today" matches the viewer. */
+/** Local calendar-day key (YYYY-MM-DD) — never UTC, so "today" matches the viewer.
+ * A plain date ("2026-12-10") is already a calendar day and is kept as it is; a full
+ * timestamp is converted to the viewer's own day. */
 export function localDayKey(input: string | Date) {
+  if (typeof input === "string" && /^\d{4}-\d{2}-\d{2}$/.test(input)) return input;
   const d = typeof input === "string" ? new Date(input) : input;
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 }

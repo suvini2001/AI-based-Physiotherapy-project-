@@ -9,6 +9,7 @@ import {
   Eye,
   EyeOff,
   Pencil,
+  Send,
   ShieldCheck,
   UserRoundCheck,
   X,
@@ -30,6 +31,7 @@ import {
   getPreviousSession,
   getSession,
   logAudit,
+  sendSessionFeedback,
   updateCoaching,
   type Session,
 } from "@/api";
@@ -95,6 +97,10 @@ function ReviewContent({
   const [reason, setReason] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [note, setNote] = useState("");
+  const [nextReps, setNextReps] = useState("");
+  const [noteError, setNoteError] = useState("");
+  const [sending, setSending] = useState(false);
   const rep = session.reps.find((r) => r.repNumber === selected) ?? session.reps[0];
   const priorRep = previous?.reps.find((r) => r.repNumber === selected);
   const chart =
@@ -128,6 +134,39 @@ function ReviewContent({
       toast.error(r instanceof Error ? r.message : "Could not update review");
     } finally {
       setBusy(false);
+    }
+  };
+  const sendNote = async () => {
+    const text = note.trim();
+    const reps = nextReps.trim() === "" ? null : Number(nextReps);
+    if (!text) {
+      setNoteError("Write a message before sending.");
+      return;
+    }
+    if (text.length > 1000) {
+      setNoteError("Keep the message under 1000 characters.");
+      return;
+    }
+    if (reps !== null && (!Number.isInteger(reps) || reps < 1 || reps > 50)) {
+      setNoteError("Next target must be a whole number from 1 to 50, or left empty.");
+      return;
+    }
+    setNoteError("");
+    setSending(true);
+    try {
+      await sendSessionFeedback(session.id, text, reps);
+      toast.success(
+        reps
+          ? `Sent. ${patientName}’s target is now ${reps} reps.`
+          : `Sent to ${patientName}’s Messages.`,
+      );
+      setNote("");
+      setNextReps("");
+      refresh();
+    } catch (r) {
+      toast.error(r instanceof Error ? r.message : "Could not send the message");
+    } finally {
+      setSending(false);
     }
   };
   const insights = session.insights;
@@ -494,8 +533,9 @@ function ReviewContent({
                 hidden; a reason is recorded in the audit log.
               </li>
               <li>
-                <strong className="font-semibold text-foreground">Escalate</strong> — flags the
-                session for attention; the draft stays hidden.
+                <strong className="font-semibold text-foreground">Escalate</strong> — flags{" "}
+                {patientName} for attention and leaves a note for clinicians only. The patient is
+                not told.
               </li>
             </ul>
             {error ? (
@@ -536,6 +576,55 @@ function ReviewContent({
                 Escalate for attention
               </Button>
             </div>
+          </ReviewSection>
+
+          <ReviewSection n={8} title="Write your own feedback" source="clinician">
+            <p className="mb-4 text-sm leading-6 text-muted-foreground">
+              Works with or without the AI draft. The message goes straight to {patientName}’s
+              Messages.
+            </p>
+            <label htmlFor="own-feedback" className={labelStyles}>
+              Message to {patientName}
+            </label>
+            <textarea
+              id="own-feedback"
+              className={cn(inputStyles, "min-h-28")}
+              value={note}
+              maxLength={1000}
+              onChange={(e) => setNote(e.target.value)}
+              aria-invalid={Boolean(noteError)}
+              aria-describedby={noteError ? "own-feedback-error" : undefined}
+            />
+            <label htmlFor="next-reps" className={cn(labelStyles, "mt-4")}>
+              Next time, reps (optional)
+            </label>
+            <input
+              id="next-reps"
+              type="number"
+              inputMode="numeric"
+              min={1}
+              max={50}
+              className={cn(inputStyles, "max-w-32")}
+              value={nextReps}
+              onChange={(e) => setNextReps(e.target.value)}
+              aria-describedby="next-reps-help"
+            />
+            <p id="next-reps-help" className="mt-1.5 text-sm text-muted-foreground">
+              If filled in, this becomes the new target in {patientName}’s prescription.
+            </p>
+            {noteError ? (
+              <p
+                id="own-feedback-error"
+                role="alert"
+                className="mt-3 rounded-lg bg-danger-soft p-3 text-sm font-medium text-danger"
+              >
+                {noteError}
+              </p>
+            ) : null}
+            <Button className="mt-4" loading={sending} onClick={() => void sendNote()}>
+              <Send />
+              Send to patient
+            </Button>
           </ReviewSection>
         </div>
       </div>

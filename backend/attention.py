@@ -12,6 +12,7 @@ Rules (any one is enough):
   low_adherence            under 60% of the last 30 days' sessions met the target reps
   rom_declining            last session's ROM is more than 15% below the mean of the 5 before
   flagged_by_review        the AI review of the latest session asked for a clinician
+  escalated_by_clinician   a clinician escalated one of the patient's sessions in the last 30 days
 
 "Last synced" is the newest of: a device logging in (it does that each time it
 comes online to upload) and the newest stored session. It tells the doctor
@@ -21,12 +22,12 @@ from datetime import datetime, timedelta, timezone
 
 from sqlalchemy import func
 
-from models import Device, Prescription, Session as SessionModel
+from models import Device, Prescription, Session as SessionModel, SessionFeedback
 
 DEFAULT_TARGET_REPS = 10
 
 # Lower number = shown higher in the patient list.
-REASON_ORDER = ["flagged_by_review", "rom_declining", "no_session_in_7_days",
+REASON_ORDER = ["escalated_by_clinician", "flagged_by_review", "rom_declining", "no_session_in_7_days",
                 "low_adherence", "no_sessions_in_30_days"]
 
 
@@ -67,6 +68,17 @@ def _latest_review_flag(db, session_id):
     return bool(row and row.needs_attention)
 
 
+def escalated_recently(db, patient_id: int, today=None) -> bool:
+    """A clinician escalated (an internal note on) one of this patient's sessions in the last 30 days."""
+    today = today or _today()
+    since = datetime.combine(today - timedelta(days=30), datetime.min.time())
+    return db.query(SessionFeedback.id).filter(
+        SessionFeedback.patient_id == patient_id,
+        SessionFeedback.internal.is_(True),
+        SessionFeedback.created_at >= since,
+    ).first() is not None
+
+
 def evaluate(db, patient_id: int, today=None) -> dict:
     today = today or _today()
     since_30 = (today - timedelta(days=30)).isoformat()
@@ -103,6 +115,8 @@ def evaluate(db, patient_id: int, today=None) -> dict:
 
     if sessions and _latest_review_flag(db, sessions[0].id):
         reasons.append("flagged_by_review")
+    if escalated_recently(db, patient_id, today):
+        reasons.insert(0, "escalated_by_clinician")
 
     return {
         "needs_attention": bool(reasons),

@@ -225,8 +225,14 @@ interface RawFeedback {
   physio_id: string;
   message: string;
   next_target_reps: number | null;
+  internal?: boolean;
   created_at: string | null;
+  session?: { date: string; exercise: string; total_reps: number; mean_rom: number | null } | null;
 }
+
+/** Newest first. Times are compared as instants, so "…Z" and "…+05:30" sort correctly. */
+const newestFirst = (a: PatientMessage, b: PatientMessage): number =>
+  (Date.parse(b.createdAt) || 0) - (Date.parse(a.createdAt) || 0);
 
 // ---------------------------------------------------------------------------
 // Converters
@@ -266,6 +272,7 @@ function toPatient(row: RawPatientRow | RawPatientMe, me = ""): Patient {
     language: readSettings(String(row.id)).language,
   };
   if (row.patient_id) patient.code = row.patient_id;
+  if (full.attention_reasons?.includes("escalated_by_clinician")) patient.escalated = true;
   return patient;
 }
 
@@ -1013,11 +1020,12 @@ export async function discardDraftSession(): Promise<void> {
 // ---------------------------------------------------------------------------
 export async function getPatientMessages(patientId: string): Promise<PatientMessage[]> {
   if (currentRole() === "clinic") return clinicianViewOfMessages(patientId);
-  const [coaching, feedback] = await Promise.all([
+  const [coaching, history] = await Promise.all([
     request<{ message: string | null; session_id?: number }>("/patient/me/coaching", {
       role: "patient",
     }),
-    request<{ feedback: RawFeedback | null }>("/patient/me/feedback", { role: "patient" }),
+    // Every message the physiotherapist has written (escalation notes are never included)
+    request<{ feedback: RawFeedback[] }>("/patient/me/feedback/history", { role: "patient" }),
   ]);
   const read = new Set(readJson<string[]>(local(), `${READ_KEY}.${patientId}`, []));
   const messages: PatientMessage[] = [];
@@ -1033,8 +1041,8 @@ export async function getPatientMessages(patientId: string): Promise<PatientMess
       read: read.has(id),
     });
   }
-  if (feedback.feedback) {
-    const f = feedback.feedback;
+  for (const f of history.feedback ?? []) {
+    if (f.internal) continue;
     const id = `feedback-${f.id}`;
     messages.push({
       id,
@@ -1044,9 +1052,10 @@ export async function getPatientMessages(patientId: string): Promise<PatientMess
       message: f.message,
       createdAt: f.created_at ?? "",
       read: read.has(id),
+      nextTargetReps: f.next_target_reps,
     });
   }
-  return messages.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  return messages.sort(newestFirst);
 }
 
 /** What the patient has been sent, seen from the clinician's side: every written
@@ -1071,6 +1080,8 @@ async function clinicianViewOfMessages(patientId: string): Promise<PatientMessag
         message: f.message,
         createdAt: f.created_at ?? session.date,
         read: true,
+        internal: Boolean(f.internal),
+        nextTargetReps: f.next_target_reps,
       }));
       if (insights?.insightId && insights.coaching.status === "approved") {
         out.push({
@@ -1086,7 +1097,20 @@ async function clinicianViewOfMessages(patientId: string): Promise<PatientMessag
       return out;
     }),
   );
-  return perSession.flat().sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  return perSession.flat().sort(newestFirst);
+}
+
+/** A clinician's own written feedback on a session, sent to the patient. A next target,
+ * if given, also becomes the patient's new prescription on the server. */
+export async function sendSessionFeedback(
+  sessionId: string,
+  message: string,
+  nextTargetReps: number | null = null,
+): Promise<void> {
+  await request(`/api/sessions/${encodeURIComponent(sessionId)}/feedback`, {
+    body: { message, next_target_reps: nextTargetReps },
+    role: "clinic",
+  });
 }
 
 export async function markMessageRead(patientId: string, messageId: string): Promise<void> {
@@ -1104,9 +1128,10 @@ export async function updateCoaching(
 ): Promise<Session> {
   const insights = await getInsights(sessionId);
   if (action === "escalated") {
-    // No escalation endpoint on the server: keep it as clinician feedback on the session.
+    // An internal note: clinicians see it and the patient is flagged for attention,
+    // but it is never sent to the patient.
     await request(`/api/sessions/${encodeURIComponent(sessionId)}/feedback`, {
-      body: { message: `Escalated for follow-up${reason ? `: ${reason}` : ""}` },
+      body: { message: `Escalated for follow-up${reason ? `: ${reason}` : ""}`, internal: true },
       role: "clinic",
     });
     return getSession(sessionId);

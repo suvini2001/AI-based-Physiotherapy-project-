@@ -23,6 +23,8 @@ export interface Patient {
   language: Language;
   /** Sign-in ID such as PT123456 (Patient.id is the server's numeric id as text). */
   code?: string;
+  /** A clinician escalated one of this patient's sessions in the last 30 days. */
+  escalated?: boolean;
 }
 
 export interface Physio {
@@ -131,6 +133,10 @@ export interface PatientMessage {
   message: string;
   createdAt: string;
   read: boolean;
+  /** A note for clinicians only (an escalation). The patient never receives these. */
+  internal?: boolean;
+  /** "Next time, N reps" sent with the message, if any. */
+  nextTargetReps?: number | null;
 }
 
 export interface MockDatabase {
