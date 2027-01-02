@@ -87,6 +87,8 @@ export interface Session {
   meanQuality: number;
   reps: Rep[];
   insights: AgentInsights;
+  /** What the clinician has done with the session (from the server's session list). */
+  reviewState?: "pending" | "approved" | "feedback_sent" | "rejected" | "escalated";
 }
 
 export interface SessionFeedback {

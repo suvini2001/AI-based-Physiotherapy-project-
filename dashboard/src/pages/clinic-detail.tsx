@@ -1,3 +1,4 @@
+import { isPendingReview, REVIEW_LABELS, reviewStateOf } from "@/lib/review-state";
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import {
@@ -151,7 +152,7 @@ export function ClinicPatientDetail({ patientId }: { patientId: string }) {
         {({ patient, sessions, history, messages }) => {
           const prescription = history[0];
           const latest = sessions[0];
-          const pending = sessions.filter((s) => s.insights.coaching.status === "pending_review");
+          const pending = sessions.filter(isPendingReview);
           const activeFaults = (
             Object.keys(FAULT_LABELS) as Array<keyof typeof FAULT_LABELS>
           ).filter((fault) => sessions.some((s) => s.reps.some((r) => r.faults.includes(fault))));
@@ -650,20 +651,8 @@ function SessionsTable({ sessions }: { sessions: Awaited<ReturnType<typeof getPa
               </td>
               <td className="px-5 py-3">
                 <StatusBadge
-                  tone={
-                    s.insights.coaching.status === "approved"
-                      ? "good"
-                      : s.insights.coaching.status === "rejected"
-                        ? "neutral"
-                        : "warning"
-                  }
-                  label={
-                    s.insights.coaching.status === "approved"
-                      ? "Approved"
-                      : s.insights.coaching.status === "rejected"
-                        ? "Rejected"
-                        : "Pending review"
-                  }
+                  tone={REVIEW_LABELS[reviewStateOf(s)].tone}
+                  label={REVIEW_LABELS[reviewStateOf(s)].label}
                 />
               </td>
               <td className="px-5 py-2 text-right">
