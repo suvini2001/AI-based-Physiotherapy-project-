@@ -1,3 +1,4 @@
+import { isPendingReview } from "@/lib/review-state";
 import { useRef, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import {
@@ -70,7 +71,7 @@ export function ClinicDashboardPage() {
             .sort((a, b) => b.urgency - a.urgency);
           const sessions = summaries.flatMap((s) => s.sessions);
           const pending = sessions
-            .filter((s) => s.insights.coaching.status === "pending_review")
+            .filter(isPendingReview)
             .sort((a, b) => b.date.localeCompare(a.date));
           const approved = sessions.filter((s) => s.insights.coaching.status === "approved").length;
           const rejected = sessions.filter((s) => s.insights.coaching.status === "rejected").length;

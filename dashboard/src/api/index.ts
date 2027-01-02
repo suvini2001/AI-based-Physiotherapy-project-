@@ -195,6 +195,8 @@ interface RawSessionRow {
   mean_quality: number | null;
   date: string;
   practice?: boolean;
+  review_state?: Session["reviewState"];
+  needs_attention?: boolean;
 }
 interface RawRep {
   rep_number: number;
@@ -373,6 +375,8 @@ function toSession(
   insights?: AgentInsights,
 ): Session {
   const id = String(row.id);
+  const base = insights ?? noInsights(id);
+  const state = row.review_state;
   return {
     id,
     patientId,
@@ -382,7 +386,24 @@ function toSession(
     meanRom: round(row.mean_rom),
     meanQuality: pct(row.mean_quality),
     reps,
-    insights: insights ?? noInsights(id),
+    // The list carries the review outcome and the AI risk flag, so lists and counts are
+    // right without loading every session's full insights.
+    insights: insights
+      ? base
+      : {
+          ...base,
+          review: { ...base.review, needsPhysioAttention: Boolean(row.needs_attention) },
+          coaching: {
+            ...base.coaching,
+            status:
+              state === "approved"
+                ? "approved"
+                : state === "rejected"
+                  ? "rejected"
+                  : "pending_review",
+          },
+        },
+    ...(state ? { reviewState: state } : {}),
   };
 }
 

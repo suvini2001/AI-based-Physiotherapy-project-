@@ -37,7 +37,9 @@ from fastapi.security import (
 )
 
 from fastapi import BackgroundTasks
-from agents_integration import router as agents_router, ensure_agent_tables, install_patient_coaching_route
+from agents_integration import (
+    AgentInsight, router as agents_router, ensure_agent_tables, install_patient_coaching_route,
+)
 
 from jose import JWTError, jwt
 from sqlalchemy import func, text as sql_text
@@ -915,10 +917,34 @@ def get_sessions(
     ).all()
 
     feedback_counts = {}
-    for (sid,) in db.query(SessionFeedback.session_id).filter(
+    sent, escalated = set(), set()
+    for sid, internal in db.query(SessionFeedback.session_id, SessionFeedback.internal).filter(
         SessionFeedback.patient_id == patient_id
     ).all():
         feedback_counts[sid] = feedback_counts.get(sid, 0) + 1
+        (escalated if internal else sent).add(sid)
+
+    # Latest AI insight per session (a session can be re-analysed; the newest row counts)
+    insights = {}
+    ids = [x.id for x in sessions]
+    if ids:
+        for row in db.query(AgentInsight).filter(
+            AgentInsight.session_id.in_(ids)
+        ).order_by(AgentInsight.id).all():
+            insights[row.session_id] = row
+
+    def review_state(sid):
+        """What the clinician has done with this session. The review queue shows only 'pending'."""
+        if sid in escalated:
+            return "escalated"
+        if sid in sent:
+            return "feedback_sent"
+        status = getattr(insights.get(sid), "coaching_status", None)
+        if status == "approved":
+            return "approved"
+        if status == "needs_physio_rewrite":
+            return "rejected"
+        return "pending"
 
     return [
         {
@@ -929,6 +955,8 @@ def get_sessions(
             "mean_quality": s.mean_quality,
             "date": s.date,
             "feedback_count": feedback_counts.get(s.id, 0),
+            "review_state": review_state(s.id),
+            "needs_attention": bool(getattr(insights.get(s.id), "needs_attention", False)),
             **measurement_provenance(s),
         }
         for s in sessions

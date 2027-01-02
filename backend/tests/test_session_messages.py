@@ -72,3 +72,38 @@ def test_other_clinicians_cannot_write_or_read(client):
     stranger = {'Authorization': f"Bearer {signup.json()['access_token']}"}
     assert send(client, stranger, sid, message='hello').status_code in (403, 404)
     assert client.get(f'/api/sessions/{sid}/feedback', headers=stranger).status_code in (403, 404)
+
+
+def _state(client, doc, account, sid):
+    rows = client.get(f"/api/patients/{account['patient']['id']}/sessions", headers=doc).json()
+    return next(r['review_state'] for r in rows if r['id'] == sid)
+
+
+def test_review_state_leaves_the_queue_after_feedback_or_escalation(client):
+    account, doc, sid = setup(client)
+    assert _state(client, doc, account, sid) == 'pending'           # new session: waiting
+    send(client, doc, sid, message='Nice work, keep going.')
+    assert _state(client, doc, account, sid) == 'feedback_sent'     # own feedback: reviewed
+    send(client, doc, sid, message='Escalated for follow-up', internal=True)
+    assert _state(client, doc, account, sid) == 'escalated'
+
+
+def test_review_state_follows_the_ai_draft_decision(client):
+    from agents_integration import AgentInsight
+    account, doc, sid = setup(client)
+    db = client.db_factory()
+    db.add(AgentInsight(session_id=sid, request_id=f'fictional-{sid}', payload='{}',
+                        needs_attention=True, coaching_status='approved'))
+    db.commit()
+    db.close()
+    rows = client.get(f"/api/patients/{account['patient']['id']}/sessions", headers=doc).json()
+    row = next(r for r in rows if r['id'] == sid)
+    assert row['review_state'] == 'approved' and row['needs_attention'] is True
+
+
+def test_each_clinician_sees_only_their_own_patients_sessions(client):
+    account, doc, sid = setup(client)
+    signup = client.post('/auth/register', json={'name': 'Fictional Other', 'password': 'Another-pass-1234'})
+    other = {'Authorization': f"Bearer {signup.json()['access_token']}"}
+    assert client.get(f"/api/patients/{account['patient']['id']}/sessions", headers=other).status_code in (403, 404)
+    assert all(p['id'] != account['patient']['id'] for p in client.get('/api/patients', headers=other).json())
