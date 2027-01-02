@@ -25,6 +25,7 @@ import {
   startAiSession,
   type PatientSettings,
   type Prescription,
+  type AiFrameResult,
 } from "@/api";
 import { useAuth } from "@/components/auth";
 import { Button } from "@/components/ui/button";
@@ -35,6 +36,7 @@ import { Modal } from "@/components/modal";
 import { useMockData } from "@/hooks/use-mock-data";
 import { armLabel, drawTrackedSkeleton, TRACKED_ARM_COLOUR, trackedJoints } from "@/lib/skeleton";
 import { readSetupArm } from "@/lib/setup-choice";
+import { POSE_WARNING, spoken } from "@/lib/voice";
 import { cn } from "@/lib/utils";
 
 export function PatientExercisePage() {
@@ -119,21 +121,26 @@ function LiveExercise({
   const runRef = useRef(0); // bumped to cancel a running frame loop
   const pausedRef = useRef(false);
   const draftedRef = useRef(false);
-  const heardRef = useRef({ phase: "", reps: 0 });
+  const heardRef = useRef({ phase: "", reps: 0, attempts: 0, warnedAt: 0 });
+  const mutedRef = useRef(muted);
   const resumeRef = useRef<() => void>(() => {});
   useEffect(() => {
     if (!side) void navigate({ to: "/patient/setup", replace: true });
   }, [navigate, side]);
   const target = prescription.targetReps;
 
-  const speak = useCallback(
-    (text: string) => {
-      if (muted || !("speechSynthesis" in window)) return;
-      window.speechSynthesis.cancel();
-      window.speechSynthesis.speak(new SpeechSynthesisUtterance(text));
-    },
-    [muted],
-  );
+  // The frame loop is created once when the session starts, so it reads the Voice on/off
+  // button through a ref: pressing the button takes effect immediately, mid-session too.
+  useEffect(() => {
+    mutedRef.current = muted;
+    if (muted && "speechSynthesis" in window) window.speechSynthesis.cancel();
+  }, [muted]);
+
+  const speak = useCallback((text: string) => {
+    if (mutedRef.current || !("speechSynthesis" in window)) return;
+    window.speechSynthesis.cancel(); // the newest advice replaces anything still being read out
+    window.speechSynthesis.speak(new SpeechSynthesisUtterance(spoken(text)));
+  }, []);
 
   const releaseCamera = useCallback(() => {
     streamRef.current?.getTracks().forEach((track) => track.stop());
@@ -161,8 +168,9 @@ function LiveExercise({
   }, [releaseCamera, stopLoop]);
 
   const announce = useCallback(
-    (next: Phase, count: number) => {
+    (next: Phase, result: AiFrameResult) => {
       const heard = heardRef.current;
+      const count = result.rep_count;
       if (next !== heard.phase) {
         heard.phase = next;
         if (next === "CALIBRATE")
@@ -172,11 +180,27 @@ function LiveExercise({
         else if (next === "TRACKING_LOST") speak("Tracking lost.");
         else if (next === "CALIBRATION_FAILED") speak("Calibration failed. Please try again.");
       }
+      const attempts = result.attempt_seq ?? 0;
       if (count > heard.reps) {
         heard.reps = count;
-        if (next === "COUNT") speak(`Repetition ${count}`);
+        // Say the count and, when the rep had a problem, the advice in the same sentence
+        // (two separate utterances would cut each other off).
+        const advice =
+          result.feedback && result.feedback !== "Repetition counted." ? result.feedback : "";
+        if (next === "COUNT") speak(`Repetition ${count}. ${advice}`);
         if ("vibrate" in navigator) navigator.vibrate?.(45);
+      } else if (attempts > heard.attempts && next === "COUNT") {
+        // A movement that was not counted: say why (too fast, not far enough, not back to rest).
+        speak(result.attempt_msg || result.feedback);
+      } else if (
+        next === "COUNT" &&
+        POSE_WARNING.test(result.feedback) &&
+        Date.now() - heard.warnedAt > 8000
+      ) {
+        heard.warnedAt = Date.now(); // at most every 8 seconds, so it does not nag
+        speak("Keep your arm and upper body in view of the camera.");
       }
+      heard.attempts = Math.max(heard.attempts, attempts);
     },
     [speak],
   );
@@ -186,7 +210,7 @@ function LiveExercise({
     stopLoop();
     const run = runRef.current;
     draftedRef.current = false;
-    heardRef.current = { phase: "", reps: 0 };
+    heardRef.current = { phase: "", reps: 0, attempts: 0, warnedAt: 0 };
     setError("");
     setReps(0);
     setAngle(null);
@@ -254,7 +278,7 @@ function LiveExercise({
           setFeedback(result.feedback);
           setPose(result.landmarks);
           if (result.joint_ids) setJointIds(result.joint_ids);
-          announce(next, result.rep_count);
+          announce(next, result);
           if (TERMINAL.has(next)) {
             releaseCamera();
             return;

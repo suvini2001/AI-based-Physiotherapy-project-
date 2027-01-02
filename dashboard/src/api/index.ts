@@ -883,6 +883,10 @@ export interface AiFrameResult {
   landmarks: [number, number, number][];
   joint_ids?: number[];
   last_rep: RawRep | null;
+  /** Goes up by one for each movement that was not counted (too fast, not far enough). */
+  attempt_seq?: number;
+  /** Why the latest not-counted movement was not counted. */
+  attempt_msg?: string | null;
 }
 
 interface Draft {
